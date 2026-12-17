@@ -26,6 +26,7 @@ from oracle import allocations, expected, family
 class Study(unittest.TestCase):
     def test_independent_checks(self):
         self.assertEqual([len(replicate.schedule(s)) for s in replicate.CASES], [30, 23, 16])
+        self.assertEqual(sum(len(replicate.schedule(s)) for s in replicate.CURRENT), 150)
         fixed = replicate.schedule("fixed")
         self.assertEqual(len({(j.count, j.warm, j.batch_size, j.tasks) for j in fixed}), 1)
         self.assertEqual({family(j.case) for j in fixed}, {"vm"})

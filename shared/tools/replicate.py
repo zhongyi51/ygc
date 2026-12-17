@@ -22,9 +22,12 @@ CASES = {
 }
 ENGINES = ("bg", "budget", "inline", "paced-slice", "dual")
 METRICS = ("total_ms", "round_p99_us", "queue_p99_us", "rss_mib", "cpu_ms")
+CURRENT = (*CASES, "service", "isolation")
 
 
 def schedule(suite):
+    if suite in ("service", "isolation"):
+        return [j for j in jobs(suite) if suite == "isolation" or j.mode == "multi"]
     if suite == "fixed":
         # Use the exact same call count, warmup, seeds and batch sizes for
         # all four interpreter variants. Pair them in one randomized block.
@@ -48,16 +51,17 @@ def schedule(suite):
 def measure(args):
     manifest = (args.reference / "environment.txt").read_text()
     hashes = []
-    for exe in ("shared", "local", "rss"):
+    for exe in ("shared", "local", "upstream", "rss"):
         digest = hashlib.sha256((BIN / exe).read_bytes()).hexdigest()
         line = digest + "  lab/target/bin/" + exe
-        assert line in manifest, "Primary run must use identical binaries"
+        if not args.current:
+            assert line in manifest, "Primary run must use identical binaries"
         hashes.append(line)
     args.folder.mkdir(parents=True, exist_ok=True)
     (args.folder / "environment.txt").write_text(
         f"CPU {args.cpus} seed {args.seed} runs {args.reps}\n" + "\n".join(hashes) + "\n"
     )
-    for suite_index, suite in enumerate(CASES):
+    for suite_index, suite in enumerate(args.suites):
         jobs_in_suite = schedule(suite)
         for j in jobs_in_suite:
             expected(family(j.case), j.count, j.tasks, False)
@@ -97,7 +101,7 @@ def compare(reference, secondary):
         if row["suite"] == "fixed":
             continue
         earlier = primary[ident(row)]
-        for metric in METRICS:
+        for metric in METRICS + (("deadline_p99_us",) if row["suite"] == "service" else ()):
             if not row.get(metric + "_ratio") or not earlier.get(metric + "_ratio"):
                 continue
             values = {}
@@ -114,16 +118,16 @@ def analyze(args):
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "environment.txt").write_bytes((args.folder / "environment.txt").read_bytes())
     data = []
-    for suite in CASES:
+    for suite in args.suites:
         for row in read_gz(args.folder / f"{suite}.jsonl.gz"):
             verify(row)
             assert row["suite"] == suite
             data.append(summarize(row))
     groups = grouped(data)
-    assert len(groups) == sum(len(schedule(s)) for s in CASES)
+    assert len(groups) == sum(len(schedule(s)) for s in args.suites)
     reps = set(range(len(next(iter(groups.values())))))
     assert all(set(rows) == reps for rows in groups.values())
-    for suite in CASES:
+    for suite in args.suites:
         for rep in reps:
             assert {r["index"] for r in data if r["rep"] == rep and r["suite"] == suite} == set(
                 range(len(schedule(suite)))
@@ -148,7 +152,13 @@ def main():
     p.add_argument("--seed", type=int, default=42761)
     p.add_argument("--cpus")
     p.add_argument("--analyze", action="store_true")
+    p.add_argument(
+        "--current",
+        action="store_true",
+        help="assess a new build separately and add 21 service and 60 isolation controls",
+    )
     args = p.parse_args()
+    args.suites = CURRENT if args.current else tuple(CASES)
     assert __debug__ and args.reps > 0
     if not args.analyze:
         assert args.cpus

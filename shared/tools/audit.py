@@ -41,7 +41,15 @@ def process_tables(base, study, deep):
     rows = list(read_gz(folder / "processes.jsonl.gz"))
     series = []
     paired = []
-    expected_groups = {"": 393, "repeat": 69, "large": 14, "layout": 10, "arrivals": 84, "flow": 78}
+    expected_groups = {
+        "": 393,
+        "repeat": 69,
+        "large": 14,
+        "layout": 10,
+        "arrivals": 84,
+        "flow": 78,
+        "current": 150,
+    }
     rates = (
         arrivals.FLOW_RATES if study == "flow" else arrivals.RATES if study == "arrivals" else (None,)
     )
@@ -52,9 +60,10 @@ def process_tables(base, study, deep):
         check_groups(groups, not study)
         if study:
             assert all(len(r) == 11 for r in groups.values())
-        if study == "repeat":
+        if study in ("repeat", "current"):
+            suites = replicate.CURRENT if study == "current" else replicate.CASES
             assert {Job(*key) for key in groups} == {
-                job for s in replicate.CASES for job in replicate.schedule(s)
+                job for s in suites for job in replicate.schedule(s)
             }
         if rate:
             assert {Job(*key) for key in groups} == set(arrivals.schedule(study == "flow"))
@@ -82,7 +91,7 @@ def process_tables(base, study, deep):
     check_table(folder / "paired.csv", paired)
     if not study:
         check_table(folder / "phases.csv", phase_totals(groups))
-    if study == "repeat":
+    if study in ("repeat", "current"):
         check_table(folder / "comparison.csv", replicate.compare(base, paired))
     with (folder / "tails.csv").open() as f:
         for r in csv.DictReader(f):
@@ -152,9 +161,9 @@ def main():
     assert (
         sum(
             process_tables(args.folder, s, args.deep)
-            for s in ("", "repeat", "large", "layout", "arrivals", "flow")
+            for s in ("", "repeat", "large", "layout", "arrivals", "flow", "current")
         )
-        == 7952
+        == 9602
     )
     check_windows(args.folder / "steady")
     check_profiles(args.folder / "profile")
