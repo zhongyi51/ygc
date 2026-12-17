@@ -1,0 +1,39 @@
+{
+  "architecture": "x86_64",
+  "batch": 512,
+  "builds": {
+    "worker": {
+      "binaries": {
+        "worker": {
+          "features": "new,ygc/concurrent",
+          "inputs": "846499973192e9870c9c1e4b7cf0071b6822457820f1d779c39da3d71136201e",
+          "sha256": "34c2a539af01bef0341d7b700d5ae4fa61fed413dbe4f8938b1a82b72a854d65"
+        },
+        "worker-probe": {
+          "features": "new,profile,ygc/concurrent",
+          "inputs": "3a25733b5b0cf7d325f93238d4163dd14aef266ddbc95e574a3b45afd46e24b0",
+          "sha256": "e8140cbed4b221ba848bb9df249c6bd460cef11b7cd2e69847f9b8ee83d8d9ac"
+        }
+      },
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "source": "fb909e3bc5d59f044918df0e884c070b0965169e3819aab2af1be7cff1c33979"
+    }
+  },
+  "cases": [
+    "ast",
+    "graph-hot"
+  ],
+  "cpu": "2",
+  "engines": [
+    "compiled",
+    "concurrent"
+  ],
+  "probes": 7,
+  "python": "3.12.14",
+  "quick": false,
+  "reps": 11,
+  "rss_sha256": "6514d94b5d561164b7e565a7ad27a42485266608aebd81c6624c2db40c0a5ee7",
+  "seed": 312022,
+  "system": "Linux",
+  "warmup_rounds": 3
+}

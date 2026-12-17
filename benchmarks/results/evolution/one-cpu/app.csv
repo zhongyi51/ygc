@@ -1,0 +1,5 @@
+case,engine,runs,ms,ms_with_drain,drain_ms,batch_p99_us,batch_max_us,peak_rss_mib,process_cpu_ms
+ast,compiled,11,177.281,177.548,0.297,399.215,2329.202,4.062,228.859
+ast,concurrent,11,177.999,178.621,0.594,581.156,2445.384,5.43,227.231
+graph-hot,compiled,11,217.621,220.273,3.067,1610.979,2801.206,10.688,377.926
+graph-hot,concurrent,11,219.488,224.509,3.384,1538.996,3144.326,10.617,383.937

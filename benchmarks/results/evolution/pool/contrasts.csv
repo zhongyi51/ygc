@@ -1,0 +1,17 @@
+case,reference,candidate,metric,runs,base,trial,reduction_pct,lo95_pct,hi95_pct,bootstrap
+graph-hot,vector,after,ms,21,188.411,180.105,4.41,-4.87,10.76,5000
+graph-hot,vector,after,ms_with_drain,21,192.164,182.626,4.96,-4.65,10.77,5000
+graph-hot,vector,after,batch_p99_us,21,1282.02,1105.682,13.75,-12.46,34.37,5000
+graph-hot,vector,after,peak_rss_mib,21,10.453,10.562,-1.05,-1.08,-0.26,5000
+graph-hot,vector,after,process_cpu_ms,21,337.585,330.332,2.15,-4.01,10.13,5000
+graph-hot,vector,after,gc_p99_us,21,209.624,218.348,-4.16,-9.76,2.77,5000
+graph-hot,vector,after,gc_batch_p99_us,21,629.222,659.131,-4.75,-10.57,7.68,5000
+graph-hot,vector,after,gc_ms,21,61.7,60.326,2.23,-0.43,4.79,5000
+graph-shift,vector,after,ms,21,162.132,150.224,7.34,1.76,21.45,5000
+graph-shift,vector,after,ms_with_drain,21,163.411,151.554,7.26,1.87,20.95,5000
+graph-shift,vector,after,batch_p99_us,21,1232.062,987.995,19.81,3.26,46.68,5000
+graph-shift,vector,after,peak_rss_mib,21,10.52,10.562,-0.41,-1.08,-0.3,5000
+graph-shift,vector,after,process_cpu_ms,21,277.614,259.761,6.43,1.98,15.65,5000
+graph-shift,vector,after,gc_p99_us,21,213.437,218.932,-2.57,-10.19,4.29,5000
+graph-shift,vector,after,gc_batch_p99_us,21,547.274,533.709,2.48,-2.39,14.2,5000
+graph-shift,vector,after,gc_ms,21,38.18,35.345,7.43,2.78,9.39,5000

@@ -1,0 +1,5 @@
+case,engine,runs,events,p99_us,cpu_p99_us,tail,tail_cpu_below_half,max_us,cpu_at_max_us,max_index,slowest_median_us
+graph-hot,after,21,52521,218.348,213.808,526,6,9692.615,2821.776,676,274.078
+graph-hot,vector,21,52521,209.624,206.981,526,7,1698.652,1696.971,790,1219.975
+graph-shift,after,21,29547,218.932,215.255,296,8,3103.33,3102.686,1079,285.236
+graph-shift,vector,21,29547,213.437,211.903,296,2,13471.611,3326.58,1052,1213.532

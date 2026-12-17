@@ -1,0 +1,5 @@
+case,engine,apps,probes,index,batch,batch_us,nearby_max_us,entry_us,cpu_us,drop_ns,retire_ns,available_ns,dropped,retired_pages,pool_growth
+graph-hot,vector,21,21,955,196,1555.464,1584.97,1219.975,1219.148,11563,0,1199775,534,0,1
+graph-hot,after,21,21,955,196,364.968,418.764,16.676,16.376,10823,0,365,534,0,0
+graph-shift,vector,21,21,1009,320,1784.833,1896.417,1213.532,1212.656,10005,0,1196044,516,0,1
+graph-shift,after,21,21,1009,320,303.481,420.424,16.214,15.963,9983,0,341,516,0,0

@@ -1,0 +1,55 @@
+{
+  "architecture": "x86_64",
+  "batch": 512,
+  "builds": {
+    "after": {
+      "binaries": {
+        "after": {
+          "features": "new",
+          "inputs": "1df0171ffc92c028804061268d3e55e4b0295d285d67a018889dccc873590264",
+          "sha256": "55407562863acd4e1cf8701aaf19f86319bfaa0fdf016965dd377797b3862c42"
+        },
+        "after-probe": {
+          "features": "new,profile",
+          "inputs": "5c825c1e9ddbc6c472eefea06048530f7b131a6152bb1b0849203f1dbeec700e",
+          "sha256": "ef655821eef3ddfdc54cee8981241b623ea3c47dd0b3c629444447f5e938bf13"
+        }
+      },
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "source": "fb909e3bc5d59f044918df0e884c070b0965169e3819aab2af1be7cff1c33979"
+    },
+    "vector": {
+      "binaries": {
+        "vector": {
+          "features": "new",
+          "inputs": "f7e3e70f87217074650efa7633cc9dcd3f4aac39ef525dfcfbf6b0791936a7c0",
+          "sha256": "dee194cf044ec20de81cd843836ee5cf7790b2a0381d4e099ebbdf4b5b3d01f9"
+        },
+        "vector-probe": {
+          "features": "new,profile",
+          "inputs": "27c37d3dc5cc481a31f5cdd18c15785661fcc06acf52bb1fdc17b043a75be10c",
+          "sha256": "c341fd7b2e45fc6eb28e891c3fae395db85287f1e08a1a44069300056225c24c"
+        }
+      },
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "source": "f46033011aeb43683d1c0cadb2932ff356a21292fb14ccf0d44cd623c3bd3ed6"
+    }
+  },
+  "cases": [
+    "graph-hot",
+    "graph-shift"
+  ],
+  "cpu": "2",
+  "engines": [
+    "vector",
+    "after"
+  ],
+  "probes": 0,
+  "python": "3.12.14",
+  "quick": false,
+  "reps": 21,
+  "rss_sha256": "6514d94b5d561164b7e565a7ad27a42485266608aebd81c6624c2db40c0a5ee7",
+  "seed": 955320,
+  "system": "Linux",
+  "warmup_rounds": 3
+}

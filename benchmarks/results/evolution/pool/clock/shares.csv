@@ -1,0 +1,5 @@
+case,engine,runs,auto_pct,mark_pct,finalize_pct,sweep_pct,old_pct,snapshot_pct,dirty_pct
+graph-hot,after,21,33.244,73.099,0.188,22.365,53.342,2.243,18.727
+graph-hot,vector,21,31.744,70.208,0.188,25.044,50.066,2.103,18.927
+graph-shift,after,21,23.538,66.955,0.264,28.102,46.698,1.831,18.68
+graph-shift,vector,21,24.189,62.562,0.243,33.147,43.352,1.64,17.183

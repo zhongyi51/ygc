@@ -1,0 +1,59 @@
+{
+  "architecture": "x86_64",
+  "batch": 512,
+  "builds": {
+    "after": {
+      "binaries": {
+        "after": {
+          "features": "new",
+          "inputs": "1df0171ffc92c028804061268d3e55e4b0295d285d67a018889dccc873590264",
+          "sha256": "55407562863acd4e1cf8701aaf19f86319bfaa0fdf016965dd377797b3862c42"
+        },
+        "after-probe": {
+          "features": "new,profile",
+          "inputs": "5c825c1e9ddbc6c472eefea06048530f7b131a6152bb1b0849203f1dbeec700e",
+          "sha256": "ef655821eef3ddfdc54cee8981241b623ea3c47dd0b3c629444447f5e938bf13"
+        }
+      },
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "source": "fb909e3bc5d59f044918df0e884c070b0965169e3819aab2af1be7cff1c33979"
+    },
+    "worker": {
+      "binaries": {
+        "worker": {
+          "features": "new,ygc/concurrent",
+          "inputs": "846499973192e9870c9c1e4b7cf0071b6822457820f1d779c39da3d71136201e",
+          "sha256": "34c2a539af01bef0341d7b700d5ae4fa61fed413dbe4f8938b1a82b72a854d65"
+        },
+        "worker-probe": {
+          "features": "new,profile,ygc/concurrent",
+          "inputs": "3a25733b5b0cf7d325f93238d4163dd14aef266ddbc95e574a3b45afd46e24b0",
+          "sha256": "e8140cbed4b221ba848bb9df249c6bd460cef11b7cd2e69847f9b8ee83d8d9ac"
+        }
+      },
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "source": "fb909e3bc5d59f044918df0e884c070b0965169e3819aab2af1be7cff1c33979"
+    }
+  },
+  "cases": [
+    "ast",
+    "graph-cold",
+    "graph",
+    "graph-hot",
+    "graph-shift"
+  ],
+  "cpu": "2,3",
+  "engines": [
+    "after",
+    "compiled",
+    "concurrent"
+  ],
+  "probes": 9,
+  "python": "3.12.14",
+  "quick": false,
+  "reps": 15,
+  "rss_sha256": "6514d94b5d561164b7e565a7ad27a42485266608aebd81c6624c2db40c0a5ee7",
+  "seed": 879973,
+  "system": "Linux",
+  "warmup_rounds": 3
+}

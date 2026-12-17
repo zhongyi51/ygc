@@ -1,0 +1,39 @@
+ygc runtime ce91f2b178137479f7f9d9b4c922a7b76f319e8f
+pool comparison cb5adf19ffd435c2fd1d3ffbebac6f012164ef9e
+previous ygc 0ffc8f717cd42653e2b4f6cd9f029b31281c373e
+benchmarks 349b4dc8d04bf3e2159d42c89911907d2d7b55a8
+position analysis 4bd6704e7aa91b203095c95b734772c3cc3d243c
+CPU 2 for single-CPU runs, 2 and 3 for the dual-CPU study.
+Linux 6.18.64 x86_64 GNU/Linux
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      1
+Core(s) per socket:                      5
+400000 100000
+rustc 1.89.0 (29483883e 2025-08-04)
+binary: rustc
+commit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2
+commit-date: 2025-08-04
+host: x86_64-unknown-linux-gnu
+release: 1.89.0
+LLVM version: 20.1.7
+cargo 1.89.0 (c24e10642 2025-06-23)
+Python 3.12.14
+cc (Debian 14.2.0-19) 14.2.0
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+valgrind-3.24.0
+go version go1.27.5 linux/amd64
+openjdk version "21.0.13" 2026-10-20
+OpenJDK Runtime Environment (build 21.0.13+9-1-deb13u2-Debian)
+OpenJDK 64-Bit Server VM (build 21.0.13+9-1-deb13u2-Debian, mixed mode, sharing)
+javac 21.0.13
+v24.22.3
+13.6.233.17-node.63
+python3 tools/evolution.py build --worker --pool-control
+python3 tools/evolution.py build --thread-clock --pool-control
+python3 tools/build.py --probes
+sh tools/measure-evolution.sh 2 2,3 tmp/final-evolution
+sh tools/measure-pool.sh 2 tmp/final-evolution
+python3 tools/callgrind.py --revisions --cases vm vm-borrow graph-hot graph graph-shift graph-cold ast old-edges cache --out tmp/final-evolution/callgrind
+python3 tools/batch_positions.py --base tmp/final-evolution
+python3 tools/evolution_report.py --base tmp/final-evolution
+python3 tools/verify_evolution.py --base tmp/final-evolution

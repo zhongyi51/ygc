@@ -1,0 +1,17 @@
+case,reference,candidate,metric,runs,base,trial,reduction_pct,lo95_pct,hi95_pct,bootstrap
+ast,compiled,concurrent,ms,11,177.281,177.999,-0.4,-18.31,12.45,5000
+ast,compiled,concurrent,ms_with_drain,11,177.548,178.621,-0.6,-18.43,12.43,5000
+ast,compiled,concurrent,batch_p99_us,11,399.215,581.156,-45.57,-143.45,-21.65,5000
+ast,compiled,concurrent,peak_rss_mib,11,4.062,5.43,-33.65,-33.97,-31.75,5000
+ast,compiled,concurrent,process_cpu_ms,11,228.859,227.231,0.71,-11.97,4.87,5000
+ast,compiled,concurrent,gc_p99_us,7,60.304,384.468,-537.55,-766.6,-439.88,5000
+ast,compiled,concurrent,gc_batch_p99_us,7,147.386,390.476,-164.93,-183.04,-147.53,5000
+ast,compiled,concurrent,gc_ms,7,29.26,26.743,8.6,-1.0,17.62,5000
+graph-hot,compiled,concurrent,ms,11,217.621,219.488,-0.86,-22.85,12.05,5000
+graph-hot,compiled,concurrent,ms_with_drain,11,220.273,224.509,-1.92,-26.29,11.66,5000
+graph-hot,compiled,concurrent,batch_p99_us,11,1610.979,1538.996,4.47,-75.74,40.54,5000
+graph-hot,compiled,concurrent,peak_rss_mib,11,10.688,10.617,0.66,0.11,1.38,5000
+graph-hot,compiled,concurrent,process_cpu_ms,11,377.926,383.937,-1.59,-8.87,6.28,5000
+graph-hot,compiled,concurrent,gc_p99_us,7,299.731,370.952,-23.76,-114.91,22.58,5000
+graph-hot,compiled,concurrent,gc_batch_p99_us,7,951.025,813.465,14.46,-111.88,62.86,5000
+graph-hot,compiled,concurrent,gc_ms,7,69.763,70.259,-0.71,-75.98,27.89,5000

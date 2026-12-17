@@ -8,6 +8,14 @@ Forked from rust-gc 0.5.1 (MPL-2.0). Upstream history follows.
 - Reworked finalization, resurrection, projected borrow guards, panic recovery and over-aligned allocations. Added reachability-model tests and cross-runtime benchmarks.
 - Requires Rust 1.89. Configuration thresholds now measure allocation since the last nursery cleanup. GcCell stores an extra owner pointer. Scope and trade-offs are documented in README.md.
 
+## Changes since the first ygc prototype
+
+- Incremental majors quarantine detached slots until their owner has run the last destructor. `collect_step` now reports completion after those drops. `force_collect` drains them before a fresh full traversal.
+- Added `collect_step_for` and an optional automatic time target. Default automatic slices process 512 objects, with page rounding. Root snapshots, young collections and finalization can exceed the target.
+- Skip proven empty finalization glue. Keep Rust drop glue intact. Track nursery cohorts and adapt promotion based on measured survival and writes. Known old-to-old edge writes avoid the remembered set.
+- Link available pages in each pool to avoid growing a vector during sweep. Batch gray objects by page for wide root sets. Add optional concurrent marking of immutable integer graphs, with mutation checks and owner-side fallback. No user objects are sent to the worker.
+- Added paired benchmarks and raw measurements covering stable syntax trees, changing graphs, old edge writes, short-lived survivors, GC entry times and batch latency.
+
 ## Inherited rust-gc changelog
 
 # 0.4.0

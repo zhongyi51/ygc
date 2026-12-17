@@ -4,9 +4,9 @@ Profile data file 'tmp/callgrind.graph.before' (creator: callgrind-3.24.0)
 I1 cache: 32768 B, 64 B, 8-way associative
 D1 cache: 49152 B, 64 B, 12-way associative
 LL cache: 33554432 B, 64 B, 16-way associative
-Timerange: Basic block 0 - 16541646
+Timerange: Basic block 0 - 16541654
 Trigger: Program termination
-Profiled target:  tmp/evolution/bin/before graph 32768 512 0 auto (PID 285135, part 1)
+Profiled target:  tmp/evolution/bin/before graph 32768 512 0 auto (PID 331439, part 1)
 Events recorded:  Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
 Events shown:     Ir Dr Dw D1mr D1mw
 Event sort order: Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
@@ -18,46 +18,46 @@ Auto-annotation:  off
 --------------------------------------------------------------------------------
 Ir                  Dr                  Dw                  D1mr               D1mw
 --------------------------------------------------------------------------------
-85,296,280 (100.0%) 21,520,731 (100.0%) 12,904,713 (100.0%) 1,172,185 (100.0%) 123,715 (100.0%)  PROGRAM TOTALS
+85,296,324 (100.0%) 21,520,739 (100.0%) 12,904,717 (100.0%) 1,172,172 (100.0%) 123,706 (100.0%)  PROGRAM TOTALS
 
 --------------------------------------------------------------------------------
 Ir                 Dr                 Dw               D1mr             D1mw             file:function
 --------------------------------------------------------------------------------
-5,905,288 ( 6.92%) 1,158,539 ( 5.38%) 659,357 ( 5.11%)  46,004 ( 3.92%) 22,514 (18.20%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+5,905,288 ( 6.92%) 1,158,539 ( 5.38%) 659,357 ( 5.11%)  46,008 ( 3.93%) 22,505 (18.19%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
 4,856,853 ( 5.69%) 1,480,999 ( 6.88%) 659,517 ( 5.11%)   8,507 ( 0.73%)     60 ( 0.05%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
-4,392,916 ( 5.15%) 1,183,056 ( 5.50%) 591,528 ( 4.58%)  93,075 ( 7.94%)      0           src/gc.rs:ygc::gc::mark [tmp/evolution/bin/before]
+4,392,916 ( 5.15%) 1,183,056 ( 5.50%) 591,528 ( 4.58%)  93,073 ( 7.94%)      0           src/gc.rs:ygc::gc::mark [tmp/evolution/bin/before]
 3,851,484 ( 4.52%)   984,045 ( 4.57%) 655,891 ( 5.08%)  17,468 ( 1.49%)     31 ( 0.03%)  ./malloc/./malloc/malloc.c:_int_free_chunk [/usr/lib/x86_64-linux-gnu/libc.so.6]
 3,375,387 ( 3.96%)   905,518 ( 4.21%) 422,153 ( 3.27%)     486 ( 0.04%)      2 ( 0.00%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
 2,633,884 ( 3.09%)   823,923 ( 3.83%) 820,086 ( 6.35%)   2,914 ( 0.25%)     55 ( 0.04%)  src/gc.rs:ygc_bench::node
-2,555,904 ( 3.00%)   393,216 ( 1.83%) 360,448 ( 2.79%)       0              41 ( 0.03%)  benchmarks/src/main.rs:ygc_bench::walk'2 [tmp/evolution/bin/before]
-2,333,186 ( 2.74%)   369,664 ( 1.72%)  49,152 ( 0.38%)  97,422 ( 8.31%)     23 ( 0.02%)  src/lib.rs:ygc_bench::graph
-2,210,880 ( 2.59%)   834,323 ( 3.88%) 617,071 ( 4.78%)  51,297 ( 4.38%)     26 ( 0.02%)  src/lib.rs:<ygc::GcCell<T> as ygc::trace::Trace>::trace [tmp/evolution/bin/before]
-2,129,920 ( 2.50%)   327,680 ( 1.52%)       0          126,387 (10.78%)      0           src/lib.rs:ygc_bench::walk'2
+2,555,904 ( 3.00%)   393,216 ( 1.83%) 360,448 ( 2.79%)       0              40 ( 0.03%)  benchmarks/src/main.rs:ygc_bench::walk'2 [tmp/evolution/bin/before]
+2,333,186 ( 2.74%)   369,664 ( 1.72%)  49,152 ( 0.38%)  97,428 ( 8.31%)     23 ( 0.02%)  src/lib.rs:ygc_bench::graph
+2,210,880 ( 2.59%)   834,323 ( 3.88%) 617,071 ( 4.78%)  51,298 ( 4.38%)     24 ( 0.02%)  src/lib.rs:<ygc::GcCell<T> as ygc::trace::Trace>::trace [tmp/evolution/bin/before]
+2,129,920 ( 2.50%)   327,680 ( 1.52%)       0          126,388 (10.78%)      0           src/lib.rs:ygc_bench::walk'2
 2,113,536 ( 2.48%)    81,920 ( 0.38%)  32,768 ( 0.25%)       0               0           src/gc/page.rs:ygc_bench::graph
-1,884,160 ( 2.21%)   491,520 ( 2.28%)       0          137,034 (11.69%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<ygc_bench::Node> [tmp/evolution/bin/before]
+1,884,160 ( 2.21%)   491,520 ( 2.28%)       0          137,032 (11.69%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<ygc_bench::Node> [tmp/evolution/bin/before]
 1,776,128 ( 2.08%)   521,216 ( 2.42%) 322,560 ( 2.50%)   1,851 ( 0.16%)      0           src/lib.rs:ygc::GcCell<T>::try_borrow_mut [tmp/evolution/bin/before]
 1,754,965 ( 2.06%)   283,273 ( 1.32%) 610,887 ( 4.73%)   3,730 ( 0.32%)     68 ( 0.05%)  benchmarks/src/main.rs:ygc_bench::graph [tmp/evolution/bin/before]
 1,638,401 ( 1.92%)   655,361 ( 3.05%) 491,521 ( 3.81%)      59 ( 0.01%)      0           src/gc.rs:ygc::gc::Heap::pool [tmp/evolution/bin/before]
 1,540,096 ( 1.81%)   163,840 ( 0.76%)       0                0               0           src/lib.rs:<ygc::GcCell<T> as ygc::trace::Trace>::unroot [tmp/evolution/bin/before]
 1,491,024 ( 1.75%)   259,548 ( 1.21%) 242,322 ( 1.88%)  29,541 ( 2.52%)     62 ( 0.05%)  ./malloc/./malloc/malloc.c:malloc_consolidate [/usr/lib/x86_64-linux-gnu/libc.so.6]
-1,412,643 ( 1.66%)   665,482 ( 3.09%)  81,920 ( 0.63%)  61,802 ( 5.27%)      0           src/gc/page.rs:ygc::gc::Heap::collect_inner
+1,412,643 ( 1.66%)   665,482 ( 3.09%)  81,920 ( 0.63%)  61,800 ( 5.27%)      0           src/gc/page.rs:ygc::gc::Heap::collect_inner
 1,310,784 ( 1.54%)   573,440 ( 2.66%) 491,520 ( 3.81%)       0               0           benchmarks/src/main.rs:ygc_bench::node [tmp/evolution/bin/before]
-1,150,579 ( 1.35%)   327,680 ( 1.52%) 163,840 ( 1.27%)   1,420 ( 0.12%)     32 ( 0.03%)  src/gc/page.rs:ygc_bench::node
+1,150,579 ( 1.35%)   327,680 ( 1.52%) 163,840 ( 1.27%)   1,421 ( 0.12%)     32 ( 0.03%)  src/gc/page.rs:ygc_bench::node
 1,036,928 ( 1.22%)   114,688 ( 0.53%)  98,304 ( 0.76%)       0               1 ( 0.00%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mut_ptr.rs:ygc_bench::graph
   913,920 ( 1.07%)         0                0                0               0           src/gc/page.rs:core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_bench::Node>>>>
   827,831 ( 0.97%)   166,850 ( 0.78%)  84,531 ( 0.66%)      33 ( 0.00%)    359 ( 0.29%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:ygc::gc::Heap::collect_inner
-  802,816 ( 0.94%)   720,896 ( 3.35%)       0          131,598 (11.23%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::graph
+  802,816 ( 0.94%)   720,896 ( 3.35%)       0          131,596 (11.23%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::graph
   786,432 ( 0.92%)         0                0                0               0           src/gc/page.rs:<ygc::GcCell<T> as ygc::trace::Trace>::unroot
   773,301 ( 0.91%)   283,187 ( 1.32%)  49,214 ( 0.38%)  16,276 ( 1.39%)      0           src/gc/page.rs:ygc::gc::Heap::mark_from_roots
   770,048 ( 0.90%)   163,840 ( 0.76%) 557,056 ( 4.32%)      19 ( 0.00%)    258 ( 0.21%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::graph
   750,713 ( 0.88%)    57,323 ( 0.27%) 672,818 ( 5.21%)       0               0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_bench::Node>>>>
-  747,632 ( 0.88%)   245,760 ( 1.14%) 419,130 ( 3.25%)      64 ( 0.01%) 88,379 (71.44%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:ygc_bench::node
+  747,632 ( 0.88%)   245,760 ( 1.14%) 419,130 ( 3.25%)      64 ( 0.01%) 88,378 (71.44%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:ygc_bench::node
   737,280 ( 0.86%)    81,920 ( 0.38%) 573,440 ( 4.44%)       0               0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::node
   698,880 ( 0.82%)    53,760 ( 0.25%)       0                0               0           src/lib.rs:core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_bench::Node>>>>
   688,128 ( 0.81%)         0          688,128 ( 5.33%)       .               .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:<ygc::GcCell<T> as ygc::trace::Trace>::unroot
   665,692 ( 0.78%)   611,932 ( 2.84%)       0            8,546 ( 0.73%)      .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_bench::Node>>>>
   655,360 ( 0.77%)         0                0                0               0           src/lib.rs:core::ptr::drop_in_place<ygc_bench::Node>
-  638,935 ( 0.75%)   252,026 ( 1.17%)  58,572 ( 0.45%)   5,137 ( 0.44%)      0           ./malloc/./malloc/malloc.c:unlink_chunk.isra.0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  638,935 ( 0.75%)   252,026 ( 1.17%)  58,572 ( 0.45%)   5,140 ( 0.44%)      0           ./malloc/./malloc/malloc.c:unlink_chunk.isra.0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
   606,208 ( 0.71%)   606,208 ( 2.82%)       0              156 ( 0.01%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:<ygc::GcCell<T> as ygc::trace::Trace>::unroot
   606,208 ( 0.71%)   131,072 ( 0.61%)       0                0               0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/slice/iter/macros.rs:<ygc::GcCell<T> as ygc::trace::Trace>::unroot
   606,208 ( 0.71%)         .                .                .               .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/non_null.rs:<ygc::GcCell<T> as ygc::trace::Trace>::unroot
@@ -79,11 +79,11 @@ Ir                 Dr                 Dw               D1mr             D1mw    
   409,567 ( 0.48%)    81,920 ( 0.38%)       0               65 ( 0.01%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/std/src/sys/thread_local/native/mod.rs:ygc_bench::node
   406,528 ( 0.48%)   352,768 ( 1.64%)       0           21,085 ( 1.80%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc::GcCell<T>::try_borrow_mut
   404,848 ( 0.47%)   161,280 ( 0.75%)  53,760 ( 0.42%)       1 ( 0.00%)     19 ( 0.02%)  src/gc.rs:core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_bench::Node>>>>
-  393,216 ( 0.46%)   196,608 ( 0.91%)       0          127,327 (10.86%)      .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc_bench::walk'2
+  393,216 ( 0.46%)   196,608 ( 0.91%)       0          127,322 (10.86%)      .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc_bench::walk'2
   352,768 ( 0.41%)         0          352,768 ( 2.73%)       .               .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc::GcCell<T>::try_borrow_mut
-  344,064 ( 0.40%)   163,840 ( 0.76%) 163,840 ( 1.27%)       0           6,212 ( 5.02%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/boxed.rs:ygc_bench::graph
+  344,064 ( 0.40%)   163,840 ( 0.76%) 163,840 ( 1.27%)       0           6,213 ( 5.02%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/boxed.rs:ygc_bench::graph
   327,865 ( 0.38%)    81,920 ( 0.38%)      37 ( 0.00%)       .               .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mut_ptr.rs:ygc::gc::Heap::collect_inner
-  327,680 ( 0.38%)   327,680 ( 1.52%)       0           37,439 ( 3.19%)      .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::walk'2
+  327,680 ( 0.38%)   327,680 ( 1.52%)       0           37,440 ( 3.19%)      .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::walk'2
   327,680 ( 0.38%)   163,840 ( 0.76%)       0            1,072 ( 0.09%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::node
   327,680 ( 0.38%)    81,920 ( 0.38%)       0                0               0           src/lib.rs:<ygc::GcCell<T> as ygc::trace::Trace>::finalize_glue
   327,680 ( 0.38%)         0          327,680 ( 2.54%)       .               .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::walk'2
@@ -96,7 +96,7 @@ Ir                 Dr                 Dw               D1mr             D1mw    
   247,071 ( 0.29%)         0                0                0               0           ./malloc/./malloc/arena.c:free
   236,487 ( 0.28%)     6,094 ( 0.03%)       0            1,486 ( 0.13%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc::gc::Heap::collect_inner
   225,100 ( 0.26%)    49,287 ( 0.23%)   7,910 ( 0.06%)       3 ( 0.00%)      1 ( 0.00%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/vec/mod.rs:ygc::gc::Heap::mark_from_roots
-  217,242 ( 0.25%)   209,369 ( 0.97%)       0           31,725 ( 2.71%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc::gc::mark
+  217,242 ( 0.25%)   209,369 ( 0.97%)       0           31,705 ( 2.70%)      0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc::gc::mark
   213,056 ( 0.25%)    65,536 ( 0.30%)  65,536 ( 0.51%)      45 ( 0.00%)      .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cmp.rs:ygc_bench::graph
   209,182 ( 0.25%)         0                0                0               0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/std/src/sys/thread_local/native/mod.rs:ygc::gc::mark
   197,176 ( 0.23%)   197,176 ( 0.92%)       0           43,505 ( 3.71%)      .           src/trace.rs:<ygc::GcCell<T> as ygc::trace::Trace>::trace
@@ -104,7 +104,7 @@ Ir                 Dr                 Dw               D1mr             D1mw    
   196,608 ( 0.23%)    32,768 ( 0.15%)       0                0               0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/alloc.rs:ygc_bench::graph
   195,992 ( 0.23%)         0                0                0               0           src/gc/incremental.rs:ygc::gc::mark
   193,886 ( 0.23%)    14,526 ( 0.07%)   3,099 ( 0.02%)     196 ( 0.02%)     40 ( 0.03%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/vec/mod.rs:ygc::gc::Heap::collect_inner
-  193,428 ( 0.23%)    31,918 ( 0.15%)  12,880 ( 0.10%)   5,579 ( 0.48%)     62 ( 0.05%)  src/gc.rs:ygc::gc::Heap::collect_inner [tmp/evolution/bin/before]
+  193,428 ( 0.23%)    31,918 ( 0.15%)  12,880 ( 0.10%)   5,579 ( 0.48%)     64 ( 0.05%)  src/gc.rs:ygc::gc::Heap::collect_inner [tmp/evolution/bin/before]
   170,911 ( 0.20%)    81,920 ( 0.38%)       0                0               0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/slice/index.rs:ygc_bench::node
   164,662 ( 0.19%)         .                .                .               .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mut_ptr.rs:ygc_bench::node
   163,845 ( 0.19%)    81,923 ( 0.38%)  81,922 ( 0.63%)      47 ( 0.00%)      1 ( 0.00%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/std/src/sys/alloc/unix.rs:ygc_bench::graph

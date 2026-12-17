@@ -1,4 +1,6 @@
-# ygc 与 gc 0.5.1 的实测对照
+# 首版 ygc 与 gc 0.5.1 的实测对照
+
+> 这里和原交互图表记录的是首版运行时。当前版的暂停、分批析构和可选后台标记数据见[本轮对照](evolution.zh-CN.md)。
 
 [离线交互报告](profiling.html) · [设计与约束](design.md) · [原始数据](../benchmarks/results/) · [复现方式](../benchmarks/README.md) · [安全验证](validation.md)
 

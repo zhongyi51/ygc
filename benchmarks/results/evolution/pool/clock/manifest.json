@@ -1,0 +1,46 @@
+{
+  "architecture": "x86_64",
+  "batch": 512,
+  "builds": {
+    "after-thread": {
+      "binaries": {
+        "after-thread": {
+          "features": "new,profile",
+          "inputs": "aeea02e38cc6ab55efdc6afb9bb5b062fb0546232a2a22a06401acadece2fc54",
+          "sha256": "c1dfe50eb91eeae228124863556ad56723b02e702d425f4787da2dc6f6eadab3"
+        }
+      },
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "source": "fb909e3bc5d59f044918df0e884c070b0965169e3819aab2af1be7cff1c33979"
+    },
+    "vector-thread": {
+      "binaries": {
+        "vector-thread": {
+          "features": "new,profile",
+          "inputs": "ab578f33f0bbc45c894379f4fdc0ee08a61f5d2a88a1f2008fda31a207358650",
+          "sha256": "f7aa535b21e136496c1f03ca9352306b6206e07c6d865780633fa32c78ccd19e"
+        }
+      },
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "source": "f46033011aeb43683d1c0cadb2932ff356a21292fb14ccf0d44cd623c3bd3ed6"
+    }
+  },
+  "cases": [
+    "graph-hot",
+    "graph-shift"
+  ],
+  "cpu": "2",
+  "engines": [
+    "vector",
+    "after"
+  ],
+  "probes": 21,
+  "python": "3.12.14",
+  "quick": false,
+  "reps": 0,
+  "rss_sha256": "6514d94b5d561164b7e565a7ad27a42485266608aebd81c6624c2db40c0a5ee7",
+  "seed": 955196,
+  "system": "Linux",
+  "thread_clock": true,
+  "warmup_rounds": 3
+}

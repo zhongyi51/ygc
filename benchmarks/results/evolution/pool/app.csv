@@ -1,0 +1,5 @@
+case,engine,runs,ms,ms_with_drain,drain_ms,batch_p99_us,batch_max_us,peak_rss_mib,process_cpu_ms
+graph-hot,after,21,180.105,182.626,2.798,1105.682,1933.748,10.562,330.332
+graph-hot,vector,21,188.411,192.164,3.287,1282.02,2528.643,10.453,337.585
+graph-shift,after,21,150.224,151.554,1.398,987.995,1994.012,10.562,259.761
+graph-shift,vector,21,162.132,163.411,1.453,1232.062,2346.329,10.52,277.614

@@ -1,0 +1,5 @@
+case,engine,runs,auto_pct,mark_pct,finalize_pct,sweep_pct,old_pct,snapshot_pct,dirty_pct
+ast,compiled,7,17.092,67.149,0.714,29.877,62.521,0.75,0.274
+ast,concurrent,7,14.94,60.705,0.819,36.007,56.302,1.341,0.338
+graph-hot,compiled,7,32.642,79.452,0.201,17.328,58.225,2.199,21.587
+graph-hot,concurrent,7,33.652,80.329,0.208,18.424,59.478,3.026,20.313

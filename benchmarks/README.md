@@ -2,7 +2,99 @@
 
 本目录是独立的 Cargo 工作区。`old` 从 crates.io 锁定 `gc 0.5.1` 和 `gc_derive 0.5.0`。`new` 从上级目录构建。主 Rust 对照只切换引用的包，循环主体相同。其他运行时使用对应的手工移植。参见[性能报告](../docs/performance.zh-CN.md)与[机器和编译器记录](results/environment.txt)。
 
-## 快速开始
+## 本轮增量和后台标记对照
+
+[结果与解读](../docs/evolution.zh-CN.md) · [本轮离线图表](../docs/evolution.html) · [原始进程数据](results/evolution/) · [机器与编译器](results/evolution/environment.txt)
+
+本轮计时代码来自 `ce91f2b`，可用页表的独立对照使用 `cb5adf1`。上一版 ygc 为 `0ffc8f7`，与上游的 `gc 0.5.1` 分组比较。下面命令从 `benchmarks/` 执行。需要 Linux、Python 3.10+、Rust 1.89+、C 编译器和 taskset。Python 断言负责验证数据，禁止使用 `-O`。
+
+### 比较两个版本
+
+```sh
+python3 tools/test_evolution.py
+python3 tools/evolution.py build --worker
+python3 tools/evolution.py run --quick --cases vm graph-hot ast --reps 2 --probes 2 --compare before after --out tmp/quick-evolution
+```
+
+默认从 Git 读取 `0ffc8f7`。无 Git 历史时，加上 `--baseline /path/to/previous-ygc` 指定旧代码。在配套离线包内可直接用 `python3 tools/evolution.py build --worker --baseline ../../ygc-0ffc8f7`。只测当前版可使用 `build --current-only --worker`，再为 `run` 指定 `--engines after compiled concurrent`。若只改了后台特性代码，可单独 `build --worker-only`。`--quick` 主要用于检查编译与计时流程，短负载可能在图稳定前就结束。
+
+- `before` 和 `after` 的应用源相同，运行时版本不同。临时副本中的计时开关与环境读取在热身前完成。应用数据来自未插桩构建。探针构建在临时副本记录每个自动回收入口和阶段时间，不修改源库。各构建的输入摘要、二进制 SHA-256、工具链和特性见每组的 `manifest.json`。临时路径和调试信息可能导致本地二进制哈希不同。
+- `compiled` 和 `concurrent` 使用同一可执行文件，仅后者调用 `set_concurrent_marking(true)`。`after` 没有编入该特性。双核实验允许使用逻辑 CPU 2、3，单核实验固定到 CPU 2。运行时仍可根据改写比例或后台任务状态选择本地标记。
+- `eager`、`two`、`after` 分别为立即晋升、固定二次存活测试、自适应晋升。`us25` 和 `us75` 对自动切片加软时间目标。`sync` 关闭自动增量大回收。
+- `graph-shift` 每 32,768 次操作切换一次新环保留策略。`old-edges` 在 64 个老宿主的各 2,048 个槽上更新指向常驻目标的单边，同时分配短命对象。`cache` 只保留最近 512 个整数句柄。`ast` 用普通借用查找一棵 65,535 节点的稳定树，求值时创建循环帧。其余负载沿用下文首版定义。各负载都核对独立整数参考实现。
+
+### 全部测量
+
+完整命令另需 Go、OpenJDK 21、Node.js、Valgrind 和 `callgrind_annotate`。双时钟补测仅支持 Linux x86-64。先用 `taskset -pc $$` 确认可用逻辑 CPU，再按需改编号。选择新输出目录可保留随附结果。
+
+```sh
+python3 tools/evolution.py build --worker --pool-control
+python3 tools/evolution.py build --thread-clock --pool-control
+python3 tools/build.py --probes
+sh tools/measure-evolution.sh 2 2,3 tmp/next
+sh tools/measure-pool.sh 2 tmp/next
+python3 tools/batch_positions.py --base tmp/next
+python3 tools/callgrind.py --revisions --cases vm vm-borrow graph-hot graph graph-shift graph-cold ast old-edges cache --out tmp/next/callgrind
+python3 tools/evolution_report.py --base tmp/next --out tmp/next/report.html
+```
+
+无 Git 历史时，把两条 `evolution.py build` 命令中的 `--pool-control` 都替换成 `--baseline ../../ygc-0ffc8f7 --pool-control ../../ygc-cb5adf1`。离线包随附这两个最小源码树，编译使用当前应用和当前探针。
+
+| 目录 | 独立进程数 | 内容 |
+| --- | ---: | --- |
+| `main` 和 `replication` | 各 528 | 11 个负载 × 2 个版本 ×（15 轮应用 + 9 轮探针），使用相同二进制和不同顺序种子 |
+| `policy` | 756 | 7 个负载 × 6 种策略 ×（11 轮应用 + 7 轮探针） |
+| `worker` | 360 | 5 个负载 × 3 种构建与开关组合 ×（15 轮应用 + 9 轮探针） |
+| `one-cpu` | 72 | 2 个负载 × 2 种开关状态 ×（11 轮应用 + 7 轮探针） |
+| `cross` | 774 | 六种运行时配置的 360 轮未插桩对照与 216 轮探针，另有 198 轮 Rust 读写接口与布局对照 |
+| `thread` | 252 | 6 个负载 × 2 个版本 × 21 轮双时钟探针，额外检查反复出现的慢点 |
+| `pool/app` 与 `pool/clock` | 168 | 高频图和冷热切换图 × 2 种可用页表 ×（21 轮应用 + 21 轮双时钟） |
+| `callgrind` | 18 | 独立的指令与缓存模拟，不计入上述 3,438 个计时进程 |
+
+### 只重算结果
+
+只需 Python 即可运行 `python3 tools/verify_evolution.py`。它在临时目录重算各表和报告，逐字节对照，另核对 Callgrind 文本与模拟计数。用 `node tools/check-evolution.js` 可离线检查全部对照和负载切换。
+
+下列命令可分别从原始 gzip JSONL 重算 CSV 并核对校验和。可先复制一份 `results/evolution`，将 `out` 改为副本路径，避免覆盖原始汇总。
+
+```sh
+out=results/evolution
+python3 tools/evolution.py analyze --out "$out/main"
+python3 tools/evolution.py analyze --out "$out/replication"
+python3 tools/evolution.py analyze --combine "$out/main" "$out/replication" --out "$out" --compare before after
+python3 tools/batch_positions.py --base "$out"
+python3 tools/evolution.py analyze --out "$out/policy" --compare eager after --compare after us25 --compare after us75
+python3 tools/evolution.py analyze --out "$out/worker" --compare compiled concurrent --compare after concurrent
+python3 tools/evolution.py analyze --out "$out/one-cpu" --compare compiled concurrent
+python3 tools/evolution.py analyze --out "$out/thread"
+python3 tools/evolution.py analyze --out "$out/pool/app"
+python3 tools/evolution.py analyze --out "$out/pool/clock"
+python3 tools/evolution.py analyze --combine "$out/pool/app" "$out/pool/clock" --out "$out/pool" --compare vector after --align-pools
+python3 tools/analyze.py --folder "$out/cross" --suites auto probes borrowed --subset
+python3 tools/evolution_report.py --base "$out"
+```
+
+`app.csv` 按进程汇总。主耗时包含初始建图，末次全收另列。`batch_p99_us` 对每进程 512 次操作的批次耗时先求 P99，再取中位数。`peak_rss_mib` 与 `process_cpu_ms` 来自独立 C 启动器的 wait4，覆盖子进程完整寿命，包括热身、输出、线程退出和清理。进程 CPU 时间是所有线程用户态与内核态之和，不能直接和主循环墙钟相减。
+
+`pauses.csv` 的入口 P99 和 P99.9 合并该配置下所有自动触发的探针样本，取从小到大第 ceil(p × N) 项。含初始化，不含热身及末次主动全收。`gc_batch_p99_us` 把同一批内的所有入口时间相加，保留零值批次，逐进程取 P99 后取中位数。`gc_ms` 为每进程所有入口占用的前台时间之和取中位数。老代标记 `old_ms` 包含快照、捕获与轮询，`snapshot_ms` 是其中的根快照子集。`dirty_ms` 覆盖从脏源触达的年轻子图。阶段中位数不保证可加。`gray_pages` 是队列取出次数，一页可多次入队。`gray_slots` 仅统计取出时实际扫描的灰槽。`pending_peak` 在每次入口返回时采样。
+
+`shares.csv` 的 `auto_pct` 是自动回收占整个探针运行耗时的比例，其余列的分母为自动回收耗时。各列先按进程求比，再取中位数。
+
+`batches/positions.csv` 和 `batches/summary.csv` 只使用 `main` 和 `replication` 中调度可重复的两种构建。先按位置对未插桩应用的批次耗时取中位数，选前 ceil(批次数 ÷ 100) 个位置。再在探针中按位置对批内 GC 总时间取中位数，独立排序，排除零值。并列时取靠前的位置。`overlap` 为两份名单的交集大小。`repeat` 是改用两组不同顺序种子各排一次应用耗时后的交集大小。阶段占比在每个探针进程中按应用选中的所有位置合并计算，再取中位数。校验全部进程的回收轮数、末尾占用，以及探针逐次入口的批号和工作计数。未插桩应用没有逐入口记录，匹配只表示相同操作位置在两组运行中都慢，不能认定某次停顿的原因。
+
+`stages.csv` 按入口做的工作分类。`commit` 是大回收收尾或同步大回收，`sweep` 是析构切片，`+minor` 表示同次入口包含小回收。一次切片也可能做保守晋升。`tail_count` 统计达到该组总体入口 P99 的样本，含并列。`contrasts.csv` 中 `reduction_pct` 为 100 × (1 − 第二组 / 第一组)，正值表示减少。按顺序种子分层，配对重抽整轮进程 5,000 次，每次保留进程内所有样本，重新计算组中位数或合并入口 P99 后计算相对变化。区间取 2.5% 和 97.5% 分位。图表用常规变化方向，下降带负号。原始 `events` 列顺序由 `tools/evolution.py` 的 `FIELDS` 定义，批号 0 表示批次之外。
+
+双时钟构建为独立的 `before-thread` 和 `after-thread`，仅支持 Linux x86-64。两次 `CLOCK_THREAD_CPUTIME_ID` 读数均在墙钟计时内。原始 `event_cpu_ns` 与 `events` 逐项配对。`sweep_phases` 只细分本轮增量析构路径，按 `SWEEP_FIELDS` 依次记录批量析构、退还整页、插回可用页表的纳秒数和析构槽数、退页数、可用页表扩容次数。额外计时会增加开销，该组不合入主实验。`clocks.csv` 的两个 P99 独立计算，`cpu_at_max_us` 与最长墙钟样本对应。入口序号从 0 开始。先验证所有进程同一位置的工作计数一致，再列出按位置取墙钟中位数最慢的 10 个位置，见 `recurring.csv`。
+
+`pool/aligned.csv` 只对照末次页表改动。`vector` 对应已引入延迟析构、仍用 Vec 存放可分配页的 `cb5adf1`。`after` 在页描述符里链接同一类型的可用页。探索实验识别出两次可重复的 Vec 扩容，正式复测前固定位置为高频图的入口 955、批次 196，以及冷热切换图的入口 1,009、批次 320。两版本的全部入口逐项核对批号和工作计数。未插桩的 `batch_us` 是该批次的中位数，`nearby_max_us` 是前一批至后五批共七批的最大耗时再取中位数。其余列来自另起进程的双时钟探针。显式挑选的慢点仅用于定位问题，全分布效果另看主实验。
+
+本轮 Callgrind 采用原始 `summary` 记录，对应注释文本中的 PROGRAM TOTALS。原先的 `totals` 汇总各函数，本机 18 次的指令数均比全局记录少 2 条。首版复现工具保留原有读取方式。
+
+## 首版实验与通用跨语言工具
+
+首版报告对应 `9725865`。下方的 `tools/build.py` 会构建当前检出的代码，若要重建首版二进制请切换到相应历史版本的独立目录。
+
+### 快速开始
 
 Linux 需要 `taskset`、C 编译器、Rust 1.89+、Python 3.10+，无需安装 Python 包。下列命令从 `benchmarks/` 运行，测试结果写入 `tmp/`。
 

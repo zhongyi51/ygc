@@ -16,6 +16,7 @@ jobs:
         working-directory: benchmarks
         run: |
           python3 tools/test_evolution.py
+          node tools/check-evolution.js
           python3 tools/build.py --rust-only
           python3 tools/run.py --suite auto --engines old new --cases vm graph --quick --reps 1 --out tmp/auto.jsonl.gz
           python3 tools/analyze.py --suites auto --subset --folder tmp
