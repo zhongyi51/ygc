@@ -5,7 +5,7 @@
 的 `Gc<T>`、`GcCell<T>`、`Trace` 与 `Finalize`，保留 MPL-2.0 许可和上游提交历史。
 当前为本地开发版 `0.1.0`，未发布到 crates.io。运行时默认无第三方依赖，最低 Rust 1.89。
 
-[设计与安全边界](docs/design.md) · [性能报告](docs/performance.zh-CN.md) · [复现基准](benchmarks/README.md) · [验证记录](docs/validation.md) · [解释器示例](examples/interpreter.rs)
+[设计与安全边界](docs/design.md) · [性能报告](docs/performance.zh-CN.md) · [交互图表](docs/profiling.html) · [复现基准](benchmarks/README.md) · [验证记录](docs/validation.md) · [解释器示例](examples/interpreter.rs)
 
 ## 引入
 
@@ -85,5 +85,7 @@ cargo test --locked --examples --features "derive profile"
 cargo run --locked --example interpreter --features derive
 cargo run --locked --manifest-path validation/renamed/Cargo.toml
 ```
+
+如果使用附带 `vendor/` 的离线包，请进入解压后的 `ygc/` 目录，在该目录运行 `cargo test --offline --locked --workspace --features "derive serde profile unstable-config"`。它包含 Cargo 依赖和对应许可，编译器及其他语言的运行时需由本机提供。作为其他程序的路径依赖时，Cargo 从调用项目目录向上查找配置，独立应用需要自己的依赖缓存或 vendor 配置。
 
 查看 [CHANGELOG](CHANGELOG.md) 和 [LICENSE](LICENSE)。

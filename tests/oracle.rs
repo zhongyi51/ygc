@@ -166,10 +166,26 @@ impl World {
     }
 }
 
+// The default matrix is small enough for every PR. The same checks
+// support longer deterministic campaigns without rewriting test code.
+fn seeds(default: u64) -> u64 {
+    if cfg!(miri) {
+        return 1;
+    }
+    match std::env::var("YGC_ORACLE_SEEDS") {
+        Ok(s) => s
+            .parse::<u64>()
+            .ok()
+            .filter(|&n| n > 0)
+            .expect("YGC_ORACLE_SEEDS must be a positive integer"),
+        Err(_) => default,
+    }
+}
+
 #[test]
 fn compare_each_collection_to_reachability() {
     configure(|c| c.threshold = usize::MAX);
-    let seeds = if cfg!(miri) { 1 } else { 24 };
+    let seeds = seeds(24);
     let steps = if cfg!(miri) { 220 } else { 6000 };
     for seed in 1..=seeds {
         let mut random = Random(0x9e3779b97f4a7c15_u64.wrapping_mul(seed));
@@ -219,7 +235,7 @@ impl World {
 #[test]
 fn incremental_mutation_keeps_every_retained_subgraph_closed() {
     configure(|c| c.threshold = usize::MAX);
-    let seeds = if cfg!(miri) { 1 } else { 16 };
+    let seeds = seeds(16);
     let steps = if cfg!(miri) { 150 } else { 4000 };
     for seed in 1..=seeds {
         let mut random = Random(0x2d358dccaa6c78a5_u64.wrapping_mul(seed));
