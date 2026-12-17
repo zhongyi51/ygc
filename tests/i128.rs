@@ -1,4 +1,4 @@
-use gc::Gc;
+use ygc::Gc;
 
 #[test]
 fn i128() {

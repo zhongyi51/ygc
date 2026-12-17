@@ -1,4 +1,4 @@
-use gc::{Finalize, Trace};
+use ygc::{Finalize, Trace};
 use std::cell::Cell;
 
 #[derive(PartialEq, Eq, Debug, Clone, Copy)]

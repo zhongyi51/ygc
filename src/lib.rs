@@ -32,7 +32,7 @@ mod serde;
 mod trace;
 
 #[cfg(feature = "derive")]
-pub use gc_derive::{Finalize, Trace};
+pub use ygc_derive::{Finalize, Trace};
 
 // We re-export the Trace method, as well as some useful internal methods for
 // managing collections or configuring the garbage collector.
@@ -72,7 +72,7 @@ impl<T: Trace> Gc<T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::Gc;
+    /// use ygc::Gc;
     ///
     /// let five = Gc::new(5);
     /// assert_eq!(*five, 5);
@@ -116,7 +116,7 @@ impl<T: ?Sized> Gc<T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::Gc;
+    /// use ygc::Gc;
     ///
     /// let x = Gc::new("hello".to_owned());
     /// let y = x.clone();
@@ -186,7 +186,7 @@ impl<T: ?Sized> Gc<T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::Gc;
+    /// use ygc::Gc;
     ///
     /// let x = Gc::new(22);
     /// let x_ptr = Gc::into_raw(x);
@@ -211,7 +211,7 @@ impl<T: ?Sized> Gc<T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::Gc;
+    /// use ygc::Gc;
     ///
     /// let x = Gc::new(22);
     /// let x_ptr = Gc::into_raw(x);
@@ -580,7 +580,7 @@ impl<T: ?Sized> GcCell<T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::GcCell;
+    /// use ygc::GcCell;
     ///
     /// let c = GcCell::new(5);
     ///
@@ -624,7 +624,7 @@ impl<T: Trace + ?Sized> GcCell<T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::GcCell;
+    /// use ygc::GcCell;
     ///
     /// let c = GcCell::new(5);
     ///
@@ -756,7 +756,7 @@ impl<'a, T: ?Sized> GcCellRef<'a, T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::{GcCell, GcCellRef};
+    /// use ygc::{GcCell, GcCellRef};
     ///
     /// let c = GcCell::new((5, 'b'));
     /// let b1: GcCellRef<(u32, char)> = c.borrow();
@@ -794,7 +794,7 @@ impl<'a, T: ?Sized> GcCellRef<'a, T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::{GcCell, GcCellRef};
+    /// use ygc::{GcCell, GcCellRef};
     ///
     /// let c = GcCell::new(vec![1, 2, 3]);
     /// let b1: GcCellRef<Vec<u32>> = c.borrow();
@@ -832,7 +832,7 @@ impl<'a, T: ?Sized> GcCellRef<'a, T> {
     /// # Examples
     ///
     /// ```
-    /// use gc::{GcCell, GcCellRef};
+    /// use ygc::{GcCell, GcCellRef};
     ///
     /// let cell = GcCell::new((1, 'c'));
     /// let borrow = cell.borrow();
@@ -915,7 +915,7 @@ impl<'a, T: Trace + ?Sized, U: ?Sized> GcCellRefMut<'a, T, U> {
     /// # Examples
     ///
     /// ```
-    /// use gc::{GcCell, GcCellRefMut};
+    /// use ygc::{GcCell, GcCellRefMut};
     ///
     /// let c = GcCell::new((5, 'b'));
     /// {
@@ -960,7 +960,7 @@ impl<'a, T: Trace + ?Sized, U: ?Sized> GcCellRefMut<'a, T, U> {
     /// # Examples
     ///
     /// ```
-    /// use gc::{GcCell, GcCellRefMut};
+    /// use ygc::{GcCell, GcCellRefMut};
     ///
     /// let c = GcCell::new(vec![1, 2, 3]);
     ///

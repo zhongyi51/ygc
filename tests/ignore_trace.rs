@@ -1,4 +1,4 @@
-use gc::{force_collect, Finalize, Gc, Trace};
+use ygc::{force_collect, Finalize, Gc, Trace};
 
 #[derive(Finalize, Trace)]
 struct S(#[unsafe_ignore_trace] Gc<()>);

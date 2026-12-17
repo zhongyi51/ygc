@@ -1,4 +1,4 @@
-use gc::{force_collect, Finalize, Gc, GcCell, Trace};
+use ygc::{force_collect, Finalize, Gc, GcCell, Trace};
 use std::cell::Cell;
 use std::thread::LocalKey;
 

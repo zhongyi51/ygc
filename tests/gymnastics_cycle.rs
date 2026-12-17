@@ -1,4 +1,4 @@
-use gc::{force_collect, Gc, GcCell, Trace};
+use ygc::{force_collect, Gc, GcCell, Trace};
 use std::cell::Cell;
 
 thread_local!(static COUNTER: Cell<u8> = Cell::new(0u8));
@@ -9,7 +9,7 @@ struct Cyclic {
     name: u8,
 }
 
-impl gc::Finalize for Cyclic {
+impl ygc::Finalize for Cyclic {
     fn finalize(&self) {
         COUNTER.with(|count| count.set(count.get() + 1));
         println!("Dropped {}", self.name);

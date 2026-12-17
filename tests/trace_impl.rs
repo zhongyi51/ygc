@@ -1,4 +1,4 @@
-use gc::{Finalize, Trace};
+use ygc::{Finalize, Trace};
 use std::cell::RefCell;
 use std::rc::Rc;
 

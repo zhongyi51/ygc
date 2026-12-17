@@ -1,9 +1,21 @@
-use quote::quote;
+use proc_macro_crate::{crate_name, FoundCrate};
+use quote::{format_ident, quote};
+
+// Resolve Cargo aliases (including gc = { package = "ygc", ... }).
+// An absolute path also works in this package's examples and integration tests.
+fn runtime() -> proc_macro2::TokenStream {
+    let name = match crate_name("ygc") {
+        Ok(FoundCrate::Name(name)) => format_ident!("{}", name),
+        _ => format_ident!("ygc"),
+    };
+    quote!(::#name)
+}
 use synstructure::{decl_derive, AddBounds, Structure};
 
 decl_derive!([Trace, attributes(unsafe_ignore_trace)] => derive_trace);
 
 fn derive_trace(mut s: Structure<'_>) -> proc_macro2::TokenStream {
+    let krate = runtime();
     s.filter(|bi| {
         !bi.ast()
             .attrs
@@ -14,38 +26,38 @@ fn derive_trace(mut s: Structure<'_>) -> proc_macro2::TokenStream {
 
     s.add_bounds(AddBounds::Fields);
     let trace_impl = s.unsafe_bound_impl(
-        quote!(::gc::Trace),
+        quote!(#krate::Trace),
         quote! {
             #[inline] unsafe fn trace(&self) {
                 #[allow(dead_code)]
                 #[inline]
-                unsafe fn mark<T: ::gc::Trace + ?Sized>(it: &T) {
-                    ::gc::Trace::trace(it);
+                unsafe fn mark<T: #krate::Trace + ?Sized>(it: &T) {
+                    #krate::Trace::trace(it);
                 }
                 match *self { #trace_body }
             }
             #[inline] unsafe fn root(&self) {
                 #[allow(dead_code)]
                 #[inline]
-                unsafe fn mark<T: ::gc::Trace + ?Sized>(it: &T) {
-                    ::gc::Trace::root(it);
+                unsafe fn mark<T: #krate::Trace + ?Sized>(it: &T) {
+                    #krate::Trace::root(it);
                 }
                 match *self { #trace_body }
             }
             #[inline] unsafe fn unroot(&self) {
                 #[allow(dead_code)]
                 #[inline]
-                unsafe fn mark<T: ::gc::Trace + ?Sized>(it: &T) {
-                    ::gc::Trace::unroot(it);
+                unsafe fn mark<T: #krate::Trace + ?Sized>(it: &T) {
+                    #krate::Trace::unroot(it);
                 }
                 match *self { #trace_body }
             }
             #[inline] fn finalize_glue(&self) {
-                ::gc::Finalize::finalize(self);
+                #krate::Finalize::finalize(self);
                 #[allow(dead_code)]
                 #[inline]
-                fn mark<T: ::gc::Trace + ?Sized>(it: &T) {
-                    ::gc::Trace::finalize_glue(it);
+                fn mark<T: #krate::Trace + ?Sized>(it: &T) {
+                    #krate::Trace::finalize_glue(it);
                 }
                 match *self { #trace_body }
             }
@@ -59,8 +71,8 @@ fn derive_trace(mut s: Structure<'_>) -> proc_macro2::TokenStream {
         quote!(::std::ops::Drop),
         quote! {
             fn drop(&mut self) {
-                if ::gc::finalizer_safe() {
-                    ::gc::Finalize::finalize(self);
+                if #krate::finalizer_safe() {
+                    #krate::Finalize::finalize(self);
                 }
             }
         },
@@ -76,5 +88,6 @@ decl_derive!([Finalize] => derive_finalize);
 
 #[allow(clippy::needless_pass_by_value)]
 fn derive_finalize(s: Structure<'_>) -> proc_macro2::TokenStream {
-    s.unbound_impl(quote!(::gc::Finalize), quote!())
+    let krate = runtime();
+    s.unbound_impl(quote!(#krate::Finalize), quote!())
 }

@@ -1,4 +1,4 @@
-use gc::{Finalize, Gc, Trace};
+use ygc::{Finalize, Gc, Trace};
 
 trait Foo: Trace {}
 

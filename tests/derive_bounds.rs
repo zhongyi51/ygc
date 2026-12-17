@@ -1,4 +1,4 @@
-use gc::{Finalize, Gc, Trace};
+use ygc::{Finalize, Gc, Trace};
 
 // This impl should *not* require T: Trace.
 #[derive(Finalize, Trace)]

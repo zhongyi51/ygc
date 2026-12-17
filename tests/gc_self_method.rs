@@ -1,7 +1,7 @@
 #![cfg(feature = "nightly")]
 #![feature(arbitrary_self_types)]
 
-use gc::{Finalize, Gc, Trace};
+use ygc::{Finalize, Gc, Trace};
 
 trait Foo: Trace {
     fn foo(self: Gc<Self>);

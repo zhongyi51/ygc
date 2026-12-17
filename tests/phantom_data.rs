@@ -1,8 +1,8 @@
-extern crate gc;
+extern crate ygc;
 
 use std::marker::PhantomData;
 
-use gc::Gc;
+use ygc::Gc;
 
 enum Uninhabited {}
 

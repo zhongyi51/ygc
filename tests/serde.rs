@@ -1,6 +1,6 @@
 #![cfg(feature = "serde")]
 
-use gc::Gc;
+use ygc::Gc;
 use serde_json::json;
 use std::collections::HashMap;
 

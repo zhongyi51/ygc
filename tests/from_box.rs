@@ -1,6 +1,6 @@
-use gc::Gc;
+use ygc::Gc;
 #[cfg(feature = "nightly")]
-use gc::{Finalize, Trace};
+use ygc::{Finalize, Trace};
 
 #[cfg(feature = "nightly")]
 trait Foo: Trace {}
