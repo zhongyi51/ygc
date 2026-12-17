@@ -54,6 +54,8 @@ def probe_build():
         temp = Path(d)
         bench = temp / "bench"
         shutil.copytree(ROOT / "src", bench / "src")
+        (bench / "tools").mkdir()
+        shutil.copyfile(ROOT / "tools/degree.rs", bench / "tools/degree.rs")
         shutil.copyfile(ROOT / "Cargo.lock", bench / "Cargo.lock")
         manifest = (ROOT / "Cargo.toml").read_text()
         manifest = manifest.replace('path = ".."', 'path = "../new"').replace(

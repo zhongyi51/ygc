@@ -302,7 +302,7 @@ impl Heap {
                 let p = unsafe { Block::new(pool, self.pages.len(), layout, needs_drop, erase) };
                 self.pages.push(p);
                 self.metrics.reserved_bytes += p.reserved();
-                self.metrics.page_allocations += 1;
+                self.metrics.page_allocations = self.metrics.page_allocations.saturating_add(1);
                 if pool != DEDICATED {
                     self.pools[pool].available.push(p);
                 }
@@ -424,7 +424,8 @@ impl Heap {
     }
 
     fn finish_major(&mut self) {
-        self.metrics.incremental_collections += 1;
+        self.metrics.incremental_collections =
+            self.metrics.incremental_collections.saturating_add(1);
         self.collect_inner(true, true);
     }
 
@@ -440,8 +441,9 @@ impl Heap {
                 p.marks.set(p.marks.get() & !p.white.get());
             }
         }
-        self.metrics.traced_objects += traced;
-        self.metrics.remembered_objects += remembered;
+        self.metrics.traced_objects = self.metrics.traced_objects.saturating_add(traced);
+        self.metrics.remembered_objects =
+            self.metrics.remembered_objects.saturating_add(remembered);
         #[cfg(feature = "profile")]
         let marked = Instant::now();
         ROOT_ADDED.set(false);
@@ -454,23 +456,24 @@ impl Heap {
         // All finalization glue ran. If no root was added and no heap
         // edge changed, reachability can only have decreased.
         if ROOT_ADDED.get() {
-            self.metrics.remarks += 1;
+            self.metrics.remarks = self.metrics.remarks.saturating_add(1);
             let (traced, remembered) = self.mark_from_roots(full, true);
-            self.metrics.traced_objects += traced;
-            self.metrics.remembered_objects += remembered;
+            self.metrics.traced_objects = self.metrics.traced_objects.saturating_add(traced);
+            self.metrics.remembered_objects =
+                self.metrics.remembered_objects.saturating_add(remembered);
         }
         #[cfg(feature = "profile")]
         let finalized = Instant::now();
         Self::forget_dirty();
         let panic = self.sweep(full);
-        self.stats.collections_performed += 1;
+        self.stats.collections_performed = self.stats.collections_performed.saturating_add(1);
         self.nursery_bytes = 0;
         if full {
             self.since_full = 0;
             self.last_live = self.stats.bytes_allocated;
-            self.metrics.major_collections += 1;
+            self.metrics.major_collections = self.metrics.major_collections.saturating_add(1);
         } else {
-            self.metrics.minor_collections += 1;
+            self.metrics.minor_collections = self.metrics.minor_collections.saturating_add(1);
         }
         FULL_REQUIRED.set(false);
         #[cfg(feature = "profile")]
@@ -503,7 +506,7 @@ impl Heap {
             let count = dead.count_ones() as usize;
             self.stats.bytes_allocated -= count * p.stride;
             self.metrics.live_objects -= count;
-            self.metrics.reclaimed_objects += count;
+            self.metrics.reclaimed_objects = self.metrics.reclaimed_objects.saturating_add(count);
             // Finish the entire dead set even if an individual destructor
             // panics. No later GC can revisit a partly dropped object.
             if p.needs_drop {
@@ -677,7 +680,8 @@ pub fn stats() -> GcStats {
     HEAP.with(|heap| heap.borrow().stats.clone())
 }
 
-/// Cumulative per-thread counters. Live objects and reserved bytes are
+/// Cumulative per-thread counters saturate at `usize::MAX`.
+/// Live objects and reserved bytes are
 /// current gauges. Bytes do not include external buffers (e.g., Vec data).
 #[derive(Default, Clone, Debug)]
 pub struct GcMetrics {
@@ -728,4 +732,35 @@ pub struct GcMetrics {
 #[must_use]
 pub fn metrics() -> GcMetrics {
     HEAP.with(|heap| heap.borrow().metrics.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cumulative_statistics_cannot_interrupt_reclamation() {
+        // A long-running 32-bit process can reach these counts.
+        HEAP.with(|h| {
+            let mut h = h.borrow_mut();
+            h.stats.collections_performed = usize::MAX;
+            h.metrics.page_allocations = usize::MAX;
+            h.metrics.major_collections = usize::MAX;
+            h.metrics.reclaimed_objects = usize::MAX;
+            h.metrics.traced_objects = usize::MAX;
+        });
+        let live = crate::Gc::new(17u32);
+        drop(crate::Gc::new(7u32));
+        force_collect();
+        assert_eq!(*live, 17);
+        drop(live);
+        force_collect();
+        HEAP.with(|h| {
+            let h = h.borrow();
+            assert_eq!(h.stats.collections_performed, usize::MAX);
+            assert_eq!(h.metrics.reclaimed_objects, usize::MAX);
+            assert_eq!(h.metrics.reserved_bytes, 0);
+            assert_eq!(h.stats.bytes_allocated, 0);
+        });
+    }
 }

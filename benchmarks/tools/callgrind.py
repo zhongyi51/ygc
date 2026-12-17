@@ -7,11 +7,13 @@ from pathlib import Path
 import re
 import subprocess
 
+from reference import expected
+
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 parser = argparse.ArgumentParser()
 parser.add_argument("--out", type=Path, default=Path("results/callgrind"))
-parser.add_argument("--cases", nargs="+", default=["vm", "graph", "graph-hot"])
+parser.add_argument("--cases", nargs="+", default=["vm", "vm-borrow", "graph", "graph-hot"])
 args = parser.parse_args()
 out = args.out
 out.mkdir(exist_ok=True, parents=True)
@@ -20,12 +22,11 @@ writer = None
 with (out / "events.csv").open("w") as csvfile:
     for name in args.cases:
         checksum = None
-        for engine in ["old","new","fast"]:
-            if name == "vm" and engine == "fast":
-                continue
+        for engine in (["old", "new"] if name.startswith("vm")
+                       else ["old", "new", "fast", "by-ref", "old-array", "new-array"]):
             key = f"{name}.{engine}"
             raw = "tmp/callgrind." + key
-            count = 65536 if name == "vm" else 32768
+            count = 65536 if name.startswith("vm") else 32768
             command = ["valgrind", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes",
                        "--I1=32768,8,64", "--D1=49152,12,64", "--LL=33554432,16,64",
                        "--callgrind-out-file=" + raw,
@@ -35,7 +36,7 @@ with (out / "events.csv").open("w") as csvfile:
             value = int(result.stdout.split()[1])
             if checksum is None:
                 checksum = value
-            assert checksum == value
+            assert checksum == value == expected(name, count)
             data = Path(raw).read_text()
             events = re.search(r"^events: (.+)$", data, re.M).group(1).split()
             numbers = list(map(int, re.search(r"^totals: (.+)$", data, re.M).group(1).split()))

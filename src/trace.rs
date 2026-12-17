@@ -45,6 +45,8 @@ pub unsafe trait Trace: Finalize {
     ///
     /// # Safety
     /// The data must currently be unrooted and protected from collection.
+    /// The owning guard must exclude the destructive sweep phase before
+    /// starting this traversal. Never call it from a Rust destructor.
     unsafe fn root(&self);
 
     /// Attach the owned edges of this value to its containing allocation.

@@ -331,11 +331,12 @@ unsafe impl<T: ?Sized> Trace for Gc<T> {
     unsafe fn root(&self) {
         assert!(!self.rooted(), "Can't double-root a Gc<T>");
 
-        // Try to get inner before modifying our state. Inner may be
-        // inaccessible due to this method being invoked during the sweeping
-        // phase, and we don't want to modify our state before panicking.
-        self.slot().add_root(true);
-
+        // SAFETY: this is an untagged, protected edge. The enclosing
+        // mutation already rejected unrooted writes during sweep, before
+        // entering the traversal. No callback may run inside Trace::root.
+        debug_assert!(finalizer_safe());
+        let slot = unsafe { Slot::of(self.ptr_root.get().as_ptr()) };
+        slot.add_root(true);
         self.set_root();
     }
 
@@ -343,9 +344,7 @@ unsafe impl<T: ?Sized> Trace for Gc<T> {
     unsafe fn unroot(&self) {
         assert!(self.rooted(), "Can't double-unroot a Gc<T>");
 
-        // Try to get inner before modifying our state. Inner may be
-        // inaccessible due to this method being invoked during the sweeping
-        // phase, and we don't want to modify our state before panicking.
+        // Keep the tag until the exact count has been decremented.
         self.slot().remove_root();
 
         self.clear_root();

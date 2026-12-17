@@ -256,31 +256,41 @@ impl Slot {
         1u64 << (self.header().location & 63)
     }
 
+    // Keep the page update and incremental barrier out of the inner
+    // loop that temporarily roots a whole container. Each target pays
+    // this cost only once until its cached entry is pruned.
+    #[inline(never)]
+    fn first_root(self, temporary: bool) {
+        let page = self.block();
+        let bit = self.bit();
+        page.roots.set(page.roots.get() | bit);
+        if temporary {
+            page.transient.set(page.transient.get() | bit);
+        }
+        super::ROOT_ADDED.set(true);
+        if super::incremental::active() {
+            super::incremental::shade(self);
+        }
+    }
+
     #[inline]
     pub(crate) fn add_root(self, temporary: bool) {
         let count = &self.header().roots;
-        let mut old = count.get();
+        let old = count.get();
         // A cached entry already ran the barrier this epoch. A nursery
         // scan prunes every young entry and a full snapshot prunes all.
         if old == 0 {
-            let page = self.block();
-            let bit = self.bit();
-            page.roots.set(page.roots.get() | bit);
-            if temporary {
-                page.transient.set(page.transient.get() | bit);
-                old = TRANSIENT;
-            }
-            super::ROOT_ADDED.set(true);
-            if super::incremental::active() {
-                super::incremental::shade(self);
-            }
+            self.first_root(temporary);
+            count.set(if temporary { TRANSIENT | 1 } else { 1 });
+            return;
         }
         // A panic midway through rooting a container could leave a
         // mixture of external and internal edges. Fail closed, like Rc.
-        if old & !TRANSIENT == TRANSIENT - 1 {
+        let next = old.wrapping_add(1);
+        if next & !TRANSIENT == 0 {
             std::process::abort();
         }
-        count.set(old + 1);
+        count.set(next);
     }
 
     #[inline]

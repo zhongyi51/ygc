@@ -106,8 +106,8 @@ impl Heap {
                 page.visit(bits, Slot::trace);
             }
         }
-        self.metrics.traced_objects += visited;
-        self.metrics.mark_slices += 1;
+        self.metrics.traced_objects = self.metrics.traced_objects.saturating_add(visited);
+        self.metrics.mark_slices = self.metrics.mark_slices.saturating_add(1);
         #[cfg(feature = "profile")]
         {
             let elapsed = start.elapsed();

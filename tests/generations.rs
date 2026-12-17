@@ -336,3 +336,26 @@ fn borrowed_edges_in_vectors_arrays_and_optional_cells() {
     force_collect();
     assert_eq!(DROPPED.get(), 3);
 }
+
+#[test]
+fn thread_exit_collects_an_unreachable_cycle_during_a_snapshot() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static FINALIZED: AtomicUsize = AtomicUsize::new(0);
+    #[derive(Trace)]
+    struct Local(GcCell<Option<Gc<Local>>>);
+    impl Finalize for Local {
+        fn finalize(&self) {
+            FINALIZED.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+    std::thread::spawn(|| {
+        let node = Gc::new(Local(GcCell::new(None)));
+        node.0.set_edge(Some(&node));
+        let other = Gc::new(17u32);
+        assert!(!ygc::collect_step(1));
+        drop((other, node));
+    })
+    .join()
+    .unwrap();
+    assert_eq!(FINALIZED.load(Ordering::Relaxed), 1);
+}

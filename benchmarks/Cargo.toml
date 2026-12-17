@@ -16,6 +16,7 @@ by-ref = ["new"]
 optional-edges = ["new"]
 profile = ["ygc/profile"]
 instrumented = []
+degree = []
 
 [dependencies]
 ygc = { path = "..", features = ["derive", "unstable-config", "unstable-stats"], optional = true }
@@ -25,3 +26,8 @@ gc = { version = "=0.5.1", features = ["derive", "unstable-config", "unstable-st
 debug = 1
 codegen-units = 1
 lto = "thin"
+
+[[bin]]
+name = "degree"
+path = "tools/degree.rs"
+required-features = ["degree"]
