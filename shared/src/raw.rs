@@ -228,7 +228,7 @@ impl<T> Gc<T> {
     /// Recover a handle transferred with [Gc::into_raw].
     ///
     /// # Safety
-    /// The pointer must be an outstanding result of Gc::<T>::into_raw with
+    /// The pointer must be an outstanding result of `Gc::<T>::into_raw` with
     /// the exact same type and provenance. Recover each such handle once.
     pub unsafe fn from_raw(ptr: *const T) -> Self {
         // SAFETY: the caller transferred this root, not just a borrow.

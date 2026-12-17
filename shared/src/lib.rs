@@ -35,6 +35,16 @@
 //! let _ = Gc::new(Leaf(std::cell::Cell::new(1)));
 //! ```
 //!
+//! The hidden macro ABI also requires an unsafe implementation.
+//!
+//! ```compile_fail
+//! use ygc_shared::__private::{Layout, Visitor};
+//! struct Forged;
+//! impl Layout for Forged {
+//!     fn edges(&self, _: &mut Visitor<'_>) {}
+//! }
+//! ```
+//!
 //! A destructor that sees traced edges could resurrect a swept payload.
 //! Put resource management in a separate leaf.
 //!
@@ -51,6 +61,30 @@
 //! use ygc_shared::{Gc, Trace};
 //! #[derive(Trace)]
 //! struct Skip(#[trace(skip)] Gc<u32>);
+//! ```
+//!
+//! ```compile_fail
+//! use ygc_shared::{Gc, Trace};
+//! #[derive(Trace)]
+//! enum Skip { #[trace(leaf)] Ignored(Gc<u32>) }
+//! ```
+//!
+//! Uncoordinated mutation cannot contribute subtractable edges.
+//!
+//! ```compile_fail
+//! use ygc_shared::{Gc, Trace};
+//! #[derive(Trace)]
+//! struct Wrong(std::sync::Mutex<Gc<u32>>);
+//! ```
+//!
+//! A projected guard cannot outlive its source.
+//!
+//! ```compile_fail
+//! use ygc_shared::{GcCell, GcCellRef};
+//! let c = GcCell::new([1,2]);
+//! let x = GcCellRef::map(c.borrow(), |a| &a[0]);
+//! drop(c);
+//! println!("{}", *x);
 //! ```
 //!
 //! ```compile_fail
@@ -92,4 +126,6 @@ pub use ygc_shared_derive::Trace;
 #[doc(hidden)]
 pub mod __private {
     pub use super::trace::{Layout, Visitor};
+    pub use std::marker::{Send, Sized, Sync};
+    pub use std::ops::Drop as RustDrop;
 }

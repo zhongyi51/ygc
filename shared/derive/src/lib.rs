@@ -36,7 +36,7 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
     let (original, args, original_where) = input.generics.split_for_impl();
     let mut bounds = input.generics.clone();
     bounds.make_where_clause().predicates.push(parse_quote!(
-        Self: ::core::marker::Send + ::core::marker::Sync + 'static
+        Self: ::#krate::__private::Send + ::#krate::__private::Sync + 'static
     ));
     if !leaf {
         for param in bounds.type_params_mut() {
@@ -45,7 +45,8 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
     }
     let (impl_args, _, where_clause) = bounds.split_for_impl();
 
-    let arm = |path: Tokens, fields: &Fields| -> syn::Result<Tokens> {
+    let mut by_value = Vec::new();
+    let mut arm = |path: Tokens, fields: &Fields| -> syn::Result<Tokens> {
         let mut names = Vec::new();
         let mut locals = Vec::new();
         for (i, field) in fields.iter().enumerate() {
@@ -67,6 +68,7 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
             Fields::Unnamed(_) => quote!(#path( #(#locals),* )),
             Fields::Named(_) => quote!(#path { #(#names: #locals),* }),
         };
+        by_value.push(quote!(#pattern => { #(let _ = #locals;)* }));
         Ok(quote!(#pattern => { #(#layout::edges(#locals, __ygc_visitor);)* }))
     };
     let arms = match &input.data {
@@ -75,6 +77,14 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
             .variants
             .iter()
             .map(|v| {
+                for attr in &v.attrs {
+                    if attr.path().is_ident("trace") {
+                        return Err(syn::Error::new_spanned(
+                            attr,
+                            "variant-level tracing overrides are not supported",
+                        ));
+                    }
+                }
                 let id = &v.ident;
                 arm(quote!(Self::#id), &v.fields)
             })
@@ -91,15 +101,24 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
         // counted as an outside reference, never subtracted as an edge.
         (quote!(), quote!())
     } else {
-        // Coherence prevents both our structural walk and a custom destructor
-        // from having access to a dying set of edges. Unlike an empty Drop
-        // impl this permits Rust's normal moves out of standalone structs.
+        // Use the runtime's Drop re-export for the coherence check. Also
+        // require rustc to type-check the same pattern by value. The latter
+        // check needs no crate paths: a type with Drop cannot move out a
+        // non-Copy field (E0509). Every owned edge has a non-Copy handle.
+        // The method is never called and does not install a destructor.
         let guard = quote! {
             const _: () = {
-                trait MustNotHaveCustomDrop {}
+                #[allow(dead_code)]
+                trait MustNotHaveCustomDrop {
+                    fn check_moves(self) where Self: ::#krate::__private::Sized {}
+                }
                 #[allow(drop_bounds)]
-                impl<T: ::core::ops::Drop> MustNotHaveCustomDrop for T {}
-                impl #original MustNotHaveCustomDrop for #name #args #original_where {}
+                impl<T: ::#krate::__private::RustDrop> MustNotHaveCustomDrop for T {}
+                impl #original MustNotHaveCustomDrop for #name #args #original_where {
+                    fn check_moves(self) where Self: ::#krate::__private::Sized {
+                        match self { #(#by_value),* }
+                    }
+                }
             };
         };
         let body = if arms.is_empty() {
