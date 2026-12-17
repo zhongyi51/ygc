@@ -3,9 +3,9 @@
 //!
 //! Block and Slot are private capabilities, not owning smart pointers.
 //! Heap owns every block. No block is freed until its bitmaps are empty
-//! and all work queues and pool indices have been cleared. A slot may be
-//! accessed only while occupied. Erased pointers retain the provenance
-//! of the whole allocation, including the prefix.
+//! and all work queues and pool indices have been cleared. Detached
+//! payloads are accessible only to the sweeper holding their dead mask.
+//! Erased pointers retain the provenance of the whole allocation.
 
 use super::{GcBox, Trace};
 use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
@@ -55,6 +55,7 @@ pub(super) struct Page {
     pub dirty: Cell<u64>,
     pub next_dirty: Cell<Option<Block>>,
     pub needs_drop: bool,
+    pub needs_finalize: bool,
 }
 
 impl Deref for Block {
@@ -76,6 +77,7 @@ impl Block {
         index: usize,
         slot: Layout,
         needs_drop: bool,
+        needs_finalize: bool,
         erase: impl FnOnce(*mut u8) -> *mut GcBox<dyn Trace>,
     ) -> Self {
         let stride = slot.size();
@@ -115,6 +117,7 @@ impl Block {
             dirty: Cell::new(0),
             next_dirty: Cell::new(None),
             needs_drop,
+            needs_finalize,
         };
         // SAFETY: the prefix is aligned and exclusively owned.
         unsafe { raw.as_ptr().write(page) };
@@ -215,7 +218,8 @@ impl Block {
         self.roots.set(roots);
     }
 
-    /// SAFETY: index is occupied and no live reference reaches its value.
+    /// SAFETY: index still holds an initialized payload owned by the sweep.
+    /// No live reference reaches its value.
     /// The owner keeps the underlying block until every drop has completed.
     #[inline]
     pub unsafe fn drop_data(self, index: u32) {

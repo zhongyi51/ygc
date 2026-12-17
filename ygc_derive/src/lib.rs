@@ -23,11 +23,30 @@ fn derive_trace(mut s: Structure<'_>) -> proc_macro2::TokenStream {
             .any(|attr| attr.path().is_ident("unsafe_ignore_trace"))
     });
     let trace_body = s.each(|bi| quote!(mark(#bi)));
+    // Looking at just one of several variants would not prove the property
+    // for a whole page. Keep the conservative Trace default for such enums.
+    let empty = if s.variants().len() == 1 {
+        let checks = s.each(|bi| {
+            quote! {
+                if !#krate::Trace::__ygc_skip_finalize(#bi) { return false; }
+            }
+        });
+        quote! {
+            #[inline] fn __ygc_skip_finalize(&self) -> bool {
+                if !#krate::Finalize::__ygc_empty_callback(self) { return false; }
+                match *self { #checks }
+                true
+            }
+        }
+    } else {
+        quote!()
+    };
 
     s.add_bounds(AddBounds::Fields);
     let trace_impl = s.unsafe_bound_impl(
         quote!(#krate::Trace),
         quote! {
+            #empty
             #[inline] unsafe fn trace(&self) {
                 #[allow(dead_code)]
                 #[inline]
@@ -89,5 +108,10 @@ decl_derive!([Finalize] => derive_finalize);
 #[allow(clippy::needless_pass_by_value)]
 fn derive_finalize(s: Structure<'_>) -> proc_macro2::TokenStream {
     let krate = runtime();
-    s.unbound_impl(quote!(#krate::Finalize), quote!())
+    s.unbound_impl(
+        quote!(#krate::Finalize),
+        quote! {
+            #[inline] fn __ygc_empty_callback(&self) -> bool { true }
+        },
+    )
 }

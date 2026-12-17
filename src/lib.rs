@@ -32,7 +32,7 @@
 //! ```
 //!
 //! Allocations may run a nursery collection or a slice of old-generation
-//! marking. [`collect_step`] budgets object visits, with no wall-clock
+//! marking or sweeping. [`collect_step`] budgets object visits, with no wall-clock
 //! guarantee. [`force_collect`] performs a synchronous full traversal.
 //! Observing a destructor at a particular time is never guaranteed.
 //! See [`Trace`] for the rules for handwritten implementations.
@@ -322,6 +322,17 @@ impl<T: ?Sized> Finalize for Gc<T> {}
 // Following a handle needs only its slot. Requiring T: Trace again here would
 // make generic recursive data structures ill-formed.
 unsafe impl<T: ?Sized> Trace for Gc<T> {
+    // A handle does not own the target's finalizer. The target is a
+    // different managed allocation with its own page metadata.
+    #[inline]
+    fn __ygc_skip_finalize(&self) -> bool {
+        true
+    }
+    #[inline]
+    fn __ygc_skip_element() -> bool {
+        true
+    }
+
     #[inline]
     unsafe fn trace(&self) {
         gc::mark(self.slot());
@@ -788,6 +799,13 @@ impl std::fmt::Display for BorrowMutError {
 impl<T: ?Sized> Finalize for GcCell<T> {}
 
 unsafe impl<T: Trace + ?Sized> Trace for GcCell<T> {
+    #[inline]
+    fn __ygc_skip_finalize(&self) -> bool {
+        // Never inspect the contents of a cell with a forgotten writer.
+        // The answer for T must hold for *every* future value in the cell.
+        self.try_borrow().is_ok_and(|v| T::__ygc_skip_finalize(&*v))
+    }
+
     #[inline]
     unsafe fn trace(&self) {
         match self.flags.get().borrowed() {

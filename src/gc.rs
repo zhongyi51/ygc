@@ -7,6 +7,7 @@
 
 mod incremental;
 mod page;
+mod sweep;
 
 use crate::trace::Trace;
 use page::Block;
@@ -159,6 +160,7 @@ impl<T: Trace> GcBox<T> {
                     Some(TypeId::of::<T>()),
                     layout,
                     mem::needs_drop::<T>(),
+                    || !value.__ygc_skip_finalize(),
                     |p| p.cast::<Self>(),
                 );
                 let p = slot.ptr().cast::<Self>();
@@ -182,6 +184,7 @@ impl<T: Trace> GcBox<T> {
                     Some(TypeId::of::<T>()),
                     layout,
                     mem::needs_drop::<T>(),
+                    || !T::__ygc_skip_finalize(&value),
                     |p| p.cast::<Self>(),
                 );
                 let p = slot.ptr().cast::<Self>();
@@ -208,7 +211,8 @@ impl<T: Trace + std::marker::Unsize<dyn Trace> + ?Sized> GcBox<T> {
             // SAFETY: use a dedicated page since two values of one DST
             // may have different sizes, alignments or vtables.
             unsafe {
-                let slot = heap.reserve(None, layout.pad_to_align(), true, |p| make_ptr(p));
+                let slot =
+                    heap.reserve(None, layout.pad_to_align(), true, || true, |p| make_ptr(p));
                 let raw = Box::into_raw(value).cast::<u8>();
                 if data_layout.size() != 0 {
                     ptr::copy_nonoverlapping(raw, slot.ptr().add(offset), data_layout.size());
@@ -234,6 +238,7 @@ struct Heap {
     recent: usize,
     pages: Vec<Block>,
     nursery: Vec<Block>,
+    pending: sweep::Pending,
     work: Work,
     nursery_bytes: usize,
     since_full: usize,
@@ -282,10 +287,11 @@ impl Heap {
         ty: Option<TypeId>,
         layout: Layout,
         needs_drop: bool,
+        needs_finalize: impl FnOnce() -> bool,
         erase: impl FnOnce(*mut u8) -> *mut GcBox<dyn Trace>,
     ) -> Slot {
         if self.nursery_bytes >= self.config.threshold
-            || (incremental::active() && self.nursery_bytes >= self.next_slice)
+            || (self.next_slice != 0 && self.nursery_bytes >= self.next_slice)
         {
             self.auto_collect();
         }
@@ -299,7 +305,16 @@ impl Heap {
             None => {
                 // SAFETY: the caller supplies the layout and matching
                 // vtable, and all members of this pool have the same type.
-                let p = unsafe { Block::new(pool, self.pages.len(), layout, needs_drop, erase) };
+                let p = unsafe {
+                    Block::new(
+                        pool,
+                        self.pages.len(),
+                        layout,
+                        needs_drop,
+                        needs_finalize(),
+                        erase,
+                    )
+                };
                 self.pages.push(p);
                 self.metrics.reserved_bytes += p.reserved();
                 self.metrics.page_allocations = self.metrics.page_allocations.saturating_add(1);
@@ -339,7 +354,8 @@ impl Heap {
                     .max(self.last_live.saturating_mul(2));
         // On small heaps the extra nursery scan and incremental barriers
         // cost more than a single pass. Larger heaps get scheduled slices.
-        if incremental::active()
+        if !self.pending.is_empty()
+            || incremental::active()
             || (full && !self.synchronous && old >= 128 * 1024 && self.metrics.live_objects >= 8192)
         {
             self.step(1024);
@@ -419,14 +435,25 @@ impl Heap {
         let full = requested_full || FULL_REQUIRED.get();
         if full {
             incremental::cancel();
+            self.next_slice = 0;
+            if !self.pending.is_empty() {
+                self.sweep_step(usize::MAX);
+            }
         }
         self.collect_inner(full, false);
+        if incremental::active() || !self.pending.is_empty() {
+            self.schedule_slice();
+        }
     }
 
-    fn finish_major(&mut self) {
-        self.metrics.incremental_collections =
-            self.metrics.incremental_collections.saturating_add(1);
-        self.collect_inner(true, true);
+    fn complete_major(&mut self, incremental: bool) {
+        self.next_slice = 0;
+        if incremental {
+            self.metrics.incremental_collections =
+                self.metrics.incremental_collections.saturating_add(1);
+        }
+        self.metrics.major_collections = self.metrics.major_collections.saturating_add(1);
+        self.stats.collections_performed = self.stats.collections_performed.saturating_add(1);
     }
 
     fn collect_inner(&mut self, full: bool, finishing: bool) {
@@ -449,8 +476,14 @@ impl Heap {
         ROOT_ADDED.set(false);
         let pages = if full { &self.pages } else { &self.nursery };
         for &page in pages {
-            let dead = page.occupied.get() & !page.marks.get();
-            page.visit(dead, Slot::finalize);
+            if page.needs_finalize {
+                let dead = page.occupied.get() & !page.marks.get();
+                self.metrics.finalized_objects = self
+                    .metrics
+                    .finalized_objects
+                    .saturating_add(dead.count_ones() as usize);
+                page.visit(dead, Slot::finalize);
+            }
         }
 
         // All finalization glue ran. If no root was added and no heap
@@ -465,14 +498,25 @@ impl Heap {
         #[cfg(feature = "profile")]
         let finalized = Instant::now();
         Self::forget_dirty();
-        let panic = self.sweep(full);
-        self.stats.collections_performed = self.stats.collections_performed.saturating_add(1);
+        let panic = if full {
+            self.sweep_major(finishing)
+        } else {
+            self.sweep_young()
+        };
+        // Any writes in these synchronous destructors targeted survivors
+        // now in the old generation. Deferred drops have a separate path.
+        Self::forget_dirty();
         self.nursery_bytes = 0;
         if full {
             self.since_full = 0;
             self.last_live = self.stats.bytes_allocated;
-            self.metrics.major_collections = self.metrics.major_collections.saturating_add(1);
+            if self.pending.is_empty() {
+                self.complete_major(finishing);
+            } else {
+                self.schedule_slice();
+            }
         } else {
+            self.stats.collections_performed = self.stats.collections_performed.saturating_add(1);
             self.metrics.minor_collections = self.metrics.minor_collections.saturating_add(1);
         }
         FULL_REQUIRED.set(false);
@@ -489,102 +533,10 @@ impl Heap {
             resume_unwind(payload);
         }
     }
-
-    fn sweep(&mut self, full: bool) -> Option<Box<dyn std::any::Any + Send>> {
-        let _guard = Reset::enter(&DROPPING, true);
-        let mut panic = None;
-        let mut large_garbage = false;
-        let pages = if full { &self.pages } else { &self.nursery };
-        for &p in pages {
-            let occupied = p.occupied.get();
-            let live = p.marks.get();
-            let mut dead = occupied & !live;
-            p.young.set(0);
-            if dead == 0 {
-                continue;
-            }
-            let count = dead.count_ones() as usize;
-            self.stats.bytes_allocated -= count * p.stride;
-            self.metrics.live_objects -= count;
-            self.metrics.reclaimed_objects = self.metrics.reclaimed_objects.saturating_add(count);
-            // Finish the entire dead set even if an individual destructor
-            // panics. No later GC can revisit a partly dropped object.
-            if p.needs_drop {
-                while dead != 0 {
-                    let i = dead.trailing_zeros();
-                    dead &= dead - 1;
-                    let result = catch_unwind(AssertUnwindSafe(|| {
-                        // SAFETY: finalization and any remark completed.
-                        // No live reference reaches a white slot.
-                        unsafe { p.drop_data(i) }
-                    }));
-                    if let Err(payload) = result {
-                        if panic.is_some() {
-                            // Dropping a second panic payload can itself panic.
-                            mem::forget(payload);
-                        } else {
-                            panic = Some(payload);
-                        }
-                    }
-                }
-            }
-            if p.pool == DEDICATED {
-                large_garbage = true;
-            } else if !full && p.is_full() {
-                self.pools[p.pool].available.push(p);
-            }
-            debug_assert_eq!(p.roots.get() & !live, 0);
-            p.occupied.set(live);
-        }
-        // Drops may mutate other still-live cells. Every survivor is now
-        // old, so none of those writes can target a remaining young slot.
-        Self::forget_dirty();
-        if full {
-            self.nursery.clear();
-            for pool in &mut self.pools {
-                pool.available.clear();
-            }
-            let mut index = 0;
-            self.pages.retain(|&p| {
-                if p.occupied.get() == 0 {
-                    self.metrics.reserved_bytes -= p.reserved();
-                    // SAFETY: empty block with no work-list, pool or dirty links.
-                    unsafe { p.free() };
-                    false
-                } else {
-                    p.index.set(index);
-                    index += 1;
-                    if p.pool != DEDICATED && !p.is_full() {
-                        self.pools[p.pool].available.push(p);
-                    }
-                    true
-                }
-            });
-        } else if large_garbage {
-            // Large and dynamically sized objects have dedicated pages.
-            // Removing one must not turn a nursery cycle into a heap scan.
-            for p in self.nursery.drain(..) {
-                if p.pool == DEDICATED && p.occupied.get() == 0 {
-                    let index = p.index.get();
-                    let removed = self.pages.swap_remove(index);
-                    debug_assert_eq!(p, removed);
-                    if let Some(moved) = self.pages.get(index) {
-                        moved.index.set(index);
-                    }
-                    self.metrics.reserved_bytes -= p.reserved();
-                    // SAFETY: no pools refer to dedicated pages. All work
-                    // and dirty queues are empty for this dead young slot.
-                    unsafe { p.free() };
-                }
-            }
-        } else {
-            self.nursery.clear();
-        }
-        panic
-    }
 }
 
-/// Immediately run a full collection on this thread, including old cycles.
+/// First drain any pending destructors, then synchronously trace and
+/// reclaim this thread's heap, including old cycles.
 ///
 /// # Panics
 /// Panics on reentry from collection or configuration callbacks.
@@ -601,18 +553,21 @@ pub fn collect_young() {
     HEAP.with(|heap| heap.borrow_mut().collect(false));
 }
 
-/// Start or continue incremental old-generation marking. Returns `true`
-/// when a major cycle finishes. Automatic collection also makes progress.
+/// Start or advance an incremental major cycle on the calling thread.
+/// Returns `true` once the last batch of destructors has completed.
+/// Automatic collection also makes progress.
 ///
-/// The positive budget counts traced objects (rounded up by at most 63),
-/// not time. Root snapshotting, nursery collection, finalization, tracing
-/// one large container, and reclamation may all exceed a slice's budget.
+/// The positive budget counts objects traced or dropped in this slice,
+/// rounded up to a page boundary by at most 63. It does not bound time.
+/// A root snapshot, nursery collection, finalization and any resurrection
+/// check are synchronous. A destructor panic drains the remaining queue
+/// before unwinding. Individual user callbacks may take arbitrarily long.
 /// Use [`force_collect`] for exact, immediate reachability.
 ///
 /// # Panics
 /// Panics for zero budget or reentry during collection or configuration.
 pub fn collect_step(budget: usize) -> bool {
-    assert!(budget != 0, "zero mark budget");
+    assert!(budget != 0, "zero collection budget");
     HEAP.with(|heap| {
         let mut heap = heap.borrow_mut();
         #[cfg(feature = "profile")]
@@ -624,7 +579,7 @@ pub fn collect_step(budget: usize) -> bool {
     })
 }
 
-/// Enable or disable auto-scheduled incremental marking for this thread.
+/// Enable or disable auto-scheduled incremental majors for this thread.
 /// An in-flight cycle will still finish. Explicit steps remain available.
 #[cfg(feature = "unstable-config")]
 pub fn set_incremental(enabled: bool) {
@@ -667,9 +622,10 @@ pub fn configure(configurer: impl FnOnce(&mut GcConfig)) {
 /// Current allocation accounting for this thread.
 #[derive(Clone, Default, Debug)]
 pub struct GcStats {
-    /// Bytes in occupied slots, including headers and padding.
+    /// Logically occupied slots in bytes, including headers and padding.
+    /// Detached, pending drops are reported separately by GcMetrics.
     pub bytes_allocated: usize,
-    /// Completed nursery and major cycles, excluding individual mark slices.
+    /// Completed nursery and major cycles, excluding individual slices.
     pub collections_performed: usize,
 }
 
@@ -693,6 +649,13 @@ pub struct GcMetrics {
     pub page_allocations: usize,
     /// Incremental old-generation marking slices executed.
     pub mark_slices: usize,
+    /// Deferred destruction slices (including explicit drains).
+    pub sweep_slices: usize,
+    /// Unreachable, finalized payloads awaiting destruction. Excluded
+    /// from live_objects, but their pages still count toward reserved_bytes.
+    pub pending_drops: usize,
+    /// Slot bytes awaiting destruction. Excluded from GcStats::bytes_allocated.
+    pub pending_drop_bytes: usize,
     /// Major collections completed via incremental marking.
     pub incremental_collections: usize,
     /// Completed young-generation collections.
@@ -703,7 +666,9 @@ pub struct GcMetrics {
     pub traced_objects: usize,
     /// Dirty old sources visited by nursery scans.
     pub remembered_objects: usize,
-    /// Slots reclaimed by completed collections.
+    /// Candidate slots visited by finalization glue (before resurrection).
+    pub finalized_objects: usize,
+    /// Slots detached after any resurrection check.
     pub reclaimed_objects: usize,
     /// Additional traversals because finalizers may have changed reachability.
     pub remarks: usize,
@@ -722,6 +687,9 @@ pub struct GcMetrics {
     #[cfg(feature = "profile")]
     /// Longest collection call or automatic trigger, including nested phases.
     pub max_pause: std::time::Duration,
+    #[cfg(feature = "profile")]
+    /// Longest deferred sweep slice (including explicit drains).
+    pub max_sweep_slice: std::time::Duration,
     #[cfg(feature = "profile")]
     /// Longest incremental marking slice, excluding nursery and final cleanup.
     pub max_mark_slice: std::time::Duration,

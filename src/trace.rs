@@ -20,6 +20,14 @@ use std::sync::atomic::{
 /// garbage-collected objects to define finalization logic.
 pub trait Finalize {
     fn finalize(&self) {}
+
+    // The Finalize derive can certify its own empty callback. Handwritten
+    // implementations keep the conservative default, including those with
+    // a custom Trace::finalize_glue.
+    #[doc(hidden)]
+    fn __ygc_empty_callback(&self) -> bool {
+        false
+    }
 }
 
 /// Exact traversal of owned GC edges. Prefer `#[derive(Trace, Finalize)]`.
@@ -35,6 +43,26 @@ pub trait Finalize {
 /// Destructors must not follow collected edges or move them out. Put cleanup
 /// needing access to the object graph in [`Finalize`] instead.
 pub unsafe trait Trace: Finalize {
+    // Type-wide proofs used only to skip *finalization*, never Rust Drop.
+    // Both answers must be conservative for ALL values of this type,
+    // including after mutation. A page can cache the answer indefinitely.
+    // Unknown/manual implementations need provide neither method.
+    //
+    // The receiver form works on unsized fields and through GcCell<T: ?Sized>.
+    // The sized form lets containers query T even when currently empty.
+    #[doc(hidden)]
+    fn __ygc_skip_finalize(&self) -> bool {
+        false
+    }
+
+    #[doc(hidden)]
+    fn __ygc_skip_element() -> bool
+    where
+        Self: Sized,
+    {
+        false
+    }
+
     /// Visit outgoing edges.
     ///
     /// # Safety
@@ -134,22 +162,44 @@ macro_rules! custom_trace {
     };
 }
 
+// For known empty leaves and containers of statically empty elements.
+macro_rules! empty_finalization {
+    ($proof:expr) => {
+        #[inline]
+        fn __ygc_skip_finalize(&self) -> bool {
+            $proof
+        }
+        #[inline]
+        fn __ygc_skip_element() -> bool {
+            $proof
+        }
+    };
+}
+
 impl<T: ?Sized> Finalize for &'static T {}
 unsafe impl<T: ?Sized> Trace for &'static T {
     unsafe_empty_trace!();
+    empty_finalization!(true);
 }
 
 macro_rules! simple_empty_finalize_trace {
+    (@unsized $($T:ty),*) => {
+        $(
+            impl Finalize for $T {}
+            unsafe impl Trace for $T { unsafe_empty_trace!(); }
+        )*
+    };
     ($($T:ty),*) => {
         $(
             #[allow(deprecated)]
             impl Finalize for $T {}
             #[allow(deprecated)]
-            unsafe impl Trace for $T { unsafe_empty_trace!(); }
+            unsafe impl Trace for $T { unsafe_empty_trace!(); empty_finalization!(true); }
         )*
     }
 }
 
+simple_empty_finalize_trace!(@unsized str, std::ffi::OsStr, Path);
 simple_empty_finalize_trace![
     (),
     bool,
@@ -169,10 +219,8 @@ simple_empty_finalize_trace![
     f64,
     char,
     String,
-    str,
     Rc<str>,
     std::sync::Arc<str>,
-    std::ffi::OsStr,
     std::ffi::OsString,
     std::time::Duration,
     std::time::Instant,
@@ -188,7 +236,6 @@ simple_empty_finalize_trace![
     std::cell::Cell<i32>,
     std::cell::Cell<i64>,
     std::cell::Cell<isize>,
-    Path,
     PathBuf,
     NonZeroIsize,
     NonZeroUsize,
@@ -220,6 +267,7 @@ simple_empty_finalize_trace![
 
 impl<T, const N: usize> Finalize for [T; N] {}
 unsafe impl<T: Trace, const N: usize> Trace for [T; N] {
+    empty_finalization!(T::__ygc_skip_element());
     custom_trace!(this, {
         for v in this {
             mark(v);
@@ -230,7 +278,7 @@ unsafe impl<T: Trace, const N: usize> Trace for [T; N] {
 macro_rules! fn_finalize_trace_one {
     ($ty:ty $(,$args:ident)*) => {
         impl<Ret $(,$args)*> Finalize for $ty {}
-        unsafe impl<Ret $(,$args)*> Trace for $ty { unsafe_empty_trace!(); }
+        unsafe impl<Ret $(,$args)*> Trace for $ty { unsafe_empty_trace!(); empty_finalization!(true); }
     }
 }
 macro_rules! fn_finalize_trace_group {
@@ -255,6 +303,7 @@ macro_rules! tuple_finalize_trace {
     ($($args:ident),*) => {
         impl<$($args),*> Finalize for ($($args,)*) {}
         unsafe impl<$($args: $crate::Trace),*> Trace for ($($args,)*) {
+            empty_finalization!($( $args::__ygc_skip_element() )&&*);
             custom_trace!(this, {
                 #[allow(non_snake_case)]
                 let &($(ref $args,)*) = this;
@@ -307,6 +356,7 @@ unsafe impl<T: Trace> Trace for [T] {
 
 impl<T> Finalize for Vec<T> {}
 unsafe impl<T: Trace> Trace for Vec<T> {
+    empty_finalization!(T::__ygc_skip_element());
     custom_trace!(this, {
         for e in this {
             mark(e);
@@ -316,6 +366,7 @@ unsafe impl<T: Trace> Trace for Vec<T> {
 
 impl<T> Finalize for Option<T> {}
 unsafe impl<T: Trace> Trace for Option<T> {
+    empty_finalization!(T::__ygc_skip_element());
     custom_trace!(this, {
         if let Some(v) = this {
             mark(v);
@@ -325,6 +376,7 @@ unsafe impl<T: Trace> Trace for Option<T> {
 
 impl<T, E> Finalize for Result<T, E> {}
 unsafe impl<T: Trace, E: Trace> Trace for Result<T, E> {
+    empty_finalization!(T::__ygc_skip_element() && E::__ygc_skip_element());
     custom_trace!(this, {
         match this {
             Ok(v) => mark(v),
@@ -335,6 +387,7 @@ unsafe impl<T: Trace, E: Trace> Trace for Result<T, E> {
 
 impl<T> Finalize for BinaryHeap<T> {}
 unsafe impl<T: Trace> Trace for BinaryHeap<T> {
+    empty_finalization!(T::__ygc_skip_element());
     custom_trace!(this, {
         for v in this {
             mark(v);
@@ -344,6 +397,7 @@ unsafe impl<T: Trace> Trace for BinaryHeap<T> {
 
 impl<K, V> Finalize for BTreeMap<K, V> {}
 unsafe impl<K: Trace, V: Trace> Trace for BTreeMap<K, V> {
+    empty_finalization!(K::__ygc_skip_element() && V::__ygc_skip_element());
     custom_trace!(this, {
         for (k, v) in this {
             mark(k);
@@ -354,6 +408,7 @@ unsafe impl<K: Trace, V: Trace> Trace for BTreeMap<K, V> {
 
 impl<T> Finalize for BTreeSet<T> {}
 unsafe impl<T: Trace> Trace for BTreeSet<T> {
+    empty_finalization!(T::__ygc_skip_element());
     custom_trace!(this, {
         for v in this {
             mark(v);
@@ -384,6 +439,7 @@ unsafe impl<T: Trace, S: Trace> Trace for HashSet<T, S> {
 
 impl<T> Finalize for LinkedList<T> {}
 unsafe impl<T: Trace> Trace for LinkedList<T> {
+    empty_finalization!(T::__ygc_skip_element());
     custom_trace!(this, {
         for v in this.iter() {
             mark(v);
@@ -394,10 +450,12 @@ unsafe impl<T: Trace> Trace for LinkedList<T> {
 impl<T: ?Sized> Finalize for PhantomData<T> {}
 unsafe impl<T: ?Sized> Trace for PhantomData<T> {
     unsafe_empty_trace!();
+    empty_finalization!(true);
 }
 
 impl<T> Finalize for VecDeque<T> {}
 unsafe impl<T: Trace> Trace for VecDeque<T> {
+    empty_finalization!(T::__ygc_skip_element());
     custom_trace!(this, {
         for v in this {
             mark(v);
@@ -420,4 +478,5 @@ where
 impl<T> Finalize for BuildHasherDefault<T> {}
 unsafe impl<T> Trace for BuildHasherDefault<T> {
     unsafe_empty_trace!();
+    empty_finalization!(true);
 }

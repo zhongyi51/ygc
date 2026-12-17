@@ -66,7 +66,13 @@ pub(super) fn cancel() {
 }
 
 impl Heap {
+    pub(super) fn schedule_slice(&mut self) {
+        let distance = (self.config.threshold / 16).clamp(1, 8192);
+        self.next_slice = self.nursery_bytes.saturating_add(distance);
+    }
+
     fn start_marking(&self) {
+        debug_assert!(self.pending.is_empty());
         debug_assert!(!active() && GRAY.get().is_none());
         debug_assert!(self.nursery.is_empty());
         for &p in &self.pages {
@@ -87,6 +93,12 @@ impl Heap {
         if FULL_REQUIRED.get() {
             self.collect(true);
             return true;
+        }
+        if !self.pending.is_empty() {
+            if self.nursery_bytes >= self.config.threshold {
+                self.collect(false);
+            }
+            return self.sweep_step(budget);
         }
         if !active() || self.nursery_bytes >= self.config.threshold {
             self.collect(false);
@@ -119,11 +131,10 @@ impl Heap {
             ACTIVE.set(false);
             // No mutator runs between exhaustion of gray and the last
             // nursery scan. Keep all post-snapshot promotions.
-            self.finish_major();
-            true
+            self.collect_inner(true, true);
+            self.pending.is_empty()
         } else {
-            let distance = (self.config.threshold / 16).clamp(1, 8192);
-            self.next_slice = self.nursery_bytes.saturating_add(distance);
+            self.schedule_slice();
             false
         }
     }
