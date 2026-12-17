@@ -79,6 +79,7 @@ def compare(groups, pair, iterations, quantile):
                 "ms_with_drain": (lambda r: r["ns"] + r["drain_ns"], 1e6),
                 "batch_p99_us": (lambda r: quantile(r["batch_ns"]), 1e3),
                 "peak_rss_mib": (lambda r: r["rss_kib"], 1024),
+                "process_cpu_ms": (lambda r: r["cpu_user_us"] + r["cpu_sys_us"], 1e3),
             }
         for name, (extract, units) in metrics.items():
             xs, ys = [[extract(rows[k]) for k in keys] for rows in (x, y)]

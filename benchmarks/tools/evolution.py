@@ -283,7 +283,8 @@ def run(cpu, spec, sample, seed, quick):
     assert len(parts["BATCH"]) * 512 == n and sum(parts["BATCH"]) <= ns
     row = dict(engine=engine, case=case, sample=sample, probe=probe, seed=seed,
                cpu=cpu, count=n, warm=warm, checksum=checksum, ns=ns, drain_ns=drain,
-               cycles=cycles, live=live, rss_kib=parts["RSS"][0], batch_ns=parts["BATCH"])
+               cycles=cycles, live=live, rss_kib=parts["RSS"][0], batch_ns=parts["BATCH"],
+               cpu_user_us=parts["CPU_US"][0], cpu_sys_us=parts["CPU_US"][1])
     if probe:
         check_probe(parts, events, row)
     return row
@@ -410,7 +411,8 @@ def clean_summary(key, group):
                 drain_ms=med(lambda r: r["drain_ns"]/1e6),
                 batch_p99_us=med(lambda r: quantile(r["batch_ns"])/1e3),
                 batch_max_us=med(lambda r: max(r["batch_ns"])/1e3),
-                peak_rss_mib=med(lambda r: r["rss_kib"]/1024))
+                peak_rss_mib=med(lambda r: r["rss_kib"]/1024),
+                process_cpu_ms=med(lambda r: (r["cpu_user_us"]+r["cpu_sys_us"])/1000))
 
 
 def analyze(args):

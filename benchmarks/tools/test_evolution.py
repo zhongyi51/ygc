@@ -31,7 +31,8 @@ class Analysis(unittest.TestCase):
         for engine, factor in [("a", 2), ("b", 1)]:
             groups["graph", engine, False] = [
                 dict(seed=seed, sample=i, count=512, warm=0, cpu="0",
-                     ns=(j+1)*factor, batch_ns=[(j+1)*factor], drain_ns=0, rss_kib=10)
+                     ns=(j+1)*factor, batch_ns=[(j+1)*factor], drain_ns=0, rss_kib=10,
+                     cpu_user_us=10*factor, cpu_sys_us=2*factor)
                 for j, (seed, i) in enumerate(keys)]
         groups["graph", "b", False].reverse()
         rows = list(compare(groups, ["a", "b"], 50, quantile))

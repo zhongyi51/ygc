@@ -27,5 +27,9 @@ int main(int argc, char **argv) {
     }
     if (!WIFEXITED(status)) return 128 + WTERMSIG(status);
     printf("RSS %ld\n", usage.ru_maxrss);
+    // Full child including startup, warmups, worker threads and cleanup.
+    printf("CPU_US %lld %lld\n",
+           (long long)usage.ru_utime.tv_sec * 1000000 + usage.ru_utime.tv_usec,
+           (long long)usage.ru_stime.tv_sec * 1000000 + usage.ru_stime.tv_usec);
     return WEXITSTATUS(status);
 }
