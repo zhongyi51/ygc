@@ -43,6 +43,7 @@ async fn old_slices_interleave_with_allocations_and_full_joins() {
         old_slice_objects: 11,
         min_old_growth: 1,
         pace_bytes: 16384,
+        pace_wake_limit: 8,
         history: 256,
     })
     .unwrap();

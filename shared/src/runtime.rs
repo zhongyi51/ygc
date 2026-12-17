@@ -49,6 +49,10 @@ pub struct Config {
     pub min_old_growth: usize,
     /// Pending allocation bytes above which async pacing waits for a cycle.
     pub pace_bytes: usize,
+    /// Number of paced tasks to notify together under sustained pressure.
+    /// A small queue or low debt still releases everyone. Use usize::MAX
+    /// to broadcast every completion. This never limits full requests.
+    pub pace_wake_limit: usize,
     /// Number of recent reports to retain. Zero disables the ring.
     pub history: usize,
 }
@@ -62,6 +66,7 @@ impl Default for Config {
             old_slice_objects: 8192,
             min_old_growth: 4 * 1024 * 1024,
             pace_bytes: 4 * 1024 * 1024,
+            pace_wake_limit: 16,
             history: 0,
         }
     }
@@ -128,7 +133,7 @@ struct Batch {
     #[cfg(feature = "tokio")]
     waiters: Vec<tokio::sync::oneshot::Sender<Report>>,
     #[cfg(feature = "tokio")]
-    progress: Vec<tokio::sync::oneshot::Sender<Report>>,
+    progress: VecDeque<tokio::sync::oneshot::Sender<Report>>,
 }
 
 impl Batch {
@@ -141,6 +146,19 @@ impl Batch {
         {
             false
         }
+    }
+
+    // Full requests arriving after this point require another snapshot.
+    // Progress waiters only need a completion and stay in one FIFO.
+    fn start(&mut self) -> Self {
+        #[cfg(feature = "tokio")]
+        let progress = std::mem::take(&mut self.progress);
+        let current = std::mem::take(self);
+        #[cfg(feature = "tokio")]
+        {
+            self.progress = progress;
+        }
+        current
     }
 }
 
@@ -232,18 +250,13 @@ impl Runtime {
                     }
                     continue;
                 }
-                std::mem::take(&mut *pending)
+                pending.start()
             };
             let report = self.collect(batch.full.then_some(true));
             #[cfg(feature = "tokio")]
-            let joined = std::mem::take(&mut self.batch.lock().unwrap().progress);
+            let progress = self.take_progress();
             #[cfg(feature = "tokio")]
-            for waiter in batch
-                .waiters
-                .into_iter()
-                .chain(batch.progress)
-                .chain(joined)
-            {
+            for waiter in batch.waiters.into_iter().chain(progress) {
                 // A custom user waker may panic. Do not lose the GC worker.
                 if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let _ = waiter.send(report);
@@ -257,6 +270,32 @@ impl Runtime {
                 old_active = self.advance_old(!batch.full);
             }
         }
+    }
+
+    #[cfg(feature = "tokio")]
+    fn take_progress(&self) -> VecDeque<tokio::sync::oneshot::Sender<Report>> {
+        let mut pending = self.batch.lock().unwrap();
+        let queue = &mut pending.progress;
+        let limit = self.config.pace_wake_limit;
+        if queue.len() <= limit {
+            return std::mem::take(queue);
+        }
+        // Under heavy load, waking every parked task on every nursery
+        // slice can result in thousands of redundant polls. Leave the
+        // rest in FIFO order. A nonempty queue keeps the worker running.
+        let debt = self.pending();
+        if debt < self.config.pace_bytes {
+            return std::mem::take(queue);
+        }
+        // Above the second threshold a consumer is likely to park again.
+        // Let the oldest waiter recheck real debt, also advancing the
+        // queue through cancelled waiters even under continuous load.
+        let wake = if debt >= self.config.pace_bytes.saturating_mul(2) {
+            1
+        } else {
+            limit
+        };
+        queue.drain(..wake).collect()
     }
 
     // Called after notifying young-generation waiters, or in idle time.
@@ -514,6 +553,7 @@ pub fn configure(config: Config) -> Result<(), Config> {
         || config.nursery_bytes == 0
         || config.min_old_growth == 0
         || config.pace_bytes == 0
+        || config.pace_wake_limit == 0
     {
         return Err(config);
     }
@@ -569,7 +609,7 @@ fn request(full: bool) -> tokio::sync::oneshot::Receiver<Report> {
             batch.waiters.push(tx);
         } else {
             PACED.fetch_add(1, Relaxed);
-            batch.progress.push(tx);
+            batch.progress.push_back(tx);
         }
     }
     runtime.notify();

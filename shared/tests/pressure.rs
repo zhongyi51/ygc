@@ -1,0 +1,100 @@
+//! A large herd waiting for progress should not be broadcast on every pass.
+#![cfg(all(feature = "tokio", not(miri)))]
+
+use std::future::Future;
+use std::sync::{mpsc, Arc, Mutex};
+use std::task::{Context, Wake, Waker};
+use std::time::Duration;
+use ygc_shared::*;
+
+const TIMEOUT: Duration = Duration::from_secs(10);
+struct Stop(mpsc::Sender<()>, Mutex<mpsc::Receiver<()>>);
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.0.send(()).unwrap();
+        self.1.get_mut().unwrap().recv_timeout(TIMEOUT).unwrap();
+    }
+}
+fn pause_next() -> (mpsc::Receiver<()>, mpsc::Sender<()>) {
+    let (start, ready) = mpsc::channel();
+    let (go, release) = mpsc::channel();
+    drop(Gc::new(Leaf(Stop(start, Mutex::new(release)))));
+    (ready, go)
+}
+
+struct Record(usize, mpsc::Sender<usize>);
+impl Wake for Record {
+    fn wake(self: Arc<Self>) {
+        // Reenter a public read-only API during notification.
+        assert!(stats().cycles > 0);
+        self.1.send(self.0).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn pressure_wakes_fifo_without_delaying_full_requests() {
+    assert!(configure(Config {
+        pace_wake_limit: 0,
+        ..Config::default()
+    })
+    .is_err());
+    configure(Config {
+        schedule: Schedule::Background,
+        batch_objects: 32,
+        nursery_bytes: 1 << 24,
+        pace_bytes: 1024,
+        pace_wake_limit: 4,
+        ..Config::default()
+    })
+    .unwrap();
+    let (first_started, release_first) = pause_next();
+    let mut full = Box::pin(collect_async());
+    let mut cx = Context::from_waker(Waker::noop());
+    assert!(full.as_mut().poll(&mut cx).is_pending());
+    first_started.recv_timeout(TIMEOUT).unwrap();
+    // All of these allocations are now outside the first snapshot.
+    for i in 0..4096 {
+        drop(Gc::new(i as u64));
+    }
+    // The last slot of the single shard is processed in the next batch.
+    let (second_started, release_second) = pause_next();
+    let (notify, received) = mpsc::channel();
+    let mut waiters = Vec::new();
+    for i in 0..128 {
+        let mut future = Box::pin(ygc_shared::pace());
+        let waker = Waker::from(Arc::new(Record(i, notify.clone())));
+        assert!(future
+            .as_mut()
+            .poll(&mut Context::from_waker(&waker))
+            .is_pending());
+        if i % 3 != 2 {
+            waiters.push(future);
+        }
+    }
+    release_first.send(()).unwrap();
+    second_started.recv_timeout(TIMEOUT).unwrap();
+    // The full request is complete, but progress was sent only to the
+    // first waiter. Everyone else waits on the FIFO, with no re-poll.
+    assert_eq!(full.await.reclaimed, 1);
+    assert_eq!(received.try_iter().collect::<Vec<_>>(), [0]);
+    assert!(stats().pending_bytes > 2048);
+    let mut join = Box::pin(collect_async());
+    assert!(join.as_mut().poll(&mut cx).is_pending());
+    release_second.send(()).unwrap();
+    tokio::time::timeout(TIMEOUT, async {
+        let report = join.await;
+        assert_eq!(report.sequence, 3);
+        assert!(report.full);
+        for future in waiters {
+            assert!(future.await);
+        }
+    })
+    .await
+    .unwrap();
+    let s = stats();
+    assert_eq!(
+        (s.allocated, s.reclaimed, s.live, s.drop_panics),
+        (4098, 4098, 0, 0)
+    );
+    assert_eq!(s.paced, 128);
+}

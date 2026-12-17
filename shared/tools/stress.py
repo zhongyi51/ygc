@@ -14,6 +14,7 @@ TESTS = (
     "publication",
     "race",
     "pacing",
+    "pressure",
     "overlap",
     "sliced",
     "tokio",
