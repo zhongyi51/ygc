@@ -1,12 +1,14 @@
 use crate::collector;
 use crate::trace::{Layout, Trace, Visitor};
 use crate::Gc;
-use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{LockResult, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::{cell::UnsafeCell, fmt, ptr::NonNull};
 
-pub type GcCellRef<'a, T> = RwLockReadGuard<'a, T>;
-pub type GcCellRefMut<'a, T> = RwLockWriteGuard<'a, T>;
+mod guard;
+pub use guard::{GcCellRef, GcCellRefMut};
+pub type BorrowError = WouldBlock;
+pub type BorrowMutError = WouldBlock;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct WouldBlock;
@@ -26,58 +28,79 @@ fn recover<T>(result: LockResult<T>) -> T {
 /// Acquisition recovers the inner guard after a panic, like RefCell access.
 /// The collector only tries to read and never waits for a user's guard.
 #[derive(Default)]
-pub struct GcCell<T> {
-    value: RwLock<T>,
+pub struct GcCell<T: ?Sized> {
+    gate: RwLock<()>,
     watch: AtomicU64,
+    value: UnsafeCell<T>,
 }
+
+// SAFETY: every access through &GcCell holds the matching read or write
+// lock for its entire duration. Only &mut GcCell and consuming operations
+// can access T directly. The guard constructors are private to this module.
+unsafe impl<T: ?Sized + Send + Sync> Sync for GcCell<T> {}
 
 impl<T> GcCell<T> {
     pub const fn new(value: T) -> Self {
         Self {
-            value: RwLock::new(value),
+            value: UnsafeCell::new(value),
+            gate: RwLock::new(()),
             watch: AtomicU64::new(0),
         }
     }
 
     pub fn into_inner(self) -> T {
-        recover(self.value.into_inner())
+        self.value.into_inner()
     }
+}
 
+impl<T: ?Sized> GcCell<T> {
     pub fn get_mut(&mut self) -> &mut T {
         self.invalidate();
-        recover(self.value.get_mut())
+        self.value.get_mut()
     }
 
     #[inline]
     pub fn borrow(&self) -> GcCellRef<'_, T> {
-        recover(self.value.read())
+        self.read_guard(recover(self.gate.read()))
+    }
+
+    #[inline]
+    fn read_guard<'a>(&'a self, guard: RwLockReadGuard<'a, ()>) -> GcCellRef<'a, T> {
+        // SAFETY: all callers acquired self.gate, covering this UnsafeCell.
+        unsafe { GcCellRef::new(NonNull::new_unchecked(self.value.get()), guard) }
     }
 
     #[inline]
     pub fn try_borrow(&self) -> Result<GcCellRef<'_, T>, WouldBlock> {
-        match self.value.try_read() {
-            Ok(g) => Ok(g),
-            Err(TryLockError::Poisoned(e)) => Ok(e.into_inner()),
-            Err(TryLockError::WouldBlock) => Err(WouldBlock),
-        }
-    }
-
-    #[inline]
-    pub fn borrow_mut(&self) -> GcCellRefMut<'_, T> {
-        let guard = recover(self.value.write());
-        self.invalidate();
-        guard
-    }
-
-    #[inline]
-    pub fn try_borrow_mut(&self) -> Result<GcCellRefMut<'_, T>, WouldBlock> {
-        let guard = match self.value.try_write() {
+        let guard = match self.gate.try_read() {
             Ok(g) => g,
             Err(TryLockError::Poisoned(e)) => e.into_inner(),
             Err(TryLockError::WouldBlock) => return Err(WouldBlock),
         };
+        Ok(self.read_guard(guard))
+    }
+
+    #[inline]
+    pub fn borrow_mut(&self) -> GcCellRefMut<'_, T> {
+        self.write_guard(recover(self.gate.write()))
+    }
+
+    #[inline]
+    fn write_guard<'a>(&'a self, guard: RwLockWriteGuard<'a, ()>) -> GcCellRefMut<'a, T> {
         self.invalidate();
-        Ok(guard)
+        // SAFETY: all callers exclusively locked self.gate. The watch
+        // was consumed before exposing any mutable access.
+        unsafe { GcCellRefMut::new(NonNull::new_unchecked(self.value.get()), guard) }
+    }
+
+    #[inline]
+    pub fn try_borrow_mut(&self) -> Result<GcCellRefMut<'_, T>, WouldBlock> {
+        let guard = match self.gate.try_write() {
+            Ok(g) => g,
+            Err(TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(TryLockError::WouldBlock) => return Err(WouldBlock),
+        };
+        Ok(self.write_guard(guard))
     }
 
     #[inline]
@@ -90,7 +113,9 @@ impl<T> GcCell<T> {
             collector::invalidate(ticket);
         }
     }
+}
 
+impl<T> GcCell<T> {
     pub fn replace(&self, value: T) -> T {
         std::mem::replace(&mut *self.borrow_mut(), value)
     }

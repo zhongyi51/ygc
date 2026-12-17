@@ -74,7 +74,7 @@ mod raw;
 mod runtime;
 mod trace;
 
-pub use cell::{GcCell, GcCellRef, GcCellRefMut, WouldBlock};
+pub use cell::{BorrowError, BorrowMutError, GcCell, GcCellRef, GcCellRefMut, WouldBlock};
 #[cfg(feature = "tokio")]
 pub use collector::{collect_async, pace};
 pub use collector::{
