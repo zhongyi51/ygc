@@ -148,8 +148,11 @@ impl Marker {
         // itself even after the workload becomes read-only). Include new
         // allocations, but ignore empty pages recycled by the nursery.
         if populated >= 64 && changed > populated / 4 {
+            // No user code has run since begin. Use the same root
+            // queue as an ordinary local traversal.
             metrics.concurrent_skipped = metrics.concurrent_skipped.saturating_add(1);
-            self.replay(pages);
+            self.cancel();
+            incremental::seed(pages);
         }
     }
 

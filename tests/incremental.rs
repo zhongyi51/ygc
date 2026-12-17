@@ -16,9 +16,9 @@ impl Finalize for Watch {
 
 #[test]
 fn transfer_from_unscanned_object_to_scanned_object() {
-    // The page queue is LIFO. Sink and source have different page types.
-    let src = Gc::new(GcCell::new(vec![Gc::new(Watch(7))]));
+    // Initial root pages are scanned in allocation order.
     let dst = Gc::new(GcCell::new(None));
+    let src = Gc::new(GcCell::new(vec![Gc::new(Watch(7))]));
     force_collect();
     assert!(!collect_step(1));
     *dst.borrow_mut() = src.pop();
@@ -34,8 +34,8 @@ fn transfer_from_unscanned_object_to_scanned_object() {
 
 #[test]
 fn new_objects_and_several_minors_between_mark_slices() {
-    let src = Gc::new(GcCell::new(vec![Gc::new(Watch(18))]));
     let roots = (0..130).map(Gc::new).collect::<Vec<Gc<u32>>>();
+    let src = Gc::new(GcCell::new(vec![Gc::new(Watch(18))]));
     force_collect();
     assert!(!collect_step(1));
     let promoted = Gc::new(GcCell::new(vec![src.pop().unwrap()]));
@@ -108,8 +108,8 @@ unsafe impl Trace for BrokenTrace {
 
 #[test]
 fn aborted_incremental_trace_falls_back_to_full() {
-    let alive = Gc::new(Watch(9));
     let err = Gc::new(BrokenTrace);
+    let alive = Gc::new(Watch(9));
     force_collect();
     FAIL.set(true);
     assert!(catch_unwind(|| collect_step(1)).is_err());
@@ -136,10 +136,10 @@ fn automatic_incremental_cycles_make_progress() {
 
 #[test]
 fn borrowed_insertion_shades_an_unrooted_white_target() {
-    // The sink (last allocated page) is already black, but the source is
+    // The sink (first allocated page) is already black, but the source is
     // still gray. No Gc clone or temporary root covers the transferred target.
-    let src = Gc::new(GcCell::new(Some(Gc::new(Watch(77)))));
     let sink = Gc::new(GcCell::new(Vec::<Gc<Watch>>::new()));
+    let src = Gc::new(GcCell::new(Some(Gc::new(Watch(77)))));
     force_collect();
     assert!(!collect_step(1));
     sink.push_ref(src.borrow().as_ref().unwrap());

@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-pub(super) const AUTO_OBJECTS: usize = 1024;
+pub(super) const AUTO_OBJECTS: usize = 512;
 
 pub(super) struct Budget {
     limit: usize,

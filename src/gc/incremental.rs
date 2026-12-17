@@ -19,6 +19,9 @@ use std::time::Instant;
 thread_local! {
     static ACTIVE: Cell<bool> = const { Cell::new(false) };
     static SCANNING: Cell<bool> = const { Cell::new(false) };
+    // A tail enables FIFO for wide frontiers. When that queue runs
+    // dry, retain the stack's locality for the remaining narrow paths.
+    static LAST_GRAY: Cell<Option<Block>> = const { Cell::new(None) };
     static GRAY: Cell<Option<Block>> = const { Cell::new(None) };
 }
 
@@ -36,7 +39,13 @@ pub(super) fn scanning() -> bool {
 fn enqueue(page: Block, bits: u64) {
     let pending = page.gray.get();
     if pending == 0 {
-        page.next_gray.set(GRAY.replace(Some(page)));
+        debug_assert!(page.next_gray.get().is_none());
+        if let Some(tail) = LAST_GRAY.get() {
+            tail.next_gray.set(Some(page));
+            LAST_GRAY.set(Some(page));
+        } else {
+            page.next_gray.set(GRAY.replace(Some(page)));
+        }
     }
     page.gray.set(pending | bits);
 }
@@ -58,7 +67,11 @@ pub(super) fn shade_bits(page: Block, bits: u64) {
 
 fn pop() -> Option<(Block, u64)> {
     let page = GRAY.get()?;
-    GRAY.set(page.next_gray.take());
+    let next = page.next_gray.take();
+    GRAY.set(next);
+    if next.is_none() {
+        LAST_GRAY.set(None);
+    }
     Some((page, page.gray.take()))
 }
 
@@ -67,6 +80,32 @@ fn pop() -> Option<(Block, u64)> {
 pub(super) fn cancel() {
     ACTIVE.set(false);
     while pop().is_some() {}
+    debug_assert!(LAST_GRAY.get().is_none());
+}
+
+// Visit the original roots in page order. A broad frontier benefits
+// from coalescing many edges to a page before scanning it. For a few
+// roots (e.g. one owned tree), visiting newly discovered pages first
+// keeps related nodes close together. The choice affects order only.
+pub(super) fn seed(pages: &[Block]) {
+    debug_assert!(GRAY.get().is_none() && LAST_GRAY.get().is_none());
+    let mut tail = None;
+    let mut sources = 0usize;
+    for &p in pages.iter().rev() {
+        p.prune_roots(u64::MAX);
+        let roots = p.roots.get();
+        p.white.set(p.occupied.get() & !roots);
+        if roots != 0 {
+            debug_assert!(p.gray.get() == 0 && p.next_gray.get().is_none());
+            tail.get_or_insert(p);
+            sources += 1;
+            p.gray.set(roots);
+            p.next_gray.set(GRAY.replace(Some(p)));
+        }
+    }
+    if sources >= 8 {
+        LAST_GRAY.set(tail);
+    }
 }
 
 impl Heap {
@@ -75,7 +114,9 @@ impl Heap {
     }
 
     pub(super) fn schedule_after(&mut self, work: usize, expired: bool) {
-        let mut distance = (self.config.threshold / 16).clamp(1, 8192);
+        // With the default threshold, schedule one unit of major work
+        // per eight allocated slot bytes, as with the former 1024/8192.
+        let mut distance = (self.config.threshold / 32).clamp(1, 8 * AUTO_OBJECTS);
         if expired {
             // Repay work skipped by a short slice with an earlier next
             // slice. Otherwise a low target can let the heap outgrow GC.
@@ -95,14 +136,7 @@ impl Heap {
             ACTIVE.set(true);
             return;
         }
-        for &p in &self.pages {
-            p.prune_roots(u64::MAX);
-            let roots = p.roots.get();
-            p.white.set(p.occupied.get() & !roots);
-            if roots != 0 {
-                enqueue(p, roots);
-            }
-        }
+        seed(&self.pages);
         ACTIVE.set(true);
     }
 
