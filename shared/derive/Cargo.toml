@@ -1,0 +1,17 @@
+[package]
+name = "ygc-shared-derive"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MPL-2.0"
+description = "Structural trace derive for ygc-shared"
+publish = false
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+proc-macro-crate = "3"
+syn = {version="2", features=["full"]}
+quote = "1"

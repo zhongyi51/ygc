@@ -1,0 +1,92 @@
+//! Shared, concurrent, non-moving garbage collection.
+//!
+//! `Gc<T>` moves freely between tasks. Prefer ordinary Rust references
+//! inside an evaluation, and store handles only where ownership must escape.
+//!
+//! ```
+//! # #[cfg(feature="derive")] {
+//! use ygc_shared::{Gc, GcCell, Trace, force_collect};
+//! #[derive(Trace)]
+//! struct Node { links: GcCell<Vec<Gc<Node>>> }
+//! let a = Gc::new(Node {links: GcCell::default()});
+//! a.links.push_ref(&a);
+//! std::thread::spawn(move || assert_eq!(a.links.borrow().len(), 1)).join().unwrap();
+//! force_collect();
+//! # }
+//! ```
+//!
+//! # Static restrictions
+//!
+//! Safe code cannot provide its own tracing procedure.
+//!
+//! ```compile_fail
+//! use ygc_shared::Trace;
+//! struct Forged;
+//! impl Trace for Forged {}
+//! ```
+//!
+//! ```compile_fail
+//! use ygc_shared::{Gc, Leaf};
+//! let _ = Gc::new(Leaf(std::rc::Rc::new(1)));
+//! ```
+//!
+//! ```compile_fail
+//! use ygc_shared::{Gc, Leaf};
+//! let _ = Gc::new(Leaf(std::cell::Cell::new(1)));
+//! ```
+//!
+//! A destructor that sees traced edges could resurrect a swept payload.
+//! Put resource management in a separate leaf.
+//!
+//! ```compile_fail
+//! use ygc_shared::{Gc, Trace};
+//! #[derive(Trace)]
+//! struct Escape(Option<Gc<u32>>);
+//! impl Drop for Escape {
+//!     fn drop(&mut self) { std::mem::forget(self.0.take()) }
+//! }
+//! ```
+//!
+//! ```compile_fail
+//! use ygc_shared::{Gc, Trace};
+//! #[derive(Trace)]
+//! struct Skip(#[trace(skip)] Gc<u32>);
+//! ```
+//!
+//! ```compile_fail
+//! use ygc_shared::{Gc, GcCell};
+//! let cell = Gc::new(GcCell::new(0u32));
+//! tokio::spawn(async move {
+//!     let mut guard = cell.borrow_mut();
+//!     tokio::task::yield_now().await;
+//!     *guard += 1;
+//! });
+//! ```
+#![deny(unsafe_op_in_unsafe_fn)]
+extern crate self as ygc_shared;
+
+mod cell;
+mod collector;
+#[cfg(test)]
+mod hooks;
+mod raw;
+mod runtime;
+mod trace;
+
+pub use cell::{GcCell, GcCellRef, GcCellRefMut, WouldBlock};
+#[cfg(feature = "tokio")]
+pub use collector::{collect_async, pace};
+pub use collector::{
+    collect_young, configure, force_collect, stats, Config, Report, Schedule, Stats,
+};
+pub use raw::Gc;
+pub use runtime::history;
+pub use trace::{Leaf, Trace};
+
+#[cfg(feature = "derive")]
+pub use ygc_shared_derive::Trace;
+
+#[doc(hidden)]
+pub mod __private {
+    pub use super::trace::{Layout, Visitor};
+}

@@ -1,0 +1,29 @@
+[package]
+name = "ygc-shared"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MPL-2.0"
+description = "Concurrent non-moving GC for shared Rust graphs"
+publish = false
+
+[workspace]
+members = ["derive"]
+exclude = ["lab"]
+resolver = "2"
+
+[features]
+default = ["derive"]
+derive = ["dep:ygc-shared-derive"]
+tokio = ["dep:tokio"]
+
+[dependencies]
+ygc-shared-derive = { path = "derive", optional = true }
+tokio = { version = "=1.54.2", features = ["sync"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "=1.54.2", features = ["rt-multi-thread", "rt", "macros", "sync", "time"] }
+
+[[example]]
+name = "async_graph"
+required-features = ["derive", "tokio"]

@@ -1,0 +1,25 @@
+[package]
+name = "ygc-lab"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+default = ["shared"]
+shared = ["dep:ys"]
+local = ["dep:ygc"]
+upstream = ["dep:gc"]
+
+[dependencies]
+libc="=0.2.175"
+ys = {package = "ygc-shared", path = "..", features = ["tokio"], optional = true}
+ygc = {path = "../..", features = ["derive","unstable-config","unstable-stats"], optional = true}
+gc = {version="=0.5.1", features = ["derive","unstable-config","unstable-stats"], optional = true}
+tokio = {version = "=1.54.2", features=["rt","rt-multi-thread","sync","macros","time"]}
+
+[profile.release]
+debug = 1
+codegen-units = 1
+lto = "thin"
