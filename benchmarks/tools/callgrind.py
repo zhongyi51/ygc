@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Collect deterministic instruction and simulated cache events, off the timing path."""
+import argparse
+import csv
+import os
+from pathlib import Path
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+parser = argparse.ArgumentParser()
+parser.add_argument("--out", type=Path, default=Path("results/callgrind"))
+parser.add_argument("--cases", nargs="+", default=["vm", "graph", "graph-hot"])
+args = parser.parse_args()
+out = args.out
+out.mkdir(exist_ok=True, parents=True)
+Path("tmp").mkdir(exist_ok=True)
+writer = None
+with (out / "events.csv").open("w") as csvfile:
+    for name in args.cases:
+        checksum = None
+        for engine in ["old","new","fast"]:
+            if name == "vm" and engine == "fast":
+                continue
+            key = f"{name}.{engine}"
+            raw = "tmp/callgrind." + key
+            count = 65536 if name == "vm" else 32768
+            command = ["valgrind", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes",
+                       "--I1=32768,8,64", "--D1=49152,12,64", "--LL=33554432,16,64",
+                       "--callgrind-out-file=" + raw,
+                       "bin/" + engine, name, str(count), "512", "0", "auto"]
+            print(key,flush=True)
+            result = subprocess.run(command, capture_output=True, text=True, check=True)
+            value = int(result.stdout.split()[1])
+            if checksum is None:
+                checksum = value
+            assert checksum == value
+            data = Path(raw).read_text()
+            events = re.search(r"^events: (.+)$", data, re.M).group(1).split()
+            numbers = list(map(int, re.search(r"^totals: (.+)$", data, re.M).group(1).split()))
+            assert len(events) == len(numbers)
+            row = {"workload": name, "engine": engine, "iterations": count, "checksum": checksum,
+                   **dict(zip(events, numbers))}
+            if writer is None:
+                writer = csv.DictWriter(csvfile, fieldnames=list(row))
+                writer.writeheader()
+            writer.writerow(row)
+            csvfile.flush()
+            annotated = subprocess.check_output(["callgrind_annotate", "--auto=no",
+                 "--show=Ir,Dr,Dw,D1mr,D1mw", "--threshold=95", raw], text=True)
+            annotated = annotated.replace(str(ROOT) + "/", "").replace(str(ROOT.parent) + "/", "")
+            annotated = re.sub(
+                r"/[^ ]+/registry/src/[^/]+/gc-0.5.1/", "gc-0.5.1/", annotated)
+            (out / (key + ".txt")).write_text(annotated)

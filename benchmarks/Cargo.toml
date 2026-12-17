@@ -1,0 +1,25 @@
+[package]
+name = "ygc-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+default = ["new"]
+new = ["dep:ygc"]
+old = ["dep:gc"]
+fast = ["new"]
+inline-edges = []
+profile = ["ygc/profile"]
+instrumented = []
+
+[dependencies]
+ygc = { path = "..", features = ["derive", "unstable-config", "unstable-stats"], optional = true }
+gc = { version = "=0.5.1", features = ["derive", "unstable-config", "unstable-stats"], optional = true }
+
+[profile.release]
+debug = 1
+codegen-units = 1
+lto = "thin"
