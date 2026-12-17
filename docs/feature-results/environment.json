@@ -1,0 +1,19 @@
+{
+  "cpus": "0,1,2,3",
+  "seed": 45216,
+  "quick": false,
+  "jobs": 60,
+  "reps": 11,
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+  "machine": "x86_64",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "quota": "400000 100000",
+  "binaries": {
+    "upstream": "237c5c1479497b6728de15bfa0436bc2133c6fc12b83316c88e8f747d8a71c09",
+    "compat": "6e0769c5067bdb2a79e31af9bd7cac97ce854650dc17e5ffb3abf9f9495a198a",
+    "local": "11c1eb6ffb84d653317e63df9b9e088f8c128c7f747aefa446769239a2f0ea09",
+    "shared": "7d1494e18ebb81a00044c8680c6cb64fd499f327f95174b46dff5fbc7150d5a4",
+    "operations-local": "2d5d28aa8b416626effa7aae1ec78147d72343214d9cc0e4719ce0c9006ddedb",
+    "operations-shared": "94390b8462f664128ea1c3d8b2acace1c73d89b3b503a5ec3a5b06cd472eb784"
+  }
+}

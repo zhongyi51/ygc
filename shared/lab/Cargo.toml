@@ -42,3 +42,8 @@ required-features = ["shared"]
 name = "large"
 path = "src/large.rs"
 required-features = ["shared"]
+
+[[example]]
+name = "direct"
+path = "src/direct.rs"
+required-features = ["facade"]

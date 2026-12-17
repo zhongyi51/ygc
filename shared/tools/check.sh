@@ -10,6 +10,9 @@ cargo clippy --locked --no-default-features --all-targets -- -Dwarnings
 for mode in local upstream shared shared,sampler shared,arrivals local,facade shared,facade; do
     cargo clippy --locked --manifest-path lab/Cargo.toml --no-default-features --features "$mode" --all-targets -- -Dwarnings
 done
+for mode in facade facade,api/concurrent; do
+    cargo clippy --locked --manifest-path lab/Cargo.toml --no-default-features --features "$mode" --example direct -- -Dwarnings
+done
 cargo test --locked --no-default-features
 cargo test --locked --no-default-features --features tokio
 cargo test --locked --workspace

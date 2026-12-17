@@ -1,0 +1,28 @@
+{
+  "binaries": {
+    "local": {
+      "features": {
+        "ygc": [
+          "default",
+          "derive"
+        ]
+      },
+      "sha256": "3b26eb9af35a488acf1ea74999db40f91fbd407363d864b4f68b20e996d60a01"
+    },
+    "concurrent": {
+      "features": {
+        "ygc": [
+          "concurrent",
+          "default",
+          "derive"
+        ],
+        "ygc-shared": []
+      },
+      "sha256": "cce63b3ac2d5cdb0a9f4f9fea625a469da0e332389f77e0d5ab9b595877eba61"
+    }
+  },
+  "reps": 21,
+  "cpus": "0,1,2,3",
+  "seed": 45216,
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: x86_64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7"
+}

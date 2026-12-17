@@ -9,6 +9,7 @@ import csv
 from dataclasses import replace
 import gzip
 import hashlib
+import io
 import json
 import math
 import os
@@ -147,27 +148,62 @@ def flatten(row):
     }
 
 
-def table(path, rows):
-    with path.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+def table(path, rows, *, check=False):
+    f = io.StringIO(newline="")
+    writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    if check:
+        assert path.read_text() == f.getvalue(), f"summary mismatch: {path}"
+    else:
+        path.write_text(f.getvalue())
 
 
-def summarize(out):
-    rows = []
-    groups = {}
-    with gzip.open(out / "raw.jsonl.gz", "rt") as f:
-        for line in f:
-            raw = json.loads(line)
-            measure.verify(raw)
-            row = flatten(raw)
-            rows.append(row)
-            key = tuple(row[k] for k in KEYS)
-            groups.setdefault(key, []).append(row)
+def stored_rows(path):
+    with path.open() as f:
+        for row in csv.DictReader(f):
+            for k, value in row.items():
+                if value != "" and k not in (*KEYS, "cpus"):
+                    row[k] = float(value) if k in VALUES else int(value)
+            yield row
+
+
+def summarize(out, *, check=False, tables_only=False):
     meta = json.loads((out / "environment.json").read_text())
-    assert len(rows) == meta["reps"] * meta["jobs"] and len(groups) == meta["jobs"]
-    table(out / "processes.csv", rows)
+    if tables_only:
+        rows = list(stored_rows(out / "processes.csv"))
+    else:
+        rows = []
+        with gzip.open(out / "raw.jsonl.gz", "rt") as f:
+            for line in f:
+                raw = json.loads(line)
+                measure.verify(raw)
+                rows.append(flatten(raw))
+        table(out / "processes.csv", rows, check=check)
+
+    plan = {(j.suite, j.mode, j.case, backend): (j, cpus)
+            for j, cpus, backend in jobs(meta["cpus"], meta["quick"])}
+    groups = {}
+    for row in rows:
+        key = tuple(row[k] for k in KEYS)
+        job, cpus = plan[key]
+        assert row["cpus"] == cpus
+        assert (row["tasks"], row["operations"], row["batch_size"]) == (
+            job.tasks, job.count, job.batch_size)
+        sync = job.mode == "sync"
+        assert row["checksum"] == measure.expected(measure.family(job.case), job.count, job.tasks, sync)
+        if job.engine != "gc":
+            assert row["reclaimed"] == measure.allocations(job.case, job.count, job.tasks, sync)
+        assert 0 <= row["drain_ms"] < row["total_ms"]
+        assert row["cpu_ms"] > 0 and row["batch_p99_us"] > 0 and row["max_rss_mib"] > 0
+        if sync:
+            assert row["round_p99_us"] == ""
+        else:
+            assert row["round_p99_us"] >= row["batch_p99_us"]
+        groups.setdefault(key, []).append(row)
+    assert len(rows) == meta["reps"] * meta["jobs"] and len(groups) == meta["jobs"] == len(plan)
+    for rep in range(1, meta["reps"] + 1):
+        assert sorted(r["order"] for r in rows if r["rep"] == rep) == list(range(1, len(plan) + 1))
     summary = []
     for key, runs in sorted(groups.items()):
         assert sorted(r["rep"] for r in runs) == list(range(1, meta["reps"] + 1))
@@ -178,7 +214,7 @@ def summarize(out):
             "ops": runs[0]["operations"], "batch": runs[0]["batch_size"],
             **stats, "throttled_runs": sum(r["throttled_us"] > 0 for r in runs),
         })
-    table(out / "medians.csv", summary)
+    table(out / "medians.csv", summary, check=check)
     with (out / "operations.csv").open() as f:
         operations_data = list(csv.DictReader(f))
     assert len(operations_data) == meta["reps"] * len(OPS) * 2
@@ -187,14 +223,15 @@ def summarize(out):
             series = [x for x in operations_data if x["op"] == label and x["backend"] == mode]
             assert {int(x["rep"]) for x in series} == set(range(1, meta["reps"] + 1))
             assert all(0 < float(x["ns_per_op"]) == int(x["ns"]) / int(x["n"]) for x in series)
-    print(f"Checked {len(rows)} processes in {len(summary)} configurations.")
+    level = "process summaries" if tables_only else "raw process records"
+    print(f"Checked {len(rows)} {level} in {len(summary)} configurations.")
 
 
 def main():
     if not __debug__:
         raise RuntimeError("Use Python assertions for the independent oracle")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("build", "run", "verify"))
+    parser.add_argument("action", choices=("build", "run", "verify", "verify-tables"))
     parser.add_argument("--reps", type=int, default=11)
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--out", type=Path, default=TARGET / "results")
@@ -203,8 +240,8 @@ def main():
     if args.action == "build":
         return build()
     out = args.out
-    if args.action == "verify":
-        return summarize(out)
+    if args.action in ("verify", "verify-tables"):
+        return summarize(out, check=True, tables_only=args.action == "verify-tables")
     assert args.reps > 0
     cpus = args.cpus or ",".join(map(str, sorted(os.sched_getaffinity(0))[:4]))
     measure.BIN = TARGET
@@ -215,11 +252,15 @@ def main():
         "cpus": cpus, "seed": SEED, "quick": args.quick, "jobs": len(series), "reps": args.reps,
         "rustc": subprocess.check_output(["rustc", "-Vv"], text=True).strip(),
         "machine": os.uname().machine,
-        "cpu": next(line.split(":")[-1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
-                    if "model name" in line or line.startswith("Processor")),
+        "cpu": next((line.split(":")[-1].strip()
+                     for line in Path("/proc/cpuinfo").read_text().splitlines()
+                     if "model name" in line or line.startswith("Processor")), os.uname().machine),
         "quota": Path("/sys/fs/cgroup/cpu.max").read_text().strip()
                  if Path("/sys/fs/cgroup/cpu.max").exists() else None,
-        "binaries": {name: hashlib.sha256((TARGET / name).read_bytes()).hexdigest() for name in (*BINS, "operations-local", "operations-shared")},
+        "binaries": {
+            name: hashlib.sha256((TARGET / name).read_bytes()).hexdigest()
+            for name in (*BINS, "operations-local", "operations-shared")
+        },
     }
     (out / "environment.json").write_text(json.dumps(metadata, indent=2) + "\n")
     operations(out, cpus.split(",")[0], args.reps)

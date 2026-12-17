@@ -12,6 +12,10 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.89.0
       - run: python3 validation/upstream.py
+      - name: Check published benchmark tables
+        run: |
+          python3 validation/direct.py --verify-tables --out docs/feature-results
+          python3 validation/compare.py verify-tables --out docs/feature-results
       - name: Rust benchmark smoke test
         working-directory: benchmarks
         run: |
