@@ -19,7 +19,7 @@ instrumented = []
 degree = []
 
 [dependencies]
-ygc = { path = "..", features = ["derive", "unstable-config", "unstable-stats"], optional = true }
+ygc = { package = "ygc-local", path = "../local", features = ["derive", "unstable-config", "unstable-stats"], optional = true }
 gc = { version = "=0.5.1", features = ["derive", "unstable-config", "unstable-stats"], optional = true }
 
 [profile.release]

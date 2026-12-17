@@ -57,7 +57,7 @@ python3 tools/report.py results tmp/rebuilt/performance.html
 | `scale` | 1、2、3、4 个 Tokio 工作线程，另有一个 GC 线程 | 36 × 11 |
 | `pressure` | 512 KiB、2 MiB、4 MiB、8 MiB 的异步积压软阈值，加无背压及手动背压对照 | 28 × 11 |
 
-`gc` 是 crates.io 的 gc 0.5.1，`tls` 是上一级的单线程 ygc。两者同一堆只能在一个线程使用。`local` 在 Tokio 当前线程运行时里使用 LocalSet，`shards` 每个线程各有一个 LocalSet 和一个堆。`multi` 使用多线程运行时，默认 3 个工作线程。所有实验组保持 CPU 集合中的工作线程、驱动线程和 GC 线程共享资源。
+`gc` 是 crates.io 的 gc 0.5.1，`tls` 在原实验中是 [0.1 线程本地兼容包](../../local/README.md)。增加 `facade` 后，`local,facade` 和 `shared,facade` 通过统一的 [ygc 0.2](../../README.md) 入口运行相同负载，见[双后端对照](../../docs/features.zh-CN.md)。两者同一堆只能在一个线程使用。`local` 在 Tokio 当前线程运行时里使用 LocalSet，`shards` 每个线程各有一个 LocalSet 和一个堆。`multi` 使用多线程运行时，默认 3 个工作线程。所有实验组保持 CPU 集合中的工作线程、驱动线程和 GC 线程共享资源。
 
 | 参数 | 新版调度 |
 | --- | --- |

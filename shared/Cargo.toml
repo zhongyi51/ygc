@@ -16,8 +16,10 @@ resolver = "2"
 default = ["derive"]
 derive = ["dep:ygc-shared-derive"]
 tokio = ["dep:tokio"]
+serde = ["dep:serde"]
 
 [dependencies]
+serde = { version = "1.0", optional = true }
 ygc-shared-derive = { path = "derive", optional = true }
 tokio = { version = "1", features = ["sync"], optional = true }
 

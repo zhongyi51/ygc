@@ -61,7 +61,7 @@ def probe_build():
         shutil.copyfile(ROOT / "tools/degree.rs", bench / "tools/degree.rs")
         shutil.copyfile(ROOT / "Cargo.lock", bench / "Cargo.lock")
         manifest = (ROOT / "Cargo.toml").read_text()
-        manifest = manifest.replace('path = ".."', 'path = "../new"').replace(
+        manifest = manifest.replace('path = "../local"', 'path = "../new/local"').replace(
             'version = "=0.5.1"', 'path = "../old"')
         (bench / "Cargo.toml").write_text(manifest)
         for name, src, marker, kind in [
@@ -70,11 +70,12 @@ def probe_build():
         ]:
             out = temp / name
             shutil.copytree(src / "src", out / "src")
-            shutil.copytree(src / "benches", out / "benches")
-            shutil.copytree(src / "tests", out / "tests")
-            shutil.copyfile(src / "Cargo.toml", out / "Cargo.toml")
             if name == "new":
-                shutil.copytree(src / "ygc_derive", out / "ygc_derive")
+                shutil.copytree(src / "local", out / "local", ignore=shutil.ignore_patterns("target"))
+            else:
+                shutil.copytree(src / "benches", out / "benches")
+                shutil.copytree(src / "tests", out / "tests")
+                shutil.copyfile(src / "Cargo.toml", out / "Cargo.toml")
             gc = out / "src/gc.rs"
             text = gc.read_text()
             assert text.count(marker) == 1
@@ -92,7 +93,8 @@ def probe_build():
             else:
                 extra = "\nlet _timer = PauseTimer(" + kind + ", std::time::Instant::now());"
             gc.write_text(text.replace(marker, marker + extra) + PROBE)
-            with (out / "src/lib.rs").open("a") as lib:
+            libpath = "src/compat.rs" if name == "new" else "src/lib.rs"
+            with (out / libpath).open("a") as lib:
                 lib.write("\npub use crate::gc::take_samples;\n")
         rust("old-probe", "old,instrumented", bench, False)
         rust("new-probe", "new,profile,instrumented", bench, False)

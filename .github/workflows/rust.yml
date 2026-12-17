@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install nightly --profile minimal
-      - run: cargo +nightly test --locked --workspace --all-features
+      - run: cargo +nightly test --locked --manifest-path local/Cargo.toml --workspace --all-features
       - run: python3 validation/upstream.py --nightly
         env:
           RUSTUP_TOOLCHAIN: nightly

@@ -38,7 +38,7 @@
 //! The hidden macro ABI also requires an unsafe implementation.
 //!
 //! ```compile_fail
-//! use ygc_shared::__private::{Layout, Visitor};
+//! use ygc_shared::__private::{Layout, Trace, Visitor};
 //! struct Forged;
 //! impl Layout for Forged {
 //!     fn edges(&self, _: &mut Visitor<'_>) {}
@@ -106,6 +106,8 @@ mod hooks;
 mod pool;
 mod raw;
 mod runtime;
+#[cfg(feature = "serde")]
+mod serde;
 mod trace;
 
 pub use cell::{BorrowError, BorrowMutError, GcCell, GcCellRef, GcCellRefMut, WouldBlock};
@@ -125,7 +127,7 @@ pub use ygc_shared_derive::Trace;
 
 #[doc(hidden)]
 pub mod __private {
-    pub use super::trace::{Layout, Visitor};
+    pub use super::trace::{Layout, Trace, Visitor};
     pub use std::marker::{Send, Sized, Sync};
     pub use std::ops::Drop as RustDrop;
 }

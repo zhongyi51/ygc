@@ -102,7 +102,7 @@ impl Heap {
             if !queued {
                 if live == 0 {
                     self.metrics.reserved_bytes -= p.reserved();
-                    #[cfg(feature = "concurrent")]
+                    #[cfg(feature = "local-mark")]
                     self.marker.retire(p);
                     // SAFETY: no root, pool, queue or nursery references this page.
                     unsafe { p.free() };
@@ -170,7 +170,7 @@ impl Heap {
             moved.index.set(index);
         }
         self.metrics.reserved_bytes -= p.reserved();
-        #[cfg(feature = "concurrent")]
+        #[cfg(feature = "local-mark")]
         self.marker.retire(p);
         // SAFETY: no initialized payload, work, dirty or usable pool link.
         unsafe { p.free() };

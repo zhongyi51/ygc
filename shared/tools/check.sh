@@ -7,7 +7,7 @@ rustfmt --edition 2021 --check tests/ui/drop_policy.rs
 cargo fmt --manifest-path lab/Cargo.toml --check
 cargo clippy --locked --workspace --all-features --all-targets -- -Dwarnings
 cargo clippy --locked --no-default-features --all-targets -- -Dwarnings
-for mode in local upstream shared shared,sampler shared,arrivals; do
+for mode in local upstream shared shared,sampler shared,arrivals local,facade shared,facade; do
     cargo clippy --locked --manifest-path lab/Cargo.toml --no-default-features --features "$mode" --all-targets -- -Dwarnings
 done
 cargo test --locked --no-default-features

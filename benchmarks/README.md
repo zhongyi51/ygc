@@ -1,6 +1,6 @@
 # 复现实验
 
-本目录是独立的 Cargo 工作区。`old` 从 crates.io 锁定 `gc 0.5.1` 和 `gc_derive 0.5.0`。`new` 从上级目录构建。主 Rust 对照只切换引用的包，循环主体相同。其他运行时使用对应的手工移植。参见[性能报告](../docs/performance.zh-CN.md)与[机器和编译器记录](results/environment.txt)。
+本目录是独立的 Cargo 工作区。`old` 从 crates.io 锁定 `gc 0.5.1` 和 `gc_derive 0.5.0`。`new` 从 [0.1 兼容包](../local/README.md) 构建。对照根包的两种模式，请看[新的 feature 实验](../docs/features.zh-CN.md)。主 Rust 对照只切换引用的包，循环主体相同。其他运行时使用对应的手工移植。参见[性能报告](../docs/performance.zh-CN.md)与[机器和编译器记录](results/environment.txt)。
 
 ## 本轮增量和后台标记对照
 

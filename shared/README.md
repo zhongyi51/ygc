@@ -2,7 +2,7 @@
 
 给跨线程的 Rust 循环对象图使用的实验性收集器。句柄可以移入 `tokio::spawn`、有界通道和暂停的 Future。普通读取只借用 `&T`，无需登记根，也不需要在 `.await` 前后通知收集器。
 
-这是独立的 Cargo 工作区，包名 `ygc-shared`，版本 `0.2.0`。最低 Rust 1.89，依赖具有 64 位原子的目标平台。尚未发布到 crates.io。父目录的 [线程本地 ygc](../README.md) 保持原接口，适合能把所有权限制在一个线程的程序。
+这是独立的 Cargo 工作区，包名 `ygc-shared`，版本 `0.2.0`。最低 Rust 1.89，依赖具有 64 位原子的目标平台。尚未发布到 crates.io。推荐新项目直接依赖父目录的 [ygc](../README.md)，用 `concurrent` 或 `tokio` 选择这里的引擎。本文保留直接使用 `ygc-shared` 的独立接口。
 
 [实测和选型](docs/performance.zh-CN.md) · [离线交互报告](docs/performance.html) · [算法与边界](docs/design.zh-CN.md) · [正确性验证](docs/validation.zh-CN.md) · [复现实验](lab/README.md) · [可运行示例](examples/async_graph.rs)
 

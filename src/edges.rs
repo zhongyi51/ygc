@@ -1,7 +1,7 @@
 //! Small edits to an adjacency list need not expose a whole &mut Vec.
 //! Never give user code an unrooted handle, even transiently.
 
-use crate::{gc, BorrowFlag, BorrowState, Gc, GcCell, Trace};
+use crate::{gc, BorrowFlag, BorrowState, Gc, GcCell, HandleLayout};
 use std::cell::Cell;
 
 struct Restore<'a>(&'a Cell<BorrowFlag>, BorrowFlag);
@@ -23,7 +23,7 @@ impl<T> GcCell<T> {
             "cannot edit a borrowed or dropping GcCell"
         );
         // Even removal-only edits invalidate cached outgoing rows.
-        #[cfg(feature = "concurrent")]
+        #[cfg(feature = "local-mark")]
         gc::changed(self.owner.get());
         let _restore = Restore(&self.flags, flags);
         self.flags.set(flags.set_writing());

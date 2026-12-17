@@ -130,7 +130,7 @@ impl Heap {
         debug_assert!(self.pending.is_empty());
         debug_assert!(!active() && GRAY.get().is_none());
         debug_assert!(self.nursery.is_empty());
-        #[cfg(feature = "concurrent")]
+        #[cfg(feature = "local-mark")]
         if self.marker.enabled {
             self.marker.begin(&self.pages, &mut self.metrics);
             ACTIVE.set(true);
@@ -168,7 +168,7 @@ impl Heap {
             self.start_marking();
         }
         let mut visited = 0;
-        #[cfg(feature = "concurrent")]
+        #[cfg(feature = "local-mark")]
         let waiting = self.marker.advance(
             &self.pages,
             &mut self.metrics,
@@ -176,7 +176,7 @@ impl Heap {
             &mut visited,
             automatic,
         );
-        #[cfg(not(feature = "concurrent"))]
+        #[cfg(not(feature = "local-mark"))]
         let waiting = false;
         {
             let _reset = Reset::enter(&SCANNING, true);

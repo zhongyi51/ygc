@@ -1,6 +1,6 @@
 //! Same bytecode, graph operations, checksums and batch boundaries for
 //! all three heaps. The synchronous cases match benchmarks/src/main.rs.
-#[cfg(not(feature = "shared"))]
+#[cfg(not(any(feature = "shared", feature = "facade")))]
 use super::heap::Finalize;
 use super::heap::{Gc, GcCell, Trace};
 use std::hint::black_box;
@@ -19,7 +19,7 @@ fn next(r: u32) -> u32 {
 }
 
 #[derive(Trace)]
-#[cfg_attr(not(feature = "shared"), derive(Finalize))]
+#[cfg_attr(not(any(feature = "shared", feature = "facade")), derive(Finalize))]
 struct Frame {
     binding: u32,
     parent: Option<Gc<Frame>>,
@@ -116,7 +116,7 @@ impl Vm {
 }
 
 #[derive(Trace)]
-#[cfg_attr(not(feature = "shared"), derive(Finalize))]
+#[cfg_attr(not(any(feature = "shared", feature = "facade")), derive(Finalize))]
 struct Node {
     id: u32,
     edges: GcCell<Vec<Gc<Node>>>,
@@ -184,7 +184,7 @@ impl Graph {
 }
 
 #[derive(Trace)]
-#[cfg_attr(not(feature = "shared"), derive(Finalize))]
+#[cfg_attr(not(any(feature = "shared", feature = "facade")), derive(Finalize))]
 struct Ast {
     id: u32,
     children: Option<[Gc<Ast>; 2]>,

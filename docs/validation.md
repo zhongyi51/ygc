@@ -1,4 +1,6 @@
-# 验证记录
+# ygc 0.1 验证记录
+
+本文记录 0.1 线程本地收集器，测试现位于 [local/tests](../local/tests)。0.2 的双后端验证和对照见[特性实验](features.zh-CN.md)。
 
 本轮运行时代码为 `ce91f2b178137479f7f9d9b4c922a7b76f319e8f`。在 Linux x86-64 上用 rustc 1.89.0 和 nightly-2025-09-15（rustc 1.92.0-nightly，52618eb33）做了本地验证。下表各行会重复执行一部分测试，用于覆盖不同编译配置。新增写屏障枚举测试的版本为 `35c4394`。没有在远程执行 GitHub Actions。
 
@@ -22,7 +24,7 @@ Miri 中五个大规模测试由原生运行覆盖，包括长时间自动调度
 
 ## 随机可达性和压力测试
 
-[随机模型](../tests/oracle.rs)使用独立整数邻接表，模拟外部根增删、普通借用、改边、移出、直接借用写入、交换和裸指针转交。模型不读取堆的判活位图或后台快照。
+[随机模型](../local/tests/oracle.rs)使用独立整数邻接表，模拟外部根增删、普通借用、改边、移出、直接借用写入、交换和裸指针转交。模型不读取堆的判活位图或后台快照。
 
 | 模型 | 种子 | 每种子步数 | 检查条件 |
 | --- | ---: | ---: | --- |
@@ -32,37 +34,37 @@ Miri 中五个大规模测试由原生运行覆盖，包括长时间自动调度
 
 本地两个模型合计 655,360,000 步，与额外的 12,000 节点强连通图、80,000 步自动收集压力测试一起完成。并发模型另有 13,107,200 步。这是操作序列长度，只有部分步骤触发回收。同一随机种子的操作序列可复现，后台完成时点仍取决于调度。
 
-[写屏障模型](../tests/barrier_model.rs)还枚举了三个老对象各有一条可空出边的 64 种图。非空外部根集合和其中一个源节点有 12 种选法。把源节点的边移到先扫描的页，再清空原边，同时让另一个老宿主指向新分配的自环。在本地标记、部分捕获、提交后台任务的三个独立线程堆上分别使用 `set_edge` 和 `borrow_mut`。总共 4,608 个组合，每个都经过小回收和两次增量推进至完成。检查存活图闭合、普通借用仍然有效、全收后终结集合精确，以及清空后页占用为零。后台提交路径允许按实际调度回退，本模型不穷举线程调度。
+[写屏障模型](../local/tests/barrier_model.rs)还枚举了三个老对象各有一条可空出边的 64 种图。非空外部根集合和其中一个源节点有 12 种选法。把源节点的边移到先扫描的页，再清空原边，同时让另一个老宿主指向新分配的自环。在本地标记、部分捕获、提交后台任务的三个独立线程堆上分别使用 `set_edge` 和 `borrow_mut`。总共 4,608 个组合，每个都经过小回收和两次增量推进至完成。检查存活图闭合、普通借用仍然有效、全收后终结集合精确，以及清空后页占用为零。后台提交路径允许按实际调度回退，本模型不穷举线程调度。
 
-- [并发](../tests/concurrent.rs)检查缓存失效、旧任务与 ID 复用、写借用跨轮、捕获 panic、复活、小回收和线程结束。`Rc` 与线程 ID 检查用户代码只由原线程执行。16,384 节点长链和 512 个反复更新的槽在 96 轮中与保守晋升、大页回收交错。[内部测试](../src/gc/concurrent.rs)分别强制验证结果合并和原地重放。对实际线程的进度不假定固定时序。
-- [分批析构](../tests/sweep.rs)检查死亡槽隔离、待析构期间的写入、交错填满与复用多种类型的可用页链、页索引更新、强制排空、复活和 panic 恢复。[终结证明](../tests/finalizer_proof.rs)覆盖多变体枚举、手写实现、类型擦除和普通析构。[复活测试](../tests/resurrection.rs)覆盖终结器添加新根和改写原图。
-- [年轻代](../tests/nursery.rs)覆盖两次存活测试之间的跨代边、策略切换、存活反馈、过量脏源和保守晋升上限。[基础分代测试](../tests/generations.rs)覆盖 128 KiB 线程栈上的 200,000 节点深链、超大对象、零大小类型、4,096 字节对齐、嵌套单元迁移和守卫投影。
-- [增量测试](../tests/incremental.rs)包含宽根集合取消后再入队、白目标转移、读写借用跨越切片、短时间目标和标记异常恢复。
+- [并发](../local/tests/concurrent.rs)检查缓存失效、旧任务与 ID 复用、写借用跨轮、捕获 panic、复活、小回收和线程结束。`Rc` 与线程 ID 检查用户代码只由原线程执行。16,384 节点长链和 512 个反复更新的槽在 96 轮中与保守晋升、大页回收交错。[内部测试](../src/gc/concurrent.rs)分别强制验证结果合并和原地重放。对实际线程的进度不假定固定时序。
+- [分批析构](../local/tests/sweep.rs)检查死亡槽隔离、待析构期间的写入、交错填满与复用多种类型的可用页链、页索引更新、强制排空、复活和 panic 恢复。[终结证明](../local/tests/finalizer_proof.rs)覆盖多变体枚举、手写实现、类型擦除和普通析构。[复活测试](../local/tests/resurrection.rs)覆盖终结器添加新根和改写原图。
+- [年轻代](../local/tests/nursery.rs)覆盖两次存活测试之间的跨代边、策略切换、存活反馈、过量脏源和保守晋升上限。[基础分代测试](../local/tests/generations.rs)覆盖 128 KiB 线程栈上的 200,000 节点深链、超大对象、零大小类型、4,096 字节对齐、嵌套单元迁移和守卫投影。
+- [增量测试](../local/tests/incremental.rs)包含宽根集合取消后再入队、白目标转移、读写借用跨越切片、短时间目标和标记异常恢复。
 
 ## 复现命令
 
-从仓库根目录执行。稳定版请按脚本启用特性，`--all-features` 包含仅 nightly 可用的语言功能。
+从仓库根目录执行。兼容包的 `--all-features` 含 nightly 专用功能。主包的全部特性可用稳定版编译。
 
 ```sh
 validation/check.sh
 python3 validation/upstream.py
 python3 benchmarks/tools/test_evolution.py
-YGC_ORACLE_SEEDS=65536 cargo test --locked --release --features "derive serde profile unstable-config" --test oracle
-YGC_ORACLE_SEEDS=4096 cargo test --locked --release --features "derive serde profile unstable-config concurrent" --test oracle concurrent_cached
+YGC_ORACLE_SEEDS=65536 cargo test --manifest-path local/Cargo.toml --locked --release --features "derive serde profile unstable-config" --test oracle
+YGC_ORACLE_SEEDS=4096 cargo test --manifest-path local/Cargo.toml --locked --release --features "derive serde profile unstable-config concurrent" --test oracle concurrent_cached
 rustup toolchain install nightly-2025-09-15 --profile minimal --component miri,rust-src
-cargo +nightly-2025-09-15 test --locked --workspace --all-features
-cargo +nightly-2025-09-15 test --locked --examples --all-features
+cargo +nightly-2025-09-15 test --manifest-path local/Cargo.toml --locked --workspace --all-features
+cargo +nightly-2025-09-15 test --locked --example interpreter
 RUSTUP_TOOLCHAIN=nightly-2025-09-15 python3 validation/upstream.py --nightly
 RUSTUP_TOOLCHAIN=nightly-2025-09-15 validation/miri.sh
 
 RUSTFLAGS="-Zsanitizer=address -Cforce-frame-pointers=yes" \
   ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 CARGO_TARGET_DIR=target/asan YGC_ORACLE_SEEDS=1024 \
-  cargo +nightly-2025-09-15 test --locked --release --workspace --all-features \
+  cargo +nightly-2025-09-15 test --manifest-path local/Cargo.toml --locked --release --workspace --all-features \
   --target x86_64-unknown-linux-gnu --tests
 
 RUSTFLAGS="-Zsanitizer=thread -Cforce-frame-pointers=yes" \
   TSAN_OPTIONS=halt_on_error=1 CARGO_TARGET_DIR=target/tsan YGC_ORACLE_SEEDS=128 \
-  cargo +nightly-2025-09-15 test --locked -Zbuild-std --target x86_64-unknown-linux-gnu \
+  cargo +nightly-2025-09-15 test --manifest-path local/Cargo.toml --locked -Zbuild-std --target x86_64-unknown-linux-gnu \
   --all-features --lib --test concurrent --test oracle --test sweep --test barrier_model
 ```
 

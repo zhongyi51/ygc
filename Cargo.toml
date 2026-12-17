@@ -1,36 +1,52 @@
 [package]
 name = "ygc"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
-description = "A thread-local non-moving generational collector for Rust"
+description = "Non-moving garbage collection for Rust with thread-local or concurrent heaps"
 license = "MPL-2.0"
+repository = "https://github.com/zhongyi51/ygc"
 readme = "README.md"
-keywords = ["garbage", "collection", "memory", "generational"]
+keywords = ["garbage", "collection", "memory", "generational", "concurrent"]
 categories = ["memory-management"]
-exclude = ["benchmarks/", "docs/", "validation/"]
+publish = false
 
 [workspace]
-members = ["ygc_derive"]
-exclude = ["benchmarks", "validation/renamed"]
+exclude = ["local", "shared", "benchmarks", "validation/renamed"]
 resolver = "2"
 
 [features]
-nightly = []
-concurrent = []
-derive = ["dep:ygc_derive"]
+default = ["derive"]
+derive = ["dep:ygc-shared-derive"]
+concurrent = ["dep:ygc-shared"]
+tokio = ["concurrent", "ygc-shared/tokio"]
+local-mark = []
 unstable-config = []
 unstable-stats = []
 profile = ["unstable-stats"]
+serde = ["dep:serde", "ygc-shared?/serde"]
 
 [dependencies]
-ygc_derive = { path = "ygc_derive", version = "=0.1.0", optional = true }
+ygc-shared = { path = "shared", default-features = false, optional = true }
+ygc-shared-derive = { path = "shared/derive", optional = true }
 serde = { version = "1.0", optional = true }
 
 [dev-dependencies]
-ygc = { path = ".", features = ["derive"] }
 serde_json = "1.0"
+tokio = { version = "1", features = ["rt-multi-thread", "rt", "macros", "sync", "time"] }
+
+# The 0.1 compatibility crate builds the same TLS engine with its own ABI.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(ygc_legacy)', 'cfg(feature, values("nightly"))'] }
+
+[[example]]
+name = "interpreter"
+required-features = ["derive"]
+
+[[example]]
+name = "tokio_graph"
+required-features = ["derive", "tokio"]
 
 [[bench]]
-name = "alloc_in_a_loop"
-required-features = ["nightly"]
+name = "operations"
+harness = false

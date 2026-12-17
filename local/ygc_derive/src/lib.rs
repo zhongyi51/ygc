@@ -2,11 +2,13 @@ use proc_macro_crate::{crate_name, FoundCrate};
 use quote::{format_ident, quote};
 use synstructure::{decl_derive, AddBounds, Structure};
 
-// Resolve Cargo aliases (including gc = { package = "ygc", ... }).
+// Resolve Cargo aliases (including gc = { package = "ygc-local", ... }).
 // An absolute path also works in this package's examples and integration tests.
 fn runtime() -> proc_macro2::TokenStream {
-    let name = match crate_name("ygc") {
-        Ok(FoundCrate::Name(name)) => format_ident!("{}", name),
+    let name = match crate_name("ygc-local") {
+        // proc_macro_crate resolves the package name in integration tests.
+        // The library keeps its original [lib] name for 0.1 clients.
+        Ok(FoundCrate::Name(name)) if name != "ygc_local" => format_ident!("{}", name),
         _ => format_ident!("ygc"),
     };
     quote!(::#name)

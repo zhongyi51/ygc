@@ -1,3 +1,10 @@
+# ygc 0.2.0 (unreleased)
+
+- Select a thread-local heap by default or a process-wide, thread-safe heap with `concurrent`. The `tokio` feature enables the latter and async collection helpers.
+- Use the same structural `Trace` derive for both heaps. Removed `Finalize`, the manual tracing macros and the finalizer phase from the main package. Put Rust destructors on opaque leaves.
+- Retained the 0.1 API under `local/` as package `ygc-local`. Its historical `concurrent` feature runs an auxiliary marker only. The equivalent experiment in 0.2 is `local-mark`.
+- Added a common API test suite, dual-backend consumer checks and a paired graph, interpreter and Tokio benchmark.
+
 # ygc 0.1.0 (unreleased)
 
 Forked from rust-gc 0.5.1 (MPL-2.0). Upstream history follows.

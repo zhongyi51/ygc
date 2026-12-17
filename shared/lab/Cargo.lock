@@ -240,9 +240,10 @@ dependencies = [
 
 [[package]]
 name = "ygc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
- "ygc_derive",
+ "ygc-shared",
+ "ygc-shared-derive",
 ]
 
 [[package]]
@@ -253,7 +254,15 @@ dependencies = [
  "libc",
  "tokio",
  "ygc",
+ "ygc-local",
  "ygc-shared",
+]
+
+[[package]]
+name = "ygc-local"
+version = "0.1.0"
+dependencies = [
+ "ygc_derive",
 ]
 
 [[package]]

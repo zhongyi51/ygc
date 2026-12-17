@@ -4,12 +4,35 @@ mod service;
 mod shards;
 mod work;
 
+#[cfg(feature = "facade")]
+use api as heap;
 #[cfg(feature = "upstream")]
 use gc as heap;
-#[cfg(feature = "local")]
+#[cfg(all(feature = "local", not(feature = "facade")))]
 use ygc as heap;
-#[cfg(feature = "shared")]
+#[cfg(all(feature = "shared", not(feature = "facade")))]
 use ys as heap;
+
+// Preserve the study's six-column format even when the 0.2 API has no
+// finalizers, resurrection, or associated counters.
+#[cfg(feature = "local")]
+fn tls_delta(before: &heap::GcMetrics, after: &heap::GcMetrics) -> [usize; 6] {
+    #[cfg(feature = "facade")]
+    let (finalized, remarks) = (0, 0);
+    #[cfg(not(feature = "facade"))]
+    let (finalized, remarks) = (
+        after.finalized_objects - before.finalized_objects,
+        after.remarks - before.remarks,
+    );
+    [
+        after.minor_collections - before.minor_collections,
+        after.major_collections - before.major_collections,
+        after.traced_objects - before.traced_objects,
+        finalized,
+        remarks,
+        after.reclaimed_objects - before.reclaimed_objects,
+    ]
+}
 
 use std::hint::black_box;
 use std::sync::{Arc, OnceLock};
@@ -478,16 +501,7 @@ fn main() {
     }
     #[cfg(feature = "local")]
     {
-        let m = heap::metrics();
-        println!(
-            "TLS {} {} {} {} {} {}",
-            m.minor_collections - pre.minor_collections,
-            m.major_collections - pre.major_collections,
-            m.traced_objects - pre.traced_objects,
-            m.finalized_objects - pre.finalized_objects,
-            m.remarks - pre.remarks,
-            m.reclaimed_objects - pre.reclaimed_objects
-        );
+        line("TLS", &tls_delta(&pre, &heap::metrics()).map(|n| n as u64));
     }
     #[cfg(feature = "shared")]
     {

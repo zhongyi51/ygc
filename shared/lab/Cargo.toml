@@ -14,14 +14,17 @@ sampler = []
 arrivals = []
 # GNU/Linux only. Extra diagnostics after the last window, never in the library.
 trim = []
-shared = ["dep:ys"]
-local = ["dep:ygc"]
+# Exercise the same driver and oracle through the top-level ygc package.
+facade = ["dep:api"]
+shared = ["dep:ys", "api?/tokio"]
+local = ["dep:ygc", "api?/unstable-config", "api?/unstable-stats"]
 upstream = ["dep:gc"]
 
 [dependencies]
+api = {package = "ygc", path = "../..", optional = true}
 libc="=0.2.175"
 ys = {package = "ygc-shared", path = "..", features = ["tokio"], optional = true}
-ygc = {path = "../..", features = ["derive","unstable-config","unstable-stats"], optional = true}
+ygc = {package = "ygc-local", path = "../../local", features = ["derive","unstable-config","unstable-stats"], optional = true}
 gc = {version="=0.5.1", features = ["derive","unstable-config","unstable-stats"], optional = true}
 tokio = {version = "=1.54.2", features=["rt","rt-multi-thread","sync","macros","time"]}
 

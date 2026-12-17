@@ -85,12 +85,14 @@ impl Heap {
     // edge to a snapshot object has gone through the shade barrier.
     // Promoting the *whole* nursery leaves no old-to-young edge.
     fn can_promote_all(&self) -> bool {
-        self.policy.bulk_remaining > 0
+        let eligible = self.policy.bulk_remaining > 0
             && self.metrics.survivor_bytes == 0
             && self.nursery_bytes <= self.config.threshold.saturating_mul(2)
             && DIRTY.get().is_some()
-            && !self.nursery.is_empty()
-            && self.nursery.iter().all(|p| !p.needs_finalize)
+            && !self.nursery.is_empty();
+        #[cfg(ygc_legacy)]
+        let eligible = eligible && self.nursery.iter().all(|p| !p.needs_finalize);
+        eligible
     }
 
     pub(super) fn auto_minor(&mut self) {

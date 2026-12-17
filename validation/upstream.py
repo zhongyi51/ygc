@@ -19,7 +19,7 @@ metadata = json.loads(subprocess.check_output([
 ]))
 base = Path(next(p["manifest_path"] for p in metadata["packages"]
                  if p["name"] == "gc" and p["version"] == "0.5.1")).parent
-subprocess.run(["cargo", "fetch", "--locked"], check=True)
+subprocess.run(["cargo", "fetch", "--locked", "--manifest-path", "local/Cargo.toml"], check=True)
 (root / "target").mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(prefix="ygc-compat-", dir=root / "target") as tmp:
     work = Path(tmp)
@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix="ygc-compat-", dir=root / "target") as t
     files = sorted((work / "tests").glob("*.rs"))
     assert len(files) == 14
     assert all(p.read_bytes() == (base / "tests" / p.name).read_bytes() for p in files)
-    shutil.copyfile("Cargo.lock", work / "Cargo.lock")
+    shutil.copyfile("local/Cargo.lock", work / "Cargo.lock")
     (work / "Cargo.toml").write_text(f"""
 [package]
 name = "client-of-gc"
@@ -44,7 +44,7 @@ unstable-config = ["gc/unstable-config"]
 unstable-stats = ["gc/unstable-stats"]
 
 [dependencies]
-gc = {{ package = "ygc", path = {json.dumps(str(root))}, features = ["derive"] }}
+gc = {{ package = "ygc-local", path = {json.dumps(str(root / "local"))}, features = ["derive"] }}
 serde_json = "1"
 """)
     options = ["--all-features"] if args.nightly else ["--features", "serde unstable-config unstable-stats"]

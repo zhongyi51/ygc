@@ -2,14 +2,14 @@
 //! Program text and call stacks belong to Rust. Only escaping environments
 //! and function objects participate in the GC graph.
 use std::collections::BTreeMap;
-use ygc::{Finalize, Gc, GcCell, Trace};
+use ygc::{Gc, GcCell, Trace};
 
-#[derive(Trace, Finalize, Default)]
+#[derive(Trace, Default)]
 struct Scope {
     functions: GcCell<BTreeMap<&'static str, Gc<Closure>>>,
 }
 
-#[derive(Trace, Finalize)]
+#[derive(Trace)]
 struct Closure {
     entry: usize,
     captured: Gc<Scope>,
@@ -97,6 +97,6 @@ fn main() {
 fn borrowed_closures_survive_a_collection_in_each_call() {
     assert_eq!(program(true), 1);
     ygc::force_collect();
-    #[cfg(feature = "unstable-stats")]
+    #[cfg(all(feature = "unstable-stats", not(feature = "concurrent")))]
     assert_eq!(ygc::metrics().live_objects, 0);
 }

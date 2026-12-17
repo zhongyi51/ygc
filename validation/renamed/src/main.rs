@@ -1,7 +1,7 @@
 #![deny(warnings)]
-use gc::{Finalize, Gc, GcCell, Trace};
+use gc::{Gc, GcCell, Trace};
 
-#[derive(Trace, Finalize)]
+#[derive(Trace)]
 struct Client(GcCell<Option<Gc<Client>>>);
 
 fn main() {

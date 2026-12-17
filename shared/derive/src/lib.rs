@@ -7,16 +7,32 @@ use syn::{parse_macro_input, parse_quote, Data, DeriveInput, Fields};
 
 #[proc_macro_derive(Trace, attributes(trace))]
 pub fn derive_trace(input: TokenStream) -> TokenStream {
+    derive(input, "ygc-shared", false)
+}
+
+// Select the ABI in the runtime crate, not with cfg!(feature = ...) in the
+// consumer. Cargo may also build a standalone ygc-shared in the same graph.
+#[proc_macro_derive(TraceConcurrent, attributes(trace))]
+pub fn derive_concurrent(input: TokenStream) -> TokenStream {
+    derive(input, "ygc", false)
+}
+
+#[proc_macro_derive(TraceLocal, attributes(trace))]
+pub fn derive_local(input: TokenStream) -> TokenStream {
+    derive(input, "ygc", true)
+}
+
+fn derive(input: TokenStream, runtime: &str, local: bool) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
-    expand(input)
+    expand(input, runtime, local)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-fn expand(input: DeriveInput) -> syn::Result<Tokens> {
-    let krate = match crate_name("ygc-shared") {
+fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens> {
+    let krate = match crate_name(runtime) {
         Ok(FoundCrate::Name(n)) => format_ident!("{}", n),
-        _ => format_ident!("ygc_shared"),
+        _ => format_ident!("{}", runtime.replace('-', "_")),
     };
     let layout = quote!(::#krate::__private::Layout);
     let name = input.ident;
@@ -35,9 +51,11 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
     }
     let (original, args, original_where) = input.generics.split_for_impl();
     let mut bounds = input.generics.clone();
-    bounds.make_where_clause().predicates.push(parse_quote!(
-        Self: ::#krate::__private::Send + ::#krate::__private::Sync + 'static
-    ));
+    bounds.make_where_clause().predicates.push(if local {
+        parse_quote!(Self: 'static)
+    } else {
+        parse_quote!(Self: ::#krate::__private::Send + ::#krate::__private::Sync + 'static)
+    });
     if !leaf {
         for param in bounds.type_params_mut() {
             param.bounds.push(parse_quote!(::#krate::Trace));
@@ -46,6 +64,7 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
     let (impl_args, _, where_clause) = bounds.split_for_impl();
 
     let mut by_value = Vec::new();
+    let mut fields_by_arm = Vec::new();
     let mut arm = |path: Tokens, fields: &Fields| -> syn::Result<Tokens> {
         let mut names = Vec::new();
         let mut locals = Vec::new();
@@ -69,6 +88,7 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
             Fields::Named(_) => quote!(#path { #(#names: #locals),* }),
         };
         by_value.push(quote!(#pattern => { #(let _ = #locals;)* }));
+        fields_by_arm.push((pattern.clone(), locals.clone()));
         Ok(quote!(#pattern => { #(#layout::edges(#locals, __ygc_visitor);)* }))
     };
     let arms = match &input.data {
@@ -128,6 +148,31 @@ fn expand(input: DeriveInput) -> syn::Result<Tokens> {
         };
         (guard, body)
     };
+    if local {
+        let methods = ["trace", "root", "unroot"].map(|op| {
+            let method = format_ident!("{}", op);
+            let visit = if leaf {
+                quote!()
+            } else if fields_by_arm.is_empty() {
+                quote!(match *self {})
+            } else {
+                let cases = fields_by_arm.iter().map(|(pattern, locals)| {
+                    quote!(#pattern => { #(unsafe { #layout::#method(#locals) };)* })
+                });
+                quote!(match self { #(#cases),* })
+            };
+            quote! {
+                #[inline]
+                unsafe fn #method(&self) { #visit }
+            }
+        });
+        return Ok(quote! {
+            #guard
+            unsafe impl #impl_args #layout for #name #args #where_clause {
+                #(#methods)*
+            }
+        });
+    }
     Ok(quote! {
         #guard
         unsafe impl #impl_args #layout for #name #args #where_clause {

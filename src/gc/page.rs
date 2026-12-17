@@ -56,8 +56,9 @@ pub(super) struct Page {
     pub next_dirty: Cell<Option<Block>>,
     pub next_free: Cell<Option<Block>>,
     pub needs_drop: bool,
+    #[cfg(ygc_legacy)]
     pub needs_finalize: bool,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     pub cache: super::concurrent::PageCache,
 }
 
@@ -80,7 +81,7 @@ impl Block {
         index: usize,
         slot: Layout,
         needs_drop: bool,
-        needs_finalize: bool,
+        #[cfg(ygc_legacy)] needs_finalize: bool,
         erase: impl FnOnce(*mut u8) -> *mut GcBox<dyn Trace>,
     ) -> Self {
         let stride = slot.size();
@@ -121,8 +122,9 @@ impl Block {
             next_dirty: Cell::new(None),
             next_free: Cell::new(None),
             needs_drop,
+            #[cfg(ygc_legacy)]
             needs_finalize,
-            #[cfg(feature = "concurrent")]
+            #[cfg(feature = "local-mark")]
             cache: super::concurrent::PageCache::default(),
         };
         // SAFETY: the prefix is aligned and exclusively owned.
@@ -170,7 +172,7 @@ impl Block {
                 location,
             });
         }
-        #[cfg(feature = "concurrent")]
+        #[cfg(feature = "local-mark")]
         self.cache.invalidate();
         self.occupied.set(occupied | mask);
         self.roots.set(self.roots.get() | mask);
@@ -190,6 +192,7 @@ impl Block {
     }
 
     #[inline]
+    #[cfg(ygc_legacy)]
     pub fn visit(self, mut bits: u64, mut f: impl FnMut(Slot)) {
         debug_assert_eq!(bits & !self.occupied.get(), 0);
         while bits != 0 {
@@ -302,6 +305,7 @@ impl Slot {
         if temporary {
             page.transient.set(page.transient.get() | bit);
         }
+        #[cfg(ygc_legacy)]
         super::ROOT_ADDED.set(true);
         if super::incremental::active() {
             super::incremental::shade(self);
@@ -350,6 +354,7 @@ impl Slot {
     }
 
     #[inline]
+    #[cfg(ygc_legacy)]
     pub(super) fn finalize(self) {
         let page = self.block();
         let p = page.first.with_addr(self.0.addr().get());

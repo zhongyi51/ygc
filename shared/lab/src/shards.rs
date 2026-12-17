@@ -67,15 +67,7 @@ fn run(p: &Params, index: usize, gates: &Gate, ready: Arc<Barrier>) -> Partial {
         lanes,
         active,
         cycles: (now.collections_performed - initial.collections_performed) as u64,
-        metrics: [
-            after.minor_collections - before.minor_collections,
-            after.major_collections - before.major_collections,
-            after.traced_objects - before.traced_objects,
-            after.finalized_objects - before.finalized_objects,
-            after.remarks - before.remarks,
-            after.reclaimed_objects - before.reclaimed_objects,
-        ]
-        .map(|v| v as u64),
+        metrics: super::tls_delta(&before, &after).map(|v| v as u64),
     }
 }
 

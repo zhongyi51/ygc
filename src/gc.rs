@@ -6,13 +6,13 @@
 //! See docs/design.md for invariants, including panic and TLS handling.
 
 mod budget;
-#[cfg(feature = "concurrent")]
+#[cfg(feature = "local-mark")]
 mod concurrent;
-#[cfg(feature = "concurrent")]
+#[cfg(feature = "local-mark")]
 mod worker;
-#[cfg(feature = "concurrent")]
+#[cfg(feature = "local-mark")]
 pub(crate) use concurrent::changed;
-#[cfg(feature = "concurrent")]
+#[cfg(feature = "local-mark")]
 pub use concurrent::set_concurrent_marking;
 mod incremental;
 mod nursery;
@@ -46,6 +46,7 @@ thread_local! {
     static OWNER: Cell<Option<Slot>> = const { Cell::new(None) };
     static DIRTY: Cell<Option<Block>> = const { Cell::new(None) };
     static DROPPING: Cell<bool> = const { Cell::new(false) };
+    #[cfg(ygc_legacy)]
     static ROOT_ADDED: Cell<bool> = const { Cell::new(false) };
     static EDITING: Cell<bool> = const { Cell::new(false) };
     static FULL_REQUIRED: Cell<bool> = const { Cell::new(false) };
@@ -96,6 +97,7 @@ pub(crate) fn edit_edges<R>(f: impl FnOnce() -> R) -> R {
 // No allocation, page lookup by interior address, or heap borrow.
 #[inline]
 pub(crate) fn remember(parent: Option<Slot>) {
+    #[cfg(ygc_legacy)]
     ROOT_ADDED.set(true);
     let Some(slot) = parent else {
         // A manual Trace implementation attached an edge outside the
@@ -122,6 +124,7 @@ pub(crate) fn remember_edge(parent: Option<Slot>, target: Slot) {
     if target.young() {
         remember(parent);
     } else {
+        #[cfg(ygc_legacy)]
         ROOT_ADDED.set(true);
     }
 }
@@ -139,7 +142,7 @@ pub(crate) fn insert_edge(parent: Option<Slot>, target: Slot) {
 
 #[inline]
 pub(crate) fn mark(slot: Slot) {
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     if concurrent::record(slot) {
         return;
     }
@@ -190,6 +193,7 @@ impl<T: Trace> GcBox<T> {
                     Some(TypeId::of::<T>()),
                     layout,
                     mem::needs_drop::<T>(),
+                    #[cfg(ygc_legacy)]
                     || !value.__ygc_skip_finalize(),
                     |p| p.cast::<Self>(),
                 );
@@ -200,7 +204,7 @@ impl<T: Trace> GcBox<T> {
         })
     }
 
-    #[cfg(not(feature = "nightly"))]
+    #[cfg(not(all(ygc_legacy, feature = "nightly")))]
     pub(crate) fn from_box(value: Box<T>) -> NonNull<Self> {
         // Move directly between allocations, avoiding a stack-sized
         // temporary for large boxed arrays.
@@ -214,6 +218,7 @@ impl<T: Trace> GcBox<T> {
                     Some(TypeId::of::<T>()),
                     layout,
                     mem::needs_drop::<T>(),
+                    #[cfg(ygc_legacy)]
                     || !T::__ygc_skip_finalize(&value),
                     |p| p.cast::<Self>(),
                 );
@@ -229,7 +234,7 @@ impl<T: Trace> GcBox<T> {
     }
 }
 
-#[cfg(feature = "nightly")]
+#[cfg(all(ygc_legacy, feature = "nightly"))]
 impl<T: Trace + std::marker::Unsize<dyn Trace> + ?Sized> GcBox<T> {
     pub(crate) fn from_box(value: Box<T>) -> NonNull<Self> {
         let data_layout = Layout::for_value(&*value);
@@ -293,7 +298,7 @@ struct Heap {
     nursery: Vec<Block>,
     pending: sweep::Pending,
     policy: nursery::Policy,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     marker: concurrent::Marker,
     work: Work,
     nursery_bytes: usize,
@@ -344,7 +349,7 @@ impl Heap {
         ty: Option<TypeId>,
         layout: Layout,
         needs_drop: bool,
-        needs_finalize: impl FnOnce() -> bool,
+        #[cfg(ygc_legacy)] needs_finalize: impl FnOnce() -> bool,
         erase: impl FnOnce(*mut u8) -> *mut GcBox<dyn Trace>,
     ) -> Slot {
         if self.nursery_bytes >= self.config.threshold
@@ -368,6 +373,7 @@ impl Heap {
                         self.pages.len(),
                         layout,
                         needs_drop,
+                        #[cfg(ygc_legacy)]
                         needs_finalize(),
                         erase,
                     )
@@ -432,7 +438,7 @@ impl Heap {
         self.metrics.max_pause = self.metrics.max_pause.max(elapsed);
     }
 
-    fn mark_from_roots(&self, full: bool, remark: bool) -> (usize, usize) {
+    fn mark_from_roots<const REMARK: bool>(&self, full: bool) -> (usize, usize) {
         let _reset = Reset::enter(&WORK, &self.work);
         self.work.borrow_mut().clear();
         let pages = if full { &self.pages } else { &self.nursery };
@@ -446,7 +452,7 @@ impl Heap {
                 p.occupied.get() & !p.young.get()
             };
             p.prune_roots(!old);
-            let kept = if remark { p.marks.get() } else { old };
+            let kept = if REMARK { p.marks.get() } else { old };
             p.marks.set(kept | p.roots.get());
         }
         let mut traced = 0;
@@ -470,7 +476,7 @@ impl Heap {
             } else {
                 p.young.get()
             };
-            let seeds = if remark { p.marks.get() } else { p.roots.get() };
+            let seeds = if REMARK { p.marks.get() } else { p.roots.get() };
             visit(p, scope & seeds);
         }
         if !full {
@@ -498,7 +504,7 @@ impl Heap {
         let full = requested_full || FULL_REQUIRED.get();
         if full {
             incremental::cancel();
-            #[cfg(feature = "concurrent")]
+            #[cfg(feature = "local-mark")]
             self.marker.cancel();
             self.next_slice = 0;
             if !self.pending.is_empty() {
@@ -533,7 +539,7 @@ impl Heap {
         FULL_REQUIRED.set(true);
         #[cfg(feature = "profile")]
         let start = Instant::now();
-        let (traced, remembered) = self.mark_from_roots(full && !finishing, false);
+        let (traced, remembered) = self.mark_from_roots::<false>(full && !finishing);
         if finishing {
             for &p in &self.pages {
                 p.marks.set(p.marks.get() & !p.white.get());
@@ -544,35 +550,56 @@ impl Heap {
             self.metrics.remembered_objects.saturating_add(remembered);
         #[cfg(feature = "profile")]
         let marked = Instant::now();
-        ROOT_ADDED.set(false);
-        let mut freed = 0;
-        let pages = if full { &self.pages } else { &self.nursery };
-        for &page in pages {
-            let dead = page.occupied.get() & !page.marks.get();
+        // In the structural ABI, full collections can go straight to sweep.
+        // Only the automatic nursery policy samples the number of dead bytes.
+        #[cfg(not(ygc_legacy))]
+        let (freed, changed) = (
             if kind == Collection::AutoMinor {
-                freed += dead.count_ones() as usize * page.stride;
+                self.nursery
+                    .iter()
+                    .map(|page| {
+                        (page.occupied.get() & !page.marks.get()).count_ones() as usize
+                            * page.stride
+                    })
+                    .sum::<usize>()
+            } else {
+                0
+            },
+            false,
+        );
+        #[cfg(ygc_legacy)]
+        let (freed, changed) = {
+            ROOT_ADDED.set(false);
+            let mut freed = 0;
+            let pages = if full { &self.pages } else { &self.nursery };
+            for &page in pages {
+                let dead = page.occupied.get() & !page.marks.get();
+                if kind == Collection::AutoMinor {
+                    freed += dead.count_ones() as usize * page.stride;
+                }
+                if page.needs_finalize {
+                    self.metrics.finalized_objects = self
+                        .metrics
+                        .finalized_objects
+                        .saturating_add(dead.count_ones() as usize);
+                    page.visit(dead, Slot::finalize);
+                }
             }
-            if page.needs_finalize {
-                self.metrics.finalized_objects = self
-                    .metrics
-                    .finalized_objects
-                    .saturating_add(dead.count_ones() as usize);
-                page.visit(dead, Slot::finalize);
-            }
-        }
 
-        // All finalization glue ran. If no root was added and no heap
-        // edge changed, reachability can only have decreased.
-        if ROOT_ADDED.get() {
-            self.metrics.remarks = self.metrics.remarks.saturating_add(1);
-            let (traced, remembered) = self.mark_from_roots(full, true);
-            self.metrics.traced_objects = self.metrics.traced_objects.saturating_add(traced);
-            self.metrics.remembered_objects =
-                self.metrics.remembered_objects.saturating_add(remembered);
-        }
-        #[cfg(feature = "profile")]
+            // All finalization glue ran. If no root was added and no heap
+            // edge changed, reachability can only have decreased.
+            if ROOT_ADDED.get() {
+                self.metrics.remarks = self.metrics.remarks.saturating_add(1);
+                let (traced, remembered) = self.mark_from_roots::<true>(full);
+                self.metrics.traced_objects = self.metrics.traced_objects.saturating_add(traced);
+                self.metrics.remembered_objects =
+                    self.metrics.remembered_objects.saturating_add(remembered);
+            }
+            (freed, ROOT_ADDED.get())
+        };
+        #[cfg(all(feature = "profile", ygc_legacy))]
         let finalized = Instant::now();
-        let hold = if kind == Collection::AutoMinor && !ROOT_ADDED.get() {
+        let hold = if kind == Collection::AutoMinor && !changed {
             let bytes = self.nursery_bytes + self.metrics.survivor_bytes;
             if self.metrics.survivor_bytes != 0 && !self.policy.survivors.is_empty() {
                 let reclaimed: usize = self
@@ -630,8 +657,15 @@ impl Heap {
             let end = Instant::now();
             let elapsed = end - start;
             self.metrics.mark_time += marked - start;
-            self.metrics.finalize_time += finalized - marked;
-            self.metrics.sweep_time += end - finalized;
+            #[cfg(ygc_legacy)]
+            {
+                self.metrics.finalize_time += finalized - marked;
+                self.metrics.sweep_time += end - finalized;
+            }
+            #[cfg(not(ygc_legacy))]
+            {
+                self.metrics.sweep_time += end - marked;
+            }
             self.record_pause(elapsed);
         }
         if let Some(payload) = panic {
@@ -664,8 +698,9 @@ pub fn collect_young() {
 ///
 /// The positive budget counts objects traced or dropped in this slice,
 /// rounded up to a page boundary by at most 63. It does not bound time.
-/// A root snapshot, nursery collection, finalization and any resurrection
-/// check are synchronous. A destructor panic drains the remaining queue
+/// A root snapshot and nursery collection are synchronous. The 0.1
+/// compatibility crate also runs its finalizers synchronously.
+/// A destructor panic drains the remaining queue
 /// before unwinding. Individual user callbacks may take arbitrarily long.
 /// Use [`force_collect`] for exact, immediate reachability.
 ///
@@ -679,7 +714,7 @@ pub fn collect_step(budget: usize) -> bool {
 /// Advance the current major cycle with a soft time target. Returns `true`
 /// after its last destructor. Checks the clock between batches and always
 /// makes progress. One page, user code, root snapshotting, a minor collection,
-/// finalization, remark or panic recovery can exceed the target.
+/// or panic recovery can exceed the target.
 ///
 /// # Panics
 /// Panics for a zero duration or reentry during collection or configuration.
@@ -807,32 +842,32 @@ pub struct GcMetrics {
     pub page_allocations: usize,
     /// Incremental old-generation marking slices executed.
     pub mark_slices: usize,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     /// Owner-thread captures of new or invalidated pages.
     pub captured_pages: usize,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     /// Snapshot pages reused without calling Trace again.
     pub cached_pages: usize,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     /// Integer snapshot graphs submitted to the worker.
     pub concurrent_jobs: usize,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     /// Completed background traversals incorporated into owner marks.
     pub concurrent_marks: usize,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     /// Integer vertices visited in completed background traversals.
     pub concurrent_visits: usize,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     /// Replays due to an unavailable or late worker.
     pub concurrent_fallbacks: usize,
-    #[cfg(feature = "concurrent")]
+    #[cfg(feature = "local-mark")]
     /// Majors kept local because too many snapshot pages changed.
     pub concurrent_skipped: usize,
     /// Slices that yielded early after observing the soft time target.
     pub timed_yields: usize,
     /// Deferred destruction slices (including explicit drains).
     pub sweep_slices: usize,
-    /// Unreachable, finalized payloads awaiting destruction. Excluded
+    /// Unreachable payloads awaiting destruction. Excluded
     /// from live_objects, but their pages still count toward reserved_bytes.
     pub pending_drops: usize,
     /// Slot bytes awaiting destruction. Excluded from GcStats::bytes_allocated.
@@ -848,16 +883,19 @@ pub struct GcMetrics {
     /// Dirty old sources visited by nursery scans.
     pub remembered_objects: usize,
     /// Candidate slots visited by finalization glue (before resurrection).
+    #[cfg(ygc_legacy)]
     pub finalized_objects: usize,
-    /// Slots detached after any resurrection check.
+    /// Slots detached for reclamation.
     pub reclaimed_objects: usize,
     /// Additional traversals because finalizers may have changed reachability.
+    #[cfg(ygc_legacy)]
     pub remarks: usize,
     #[cfg(feature = "profile")]
     /// Cumulative marking time, including incremental work and snapshots.
     pub mark_time: std::time::Duration,
     #[cfg(feature = "profile")]
     /// Cumulative finalizer and resurrection remark time.
+    #[cfg(ygc_legacy)]
     pub finalize_time: std::time::Duration,
     #[cfg(feature = "profile")]
     /// Cumulative reclamation time, including Rust destructors.

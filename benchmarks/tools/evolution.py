@@ -172,7 +172,8 @@ def instrument(base, current, concurrent, thread_clock=False):
             timer = replace(timer, f"(m.{member} - prior.{member}) as u64", "0")
         timer = replace(timer, "m.pending_drops as u64", "0")
     path.write_text(gc + "\n" + timer)
-    with (base / "src/lib.rs").open("a") as lib:
+    libpath = "src/compat.rs" if (base / "local").exists() else "src/lib.rs"
+    with (base / libpath).open("a") as lib:
         lib.write("\npub use gc::{reset_entries, select_batch, take_entries};\n")
     path = base / "benchmarks/src/main.rs"
     main = replace(path.read_text(), "    let initial = heap::stats()",
@@ -188,14 +189,23 @@ def instrument(base, current, concurrent, thread_clock=False):
 
 
 def copy_inputs(source, dest):
-    for item in ["src", "ygc_derive", "benches"]:
+    # Historical commits keep the 0.1 manifest at the repository root.
+    legacy = (source / "local/Cargo.toml").is_file()
+    for item in (["src", "local"] if legacy else ["src", "ygc_derive", "benches"]):
         shutil.copytree(source / item, dest / item, ignore=shutil.ignore_patterns("target"))
-    for item in ["Cargo.toml", "Cargo.lock"]:
-        shutil.copyfile(source / item, dest / item)
+    if not legacy:
+        for item in ["Cargo.toml", "Cargo.lock"]:
+            shutil.copyfile(source / item, dest / item)
     bench = dest / "benchmarks"
     (bench / "tools").mkdir(parents=True)
     for item in ["Cargo.toml", "Cargo.lock", "tools/degree.rs"]:
         shutil.copyfile(ROOT / item, bench / item)
+    if not legacy:
+        manifest = bench / "Cargo.toml"
+        manifest.write_text(replace(manifest.read_text(),
+                             'package = "ygc-local", path = "../local"', 'path = ".."'))
+        lock = bench / "Cargo.lock"
+        lock.write_text(lock.read_text().replace('"ygc-local"', '"ygc"'))
     shutil.copytree(ROOT / "src", bench / "src")
 
 
