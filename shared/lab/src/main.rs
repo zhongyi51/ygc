@@ -70,7 +70,7 @@ impl Params {
             use heap::{Config, Schedule};
             let mut config = Config {
                 schedule: match self.schedule.as_str() {
-                    "bg" | "pace" => Schedule::Background,
+                    "bg" | "pace" | "budget" => Schedule::Background,
                     "inline" => Schedule::Inline,
                     "manual" => Schedule::Manual,
                     s => panic!("unknown schedule {s}"),
@@ -82,6 +82,7 @@ impl Params {
                 ("YGC_NURSERY", &mut config.nursery_bytes),
                 ("YGC_OLD", &mut config.min_old_growth),
                 ("YGC_PACE", &mut config.pace_bytes),
+                ("YGC_BATCH", &mut config.batch_objects),
             ] {
                 if let Ok(s) = std::env::var(name) {
                     *field = s.parse().unwrap();
@@ -240,6 +241,17 @@ async fn asynchronous(p: &Params) -> Output {
     let mut joins = Vec::new();
     for idx in 0..p.tasks {
         let work = task(p.clone(), idx, ready.clone(), go.clone());
+        #[cfg(feature = "shared")]
+        let work = {
+            let budget = p.schedule == "budget";
+            async move {
+                if budget {
+                    heap::budgeted(work).await
+                } else {
+                    work.await
+                }
+            }
+        };
         let handle = if p.mode == "local" {
             tokio::task::spawn_local(work)
         } else {
@@ -346,6 +358,12 @@ fn main() {
     {
         assert_eq!((s.live, s.pending_bytes, s.drop_panics), (0, 0, 0));
         assert_eq!(s.allocated, s.reclaimed);
+        println!(
+            "POOL {} {} {}",
+            s.pool_reserved_bytes,
+            s.pages_created - initial.pages_created,
+            s.paced - initial.paced
+        );
         println!("CYCLES {}", s.cycles - initial.cycles);
         line(
             "GC",

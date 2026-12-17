@@ -1,8 +1,8 @@
 //! Allocation and handle invariants. Only the single Owner can destroy
 //! storage. A handle never destroys the pointee, including during unwinding.
 use crate::collector;
+use crate::pool::{Cache, Recycle};
 use crate::trace::{Trace, Visitor};
-use std::alloc::{dealloc, Layout};
 use std::cell::UnsafeCell;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -10,11 +10,11 @@ use std::mem::{self, ManuallyDrop};
 use std::ops::Deref;
 use std::ptr::{self, NonNull};
 use std::sync::atomic::{
-    AtomicUsize,
+    AtomicU32, AtomicUsize,
     Ordering::{Relaxed, SeqCst},
 };
 
-pub(crate) const OUT: usize = usize::MAX;
+pub(crate) const OUT: usize = u32::MAX as usize;
 const ADDED: usize = 1 << (usize::BITS - 1);
 const COUNT: usize = ADDED - 1;
 
@@ -22,7 +22,8 @@ const COUNT: usize = ADDED - 1;
 struct Header {
     refs: AtomicUsize,
     // Only the serialized collector reads or writes this field.
-    index: AtomicUsize,
+    index: AtomicU32,
+    slot: u8,
 }
 
 #[repr(C)]
@@ -35,7 +36,7 @@ struct Ops {
     bytes: usize,
     visit: Option<unsafe fn(NonNull<Header>, &mut Visitor<'_>)>,
     destroy: Option<unsafe fn(NonNull<Header>)>,
-    release: unsafe fn(NonNull<Header>),
+    release: unsafe fn(NonNull<Header>, &mut Recycle),
 }
 
 impl<T: Trace> Record<T> {
@@ -67,10 +68,11 @@ impl<T: Trace> Record<T> {
         unsafe { ptr::drop_in_place(Self::payload(p.cast())) };
     }
 
-    unsafe fn release(p: NonNull<Header>) {
-        // SAFETY: paired with Box::into_raw. No typed reference to the
-        // uninitialized payload is constructed, even after a panic in drop.
-        unsafe { dealloc(p.as_ptr().cast(), Layout::new::<Self>()) };
+    unsafe fn release(p: NonNull<Header>, pool: &mut Recycle) {
+        // SAFETY: exact original record, with its still-initialized header.
+        unsafe {
+            pool.retire(p.cast::<Self>(), p.as_ref().slot);
+        }
     }
 }
 
@@ -108,7 +110,7 @@ impl Owner {
 
     #[inline]
     pub(crate) fn set_index(&self, index: usize) {
-        self.header().index.store(index, Relaxed);
+        self.header().index.store(index as u32, Relaxed);
     }
 
     #[inline]
@@ -140,13 +142,13 @@ impl Owner {
 
     /// # Safety
     /// All payloads of the dead set must have been destroyed.
-    pub(crate) unsafe fn release(self) {
+    pub(crate) unsafe fn release(self, pool: &mut Recycle) {
         if self.header().refs.load(SeqCst) & COUNT != 0 {
             // A leaking destructor or an unsafe Layout violation must never
             // turn a leftover handle into a dangling allocation.
             std::process::abort();
         }
-        unsafe { (self.ops.release)(self.head) }
+        unsafe { (self.ops.release)(self.head, pool) }
     }
 }
 
@@ -161,22 +163,34 @@ unsafe impl<T: Send + Sync> Send for Gc<T> {}
 unsafe impl<T: Send + Sync> Sync for Gc<T> {}
 
 impl<T: Trace> Gc<T> {
+    #[inline]
     pub fn new(value: T) -> Self {
-        let raw = Box::into_raw(Box::new(Record {
+        collector::publish(value)
+    }
+
+    #[inline]
+    pub(crate) fn allocate(value: T, cache: &mut Cache) -> (Self, Owner) {
+        // SAFETY: a Record has a nonzero-sized header at offset 0. The slot
+        // will be returned only by the matching Record::<T>::release.
+        let (ptr, slot) = unsafe { cache.allocate::<Record<T>>() };
+        let data = Record {
             head: Header {
                 refs: AtomicUsize::new(1),
-                index: AtomicUsize::new(OUT),
+                index: AtomicU32::new(OUT as u32),
+                slot,
             },
             value: UnsafeCell::new(ManuallyDrop::new(value)),
-        }));
-        // SAFETY: a Record always contains a nonzero-sized header at offset 0.
-        let ptr = unsafe { NonNull::new_unchecked(raw) };
-        let gc = Gc(ptr);
-        collector::publish(Owner {
-            head: ptr.cast(),
-            ops: &Record::<T>::OPS,
-        });
-        gc
+        };
+        unsafe {
+            ptr.as_ptr().write(data);
+        }
+        (
+            Self(ptr),
+            Owner {
+                head: ptr.cast(),
+                ops: &Record::<T>::OPS,
+            },
+        )
     }
 }
 
@@ -212,7 +226,7 @@ impl<T> Gc<T> {
     #[inline]
     pub(crate) fn index(&self) -> usize {
         // SAFETY: the handle is live throughout inspection.
-        unsafe { (*self.0.as_ptr()).head.index.load(Relaxed) }
+        unsafe { (*self.0.as_ptr()).head.index.load(Relaxed) as usize }
     }
 }
 

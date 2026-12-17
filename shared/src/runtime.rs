@@ -2,7 +2,9 @@
 //! There is one serialized marker, no rendezvous of mutators and no scan
 //! of native stacks, thread locals, async frames or runtime queues.
 use crate::collector::{Heap, Report};
-use crate::raw::Owner;
+use crate::pool;
+use crate::raw::{Gc, Owner};
+use crate::Trace;
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -28,6 +30,9 @@ pub struct Config {
     pub schedule: Schedule,
     /// Bytes published by one shard that trigger a global nursery scan.
     pub nursery_bytes: usize,
+    /// Maximum new records examined in an automatic background pass.
+    /// A full pass can additionally examine the entire old generation.
+    pub batch_objects: usize,
     /// Minimum heap growth before scheduling an automatic full scan.
     pub min_old_growth: usize,
     /// Pending allocation bytes above which async pacing waits for a cycle.
@@ -41,6 +46,7 @@ impl Default for Config {
         Self {
             schedule: Schedule::Background,
             nursery_bytes: 256 * 1024,
+            batch_objects: 8192,
             min_old_growth: 4 * 1024 * 1024,
             pace_bytes: 4 * 1024 * 1024,
             history: 0,
@@ -68,6 +74,9 @@ pub struct Stats {
     pub live: usize,
     pub live_bytes: usize,
     pub pending_bytes: usize,
+    pub pool_reserved_bytes: usize,
+    pub pages_created: usize,
+    pub paced: usize,
     pub max_drain_bytes: usize,
     pub total: Duration,
     pub max_cycle: Duration,
@@ -86,6 +95,7 @@ struct Metrics {
 
 #[derive(Default)]
 struct Buffer {
+    cache: pool::Cache,
     entries: Vec<Owner>,
     bytes: usize,
 }
@@ -101,6 +111,8 @@ struct Shard {
 struct State {
     heap: Heap,
     spare: Vec<Owner>,
+    staged: Vec<Owner>,
+    staged_bytes: usize,
 }
 
 #[derive(Default)]
@@ -109,6 +121,21 @@ struct Batch {
     full: bool,
     #[cfg(feature = "tokio")]
     waiters: Vec<tokio::sync::oneshot::Sender<Report>>,
+    #[cfg(feature = "tokio")]
+    progress: Vec<tokio::sync::oneshot::Sender<Report>>,
+}
+
+impl Batch {
+    fn has_progress(&self) -> bool {
+        #[cfg(feature = "tokio")]
+        {
+            !self.progress.is_empty()
+        }
+        #[cfg(not(feature = "tokio"))]
+        {
+            false
+        }
+    }
 }
 
 struct Runtime {
@@ -123,8 +150,11 @@ struct Runtime {
 
 static GLOBAL: OnceLock<Runtime> = OnceLock::new();
 static NEXT: AtomicUsize = AtomicUsize::new(0);
+static PACED: AtomicUsize = AtomicUsize::new(0);
 thread_local! {
     static SHARD:usize = NEXT.fetch_add(1,Relaxed)%SHARDS;
+    #[cfg(feature="tokio")]
+    static ACTIVITY:Cell<u64>=const{Cell::new(0)};
     static COLLECTING:Cell<bool> = const { Cell::new(false) };
 }
 
@@ -186,7 +216,7 @@ impl Runtime {
         loop {
             let batch = {
                 let mut pending = self.batch.lock().unwrap();
-                if !pending.pending {
+                if !pending.pending && !pending.has_progress() {
                     drop(pending);
                     thread::park();
                     continue;
@@ -195,7 +225,14 @@ impl Runtime {
             };
             let report = self.collect(batch.full.then_some(true));
             #[cfg(feature = "tokio")]
-            for waiter in batch.waiters {
+            let joined = std::mem::take(&mut self.batch.lock().unwrap().progress);
+            #[cfg(feature = "tokio")]
+            for waiter in batch
+                .waiters
+                .into_iter()
+                .chain(batch.progress)
+                .chain(joined)
+            {
                 // A custom user waker may panic. Do not lose the GC worker.
                 if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let _ = waiter.send(report);
@@ -230,30 +267,61 @@ impl Runtime {
         let _scope = Scope::enter();
         let mut state = self.heap.lock().unwrap();
         let start = Instant::now();
-        let State { heap, spare } = &mut *state;
-        let mut bytes = 0;
-        for shard in &self.shards {
-            let mut buffer = shard.buffer.lock().unwrap();
-            if buffer.entries.is_empty() {
-                continue;
+        let State {
+            heap,
+            spare,
+            staged,
+            staged_bytes,
+        } = &mut *state;
+        let bounded = explicit.is_none() && self.config.schedule == Schedule::Background;
+        // Finish the entire previous snapshot before taking another one.
+        // Each remaining handle in staged is an outside root for this pass.
+        if staged.is_empty() || !bounded {
+            for shard in &self.shards {
+                let mut buffer = shard.buffer.lock().unwrap();
+                if buffer.entries.is_empty() {
+                    continue;
+                }
+                std::mem::swap(spare, &mut buffer.entries);
+                *staged_bytes += std::mem::take(&mut buffer.bytes);
+                shard.pending.store(0, Relaxed);
+                drop(buffer);
+                if staged.is_empty() {
+                    std::mem::swap(staged, spare);
+                } else {
+                    staged.append(spare);
+                }
             }
-            std::mem::swap(spare, &mut buffer.entries);
-            bytes += std::mem::take(&mut buffer.bytes);
-            shard.pending.store(0, Relaxed);
-            drop(buffer);
-            heap.new.append(spare);
         }
-        self.in_flight.store(bytes, Relaxed);
+        self.in_flight.store(*staged_bytes, Relaxed);
+        let bytes = if bounded && staged.len() > self.config.batch_objects {
+            let from = staged.len() - self.config.batch_objects;
+            heap.new.extend(staged.drain(from..));
+            heap.new.iter().map(Owner::bytes).sum()
+        } else {
+            std::mem::swap(&mut heap.new, staged);
+            *staged_bytes
+        };
+        *staged_bytes -= bytes;
         let drained = heap.new.len();
-        heap.bytes += bytes;
         let mut report = Report {
             drain: start.elapsed(),
             ..Report::default()
         };
-        heap.collect(explicit, self.config.min_old_growth, &mut report);
+        heap.collect(explicit, self.config.min_old_growth, bytes, &mut report);
         report.total = start.elapsed();
-        self.in_flight.store(0, Relaxed);
-
+        self.in_flight.store(*staged_bytes, Relaxed);
+        // A threshold crossing while working on an older snapshot may
+        // already have been coalesced. Do not strand a full shard.
+        if bounded
+            && (!staged.is_empty()
+                || self
+                    .shards
+                    .iter()
+                    .any(|s| s.pending.load(Relaxed) >= self.config.nursery_bytes))
+        {
+            self.batch.lock().unwrap().pending = true;
+        }
         let mut metrics = self.metrics.lock().unwrap();
         let s = &mut metrics.stats;
         s.cycles += 1;
@@ -291,26 +359,36 @@ impl Runtime {
 /// Install a process-wide configuration before the first use. Returns
 /// the requested config on a late call or a zero collection threshold.
 pub fn configure(config: Config) -> Result<(), Config> {
-    if config.nursery_bytes == 0 || config.min_old_growth == 0 || config.pace_bytes == 0 {
+    if config.batch_objects == 0
+        || config.nursery_bytes == 0
+        || config.min_old_growth == 0
+        || config.pace_bytes == 0
+    {
         return Err(config);
     }
     GLOBAL.set(Runtime::new(config)).map_err(|_| config)
 }
 
 #[inline]
-pub(crate) fn publish(owner: Owner) {
+pub(crate) fn publish<T: Trace>(value: T) -> Gc<T> {
     let runtime = Runtime::global();
     let shard = &runtime.shards[SHARD.with(|index| *index)];
     let mut buffer = shard.buffer.lock().unwrap();
+    let (gc, owner) = Gc::allocate(value, &mut buffer.cache);
+    #[cfg(feature = "tokio")]
+    ACTIVITY.set(ACTIVITY.get().wrapping_add(1));
     let old = buffer.bytes;
     let new = old + owner.bytes();
     buffer.entries.push(owner);
     buffer.bytes = new;
     shard.pending.store(new, Relaxed);
     drop(buffer);
-    if new >= runtime.config.nursery_bytes && old < runtime.config.nursery_bytes {
+    if new >= runtime.config.nursery_bytes
+        && (old < runtime.config.nursery_bytes || runtime.config.schedule == Schedule::Inline)
+    {
         runtime.automatic();
     }
+    gc
 }
 
 /// Collect the entire current cohort synchronously. Concurrent writes may
@@ -329,6 +407,8 @@ pub fn stats() -> Stats {
     let runtime = Runtime::global();
     let mut s = runtime.metrics.lock().unwrap().stats;
     s.pending_bytes = runtime.pending();
+    s.paced = PACED.load(Relaxed);
+    (s.pool_reserved_bytes, s.pages_created) = pool::usage();
     s
 }
 
@@ -345,7 +425,7 @@ pub fn history() -> Vec<Report> {
 }
 
 #[cfg(feature = "tokio")]
-async fn request(full: bool) -> Report {
+fn request(full: bool) -> tokio::sync::oneshot::Receiver<Report> {
     assert!(
         !COLLECTING.get(),
         "cannot collect from an object's destructor"
@@ -354,19 +434,24 @@ async fn request(full: bool) -> Report {
     let (tx, rx) = tokio::sync::oneshot::channel();
     {
         let mut batch = runtime.batch.lock().unwrap();
-        batch.full |= full;
-        batch.pending = true;
-        batch.waiters.push(tx);
+        if full {
+            batch.full = true;
+            batch.pending = true;
+            batch.waiters.push(tx);
+        } else {
+            PACED.fetch_add(1, Relaxed);
+            batch.progress.push(tx);
+        }
     }
     runtime.notify();
-    rx.await.expect("ygc worker stopped")
+    rx
 }
 
 /// Ask the dedicated worker for a full collection. Pending requests can
 /// share a pass. Cancelling the future never interrupts that pass.
 #[cfg(feature = "tokio")]
 pub async fn collect_async() -> Report {
-    request(true).await
+    request(true).await.expect("ygc worker stopped")
 }
 
 /// Cooperatively wait for the collector if the nursery backlog exceeds
@@ -376,9 +461,46 @@ pub async fn collect_async() -> Report {
 pub async fn pace() -> bool {
     let runtime = Runtime::global();
     if runtime.pending() >= runtime.config.pace_bytes {
-        request(false).await;
+        request(false).await.expect("ygc worker stopped");
         true
     } else {
         false
     }
+}
+
+/// Pace a future at poll boundaries, and only if its preceding poll made
+/// allocations. This can be passed directly to tokio::spawn. It never
+/// interrupts a running poll or creates a separate application task.
+/// Avoid holding locks or resources needed by destructors across suspension.
+#[cfg(feature = "tokio")]
+pub async fn budgeted<F: std::future::Future>(future: F) -> F::Output {
+    use std::future::{poll_fn, Future};
+    use std::pin::{pin, Pin};
+    use std::task::Poll;
+    let mut inner = pin!(future);
+    let mut active = false;
+    let mut waiter = None;
+    poll_fn(move |cx| {
+        if active {
+            active = false;
+            let rt = Runtime::global();
+            if rt.pending() >= rt.config.pace_bytes {
+                waiter = Some(request(false));
+            }
+        }
+        if let Some(rx) = waiter.as_mut() {
+            match Pin::new(rx).poll(cx) {
+                Poll::Pending => return Poll::Pending,
+                Poll::Ready(result) => {
+                    result.expect("ygc worker stopped");
+                }
+            }
+            waiter = None;
+        }
+        let before = ACTIVITY.get();
+        let poll = inner.as_mut().poll(cx);
+        active = before != ACTIVITY.get();
+        poll
+    })
+    .await
 }

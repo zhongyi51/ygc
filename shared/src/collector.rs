@@ -190,11 +190,13 @@ impl Pass {
 #[derive(Default)]
 pub(crate) struct Heap {
     pass: Pass,
+    recycle: crate::pool::Recycle,
     old: Vec<Owner>,
     dead: Vec<Owner>,
     pub(crate) new: Vec<Owner>,
     pub(crate) bytes: usize,
     last_full: usize,
+    churn: usize,
 }
 
 impl Heap {
@@ -206,11 +208,20 @@ impl Heap {
         &mut self,
         explicit: Option<bool>,
         min_growth: usize,
+        bytes: usize,
         report: &mut Report,
     ) {
+        // Growth means retained old bytes, not one transient allocation
+        // burst. A churn limit still rechecks graphs that ceased to be live.
+        self.churn = self.churn.saturating_add(bytes);
         let full = explicit.unwrap_or_else(|| {
             self.bytes.saturating_sub(self.last_full) >= min_growth.max(self.last_full / 2)
+                || self.churn >= min_growth.max(self.last_full).saturating_mul(8)
         });
+        self.bytes += bytes;
+        if full {
+            self.churn = 0;
+        }
         report.full = full;
         let start = Instant::now();
         if full {
@@ -259,8 +270,9 @@ impl Heap {
         for owner in self.dead.drain(..) {
             // SAFETY: all dead objects have completed drop glue. Their
             // headers are no longer needed by any reachable object.
-            unsafe { owner.release() };
+            unsafe { owner.release(&mut self.recycle) };
         }
+        self.recycle.flush();
         report.sweep = sweep.elapsed();
     }
 }

@@ -48,6 +48,23 @@ fn migration_cancellation_backpressure_and_stalled_destructor() {
     })
     .unwrap();
     let count = Arc::new(AtomicUsize::new(0));
+    // A nonallocating future should not pay for a neighbor's pressure.
+    runtime().block_on(async {
+        drop(Gc::new(43u64));
+        budgeted(async { tokio::task::yield_now().await }).await;
+        assert_eq!(stats().paced, 0);
+        let x = budgeted(async {
+            let n = Gc::new(44u64);
+            let borrow = &*n;
+            tokio::task::yield_now().await;
+            *borrow
+        })
+        .await;
+        assert_eq!(x, 44);
+        assert_eq!(stats().paced, 1);
+        collect_async().await;
+        assert_eq!(stats().live, 0);
+    });
 
     // Poll a future to Pending on one runtime, then move its pinned Box
     // by channel to another OS thread. A borrow is live across the yield.

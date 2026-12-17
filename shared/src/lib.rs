@@ -69,6 +69,7 @@ mod cell;
 mod collector;
 #[cfg(test)]
 mod hooks;
+mod pool;
 mod raw;
 mod runtime;
 mod trace;
@@ -80,6 +81,8 @@ pub use collector::{
     collect_young, configure, force_collect, stats, Config, Report, Schedule, Stats,
 };
 pub use raw::Gc;
+#[cfg(feature = "tokio")]
+pub use runtime::budgeted;
 pub use runtime::history;
 pub use trace::{Leaf, Trace};
 
