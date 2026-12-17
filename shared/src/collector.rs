@@ -35,7 +35,12 @@ pub use crate::runtime::{collect_young, configure, force_collect, stats, Config,
 /// A background cycle is not a stop-the-world application pause.
 #[derive(Default, Copy, Clone, Debug)]
 pub struct Report {
+    /// Completion sequence, starting at one.
+    pub sequence: u64,
     pub full: bool,
+    pub explicit: bool,
+    pub new_objects: usize,
+    pub new_bytes: usize,
     /// An old-only cycle on the secondary thread.
     pub old_only: bool,
     pub examined: usize,
@@ -342,6 +347,22 @@ impl Heap {
             unsafe { owner.release(&mut self.recycle) };
         }
         self.recycle.flush();
+        // Avoid retaining a one-off full-heap high-water mark after the
+        // application has released all roots. Keep small hot buffers.
+        if full && self.old.is_empty() {
+            fn trim<T>(v: &mut Vec<T>) {
+                if v.capacity().saturating_mul(std::mem::size_of::<T>()) > 1024 * 1024 {
+                    *v = Vec::new();
+                }
+            }
+            trim(&mut self.pass.trials);
+            trim(&mut self.pass.edges);
+            trim(&mut self.pass.gray);
+            trim(&mut self.pass.dirty);
+            trim(&mut self.dead);
+            trim(&mut self.new);
+            trim(&mut self.old);
+        }
         report.sweep = sweep.elapsed();
     }
 }

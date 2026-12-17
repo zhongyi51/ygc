@@ -218,3 +218,17 @@ tuple!(A:0,B:1,C:2);
 tuple!(A:0,B:1,C:2,D:3);
 tuple!(A:0,B:1,C:2,D:3,E:4);
 tuple!(A:0,B:1,C:2,D:3,E:4,F:5);
+
+// SAFETY: get never blocks, initializes or invokes a callback. If it
+// returns None the omitted handles stay counted. Once observed, the
+// stored value cannot be removed without exclusive access (and thus any
+// enclosing GcCell's write barrier). Concurrent set can only add edges.
+unsafe impl<T: Trace> Layout for std::sync::OnceLock<T> {
+    const HAS_EDGES: bool = T::HAS_EDGES;
+    #[inline]
+    fn edges(&self, v: &mut Visitor<'_>) {
+        if let Some(value) = self.get() {
+            T::edges(value, v);
+        }
+    }
+}

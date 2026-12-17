@@ -9,14 +9,11 @@ use ygc as heap;
 use ys as heap;
 
 use std::hint::black_box;
-use std::sync::{
-    atomic::{AtomicBool, Ordering::Relaxed},
-    Arc,
-};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::runtime::{Builder, Runtime};
 use tokio::sync::{mpsc, watch, Barrier};
-use work::Lane;
+use work::{Lane, Packet, Shared, Transfers};
 
 #[derive(Clone)]
 struct Params {
@@ -52,6 +49,7 @@ impl Params {
         assert_eq!(p.warm % (p.tasks * p.batch), 0);
         if p.mode == "sync" {
             assert_eq!((p.threads, p.tasks), (1, 1));
+            assert!(!p.case.starts_with("hub") && p.case != "vm-send");
         }
         if p.mode == "local" {
             assert_eq!(p.threads, 1);
@@ -119,7 +117,7 @@ impl Params {
                 rt.block_on(asynchronous(self))
             }
         } else {
-            let mut lane = Lane::new(&self.case, 0, 16384);
+            let mut lane = Lane::new(&self.case, 0, 16384, Shared::None);
             let mut out = Output::default();
             out.service.reserve((self.count / self.batch) as usize);
             let start = Instant::now();
@@ -145,6 +143,9 @@ struct Output {
     sum: u32,
     active: u64,
     moves: u64,
+    transfers: Transfers,
+    mail: u64,
+    mail_cross: u64,
     paced: u64,
     service: Vec<u64>,
     resume: Vec<u64>,
@@ -158,6 +159,9 @@ impl Output {
     fn merge(&mut self, mut lane: Output) {
         self.sum = self.sum.rotate_left(5) ^ lane.sum;
         self.moves += lane.moves;
+        self.transfers.add(lane.transfers);
+        self.mail += lane.mail;
+        self.mail_cross += lane.mail_cross;
         self.paced += lane.paced;
         self.service.append(&mut lane.service);
         self.resume.append(&mut lane.resume);
@@ -165,9 +169,16 @@ impl Output {
     }
 }
 
-async fn task(p: Params, idx: u32, ready: Arc<Barrier>, mut go: watch::Receiver<bool>) -> Output {
+async fn task(
+    p: Params,
+    idx: u32,
+    ready: Arc<Barrier>,
+    mut go: watch::Receiver<bool>,
+    shared: Shared,
+    tx: Option<mpsc::Sender<Packet>>,
+) -> Output {
     // All lanes use the same node count and seed in both executor modes.
-    let mut lane = Lane::new(&p.case, idx, 1024);
+    let mut lane = Lane::new(&p.case, idx, 1024, shared);
     let steps = p.count / p.tasks;
     let cap = (steps / p.batch) as usize;
     let mut out = Output {
@@ -188,7 +199,12 @@ async fn task(p: Params, idx: u32, ready: Arc<Barrier>, mut go: watch::Receiver<
         if p.schedule == "pace" && heap::pace().await {
             out.paced += 1;
         }
-        tokio::task::yield_now().await;
+        if let Some(tx) = &tx {
+            out.mail += 1;
+            out.mail_cross += u64::from(lane.dispatch(tx).await);
+        } else {
+            tokio::task::yield_now().await;
+        }
         black_box(*reference);
         let end = Instant::now();
         out.moves += u64::from(tid != std::thread::current().id());
@@ -196,6 +212,7 @@ async fn task(p: Params, idx: u32, ready: Arc<Barrier>, mut go: watch::Receiver<
         out.resume.push(ns(end - yield_at));
         out.round.push(ns(end - start));
     }
+    out.transfers = std::mem::take(&mut lane.transfers);
     out.sum = lane.finish();
     out
 }
@@ -203,7 +220,7 @@ async fn task(p: Params, idx: u32, ready: Arc<Barrier>, mut go: watch::Receiver<
 // An unrelated, open-loop request stream. Absolute deadlines expose late
 // sends, while the second measurement separates task scheduling from the
 // OS timer and producer. Never rebase on the last response.
-fn probe(start: Instant, done: Arc<AtomicBool>) -> tokio::task::JoinHandle<Output> {
+fn probe(start: Instant, done: Arc<OnceLock<Instant>>) -> tokio::task::JoinHandle<Output> {
     let (tx, mut rx) = mpsc::unbounded_channel::<(Instant, Instant)>();
     std::thread::spawn(move || {
         let tick = Duration::from_micros(200);
@@ -213,10 +230,13 @@ fn probe(start: Instant, done: Arc<AtomicBool>) -> tokio::task::JoinHandle<Outpu
             if !wait.is_zero() {
                 std::thread::sleep(wait);
             }
-            if done.load(Relaxed) {
+            let now = Instant::now();
+            if done.get().is_some_and(|&end| due > end) {
                 break;
             }
-            let now = Instant::now();
+            if now < due {
+                continue;
+            }
             if tx.send((due, now)).is_err() {
                 break;
             }
@@ -239,9 +259,34 @@ fn probe(start: Instant, done: Arc<AtomicBool>) -> tokio::task::JoinHandle<Outpu
 async fn asynchronous(p: &Params) -> Output {
     let ready = Arc::new(Barrier::new(p.tasks as usize + 1));
     let (start, go) = watch::channel(false);
+    let shared = Shared::new(&p.case);
+    let (tx, actor) = if p.case == "vm-send" {
+        let (tx, rx) = mpsc::channel(8);
+        let eval = work::evaluate(rx);
+        let handle = if p.mode == "local" {
+            tokio::task::spawn_local(eval)
+        } else {
+            #[cfg(feature = "shared")]
+            {
+                tokio::spawn(eval)
+            }
+            #[cfg(not(feature = "shared"))]
+            unreachable!()
+        };
+        (Some(tx), Some(handle))
+    } else {
+        (None, None)
+    };
     let mut joins = Vec::new();
     for idx in 0..p.tasks {
-        let work = task(p.clone(), idx, ready.clone(), go.clone());
+        let work = task(
+            p.clone(),
+            idx,
+            ready.clone(),
+            go.clone(),
+            shared.clone(),
+            tx.clone(),
+        );
         #[cfg(feature = "shared")]
         let work = {
             let budget = matches!(p.schedule.as_str(), "budget" | "dual");
@@ -265,8 +310,9 @@ async fn asynchronous(p: &Params) -> Output {
         };
         joins.push(handle);
     }
+    drop(tx);
     ready.wait().await;
-    let done = Arc::new(AtomicBool::new(false));
+    let done = Arc::new(OnceLock::new());
     let clock = Instant::now();
     let heartbeat = probe(clock, done.clone());
     start.send(true).unwrap();
@@ -274,9 +320,31 @@ async fn asynchronous(p: &Params) -> Output {
     for join in joins {
         out.merge(join.await.unwrap());
     }
-    out.active = ns(clock.elapsed());
-    done.store(true, Relaxed);
-    let hb = heartbeat.await.unwrap();
+    if let Some(actor) = actor {
+        actor.await.unwrap();
+        assert_eq!(out.mail, u64::from(p.count / p.batch));
+    }
+    out.transfers.add(shared.finish());
+    if p.case.starts_with("hub") {
+        let n = u64::from(p.count / p.tasks);
+        let t = u64::from(p.tasks);
+        assert_eq!(out.transfers.pairs, u64::from(p.count));
+        assert_eq!(
+            out.transfers.sum,
+            t * n * (16384 + n - 1) + n * t * (t - 1) / 2 * 1_000_003
+        );
+    }
+    let end = Instant::now();
+    done.set(end).unwrap();
+    out.active = ns(end - clock);
+    let mut hb = heartbeat.await.unwrap();
+    // Process every scheduled deadline through the final poll. Exclude
+    // a possible extra send racing publication of the stop timestamp.
+    let due = (out.active / 200_000) as usize;
+    assert!(hb.deadline.len() >= due);
+    hb.queue.truncate(due);
+    hb.deadline.truncate(due);
+    hb.driver.truncate(due);
     (out.queue, out.deadline, out.driver) = (hb.queue, hb.deadline, hb.driver);
     out
 }
@@ -315,8 +383,11 @@ fn main() {
             count: p.warm,
             ..p.clone()
         };
-        black_box(warm.run(rt.as_ref()));
-        heap::force_collect();
+        // Cross-language programs use the same three warm rounds.
+        for _ in 0..if p.mode == "sync" { 3 } else { 1 } {
+            black_box(warm.run(rt.as_ref()));
+            heap::force_collect();
+        }
     }
     let initial = heap::stats();
     #[cfg(feature = "local")]
@@ -325,6 +396,8 @@ fn main() {
     let t0 = Instant::now();
     let out = black_box(p.run(rt.as_ref()));
     let wall = ns(t0.elapsed());
+    #[cfg(feature = "shared")]
+    let end_state = heap::stats();
     let cutoff = Instant::now();
     heap::force_collect();
     let drain = ns(cutoff.elapsed());
@@ -333,6 +406,10 @@ fn main() {
     println!(
         "RESULT {} {wall} {drain} {cpu} {} {} {}",
         out.sum, out.active, out.moves, out.paced
+    );
+    println!(
+        "XFER {} {} {} {} {}",
+        out.transfers.pairs, out.transfers.cross, out.transfers.sum, out.mail, out.mail_cross
     );
     #[cfg(not(feature = "shared"))]
     {
@@ -361,6 +438,10 @@ fn main() {
         assert_eq!(s.allocated, s.reclaimed);
         println!("OLD {}", s.old_only - initial.old_only);
         println!(
+            "DEBT {} {} {}",
+            end_state.pending_bytes, end_state.live_bytes, end_state.pool_reserved_bytes
+        );
+        println!(
             "POOL {} {} {}",
             s.pool_reserved_bytes,
             s.pages_created - initial.pages_created,
@@ -386,10 +467,35 @@ fn main() {
             ],
         );
         let h = heap::history();
-        let tail = &h[h.len().saturating_sub((s.cycles - initial.cycles) as usize)..];
+        let tail: Vec<_> = h
+            .iter()
+            .filter(|r| r.sequence > initial.cycles && r.sequence <= s.cycles)
+            .collect();
+        assert_eq!(tail.iter().filter(|r| r.explicit).count(), 1);
+        println!(
+            "WINDOW {} {} {} {}",
+            tail.len(),
+            tail.iter().map(|r| r.new_bytes).max().unwrap_or(0),
+            tail.iter().map(|r| r.roots).sum::<usize>(),
+            tail.iter().map(|r| r.retained).sum::<usize>()
+        );
+        for (name, full) in [("YOUNG", false), ("MAJOR", true)] {
+            line(
+                name,
+                &tail
+                    .iter()
+                    .filter(|r| !r.explicit && r.examined != 0 && r.full == full)
+                    .map(|r| ns(r.total))
+                    .collect::<Vec<_>>(),
+            );
+        }
         line(
-            "WORKER",
-            &tail.iter().map(|r| ns(r.total)).collect::<Vec<_>>(),
+            "FORCE",
+            &tail
+                .iter()
+                .filter(|r| r.explicit)
+                .map(|r| ns(r.total))
+                .collect::<Vec<_>>(),
         );
     }
     line("BATCH", &out.service);

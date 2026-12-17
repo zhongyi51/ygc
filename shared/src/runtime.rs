@@ -305,6 +305,8 @@ impl Runtime {
                 }
                 std::mem::swap(spare, &mut buffer.entries);
                 *staged_bytes += std::mem::take(&mut buffer.bytes);
+                // Transfer pressure before clearing this shard's debt.
+                self.in_flight.store(*staged_bytes, Relaxed);
                 shard.pending.store(0, Relaxed);
                 drop(buffer);
                 if staged.is_empty() {
@@ -326,11 +328,22 @@ impl Runtime {
         *staged_bytes -= bytes;
         let drained = heap.new.len();
         let mut report = Report {
+            explicit: explicit.is_some(),
+            new_bytes: bytes,
+            new_objects: drained,
             drain: start.elapsed(),
             ..Report::default()
         };
         let kind = if overlap { Some(false) } else { explicit };
         heap.collect(kind, self.config.min_old_growth, bytes, &mut report);
+        if explicit == Some(true) {
+            if spare.capacity() > 65536 {
+                *spare = Vec::new();
+            }
+            if staged.capacity() > 65536 {
+                *staged = Vec::new();
+            }
+        }
         report.total = start.elapsed();
         self.in_flight.store(*staged_bytes, Relaxed);
         // A threshold crossing while working on an older snapshot may
@@ -344,14 +357,15 @@ impl Runtime {
         {
             self.batch.lock().unwrap().pending = true;
         }
-        self.record(report, drained, bytes);
-        report
+        self.record(report)
     }
 
-    fn record(&self, report: Report, drained: usize, bytes: usize) {
+    fn record(&self, mut report: Report) -> Report {
+        let (drained, bytes) = (report.new_objects, report.new_bytes);
         let mut metrics = self.metrics.lock().unwrap();
         let s = &mut metrics.stats;
         s.cycles += 1;
+        report.sequence = s.cycles;
         s.major += u64::from(report.full);
         s.old_only += u64::from(report.old_only);
         s.allocated += drained as u64;
@@ -381,6 +395,7 @@ impl Runtime {
             }
             metrics.history.push_back(report);
         }
+        report
     }
 }
 
@@ -403,7 +418,7 @@ impl Secondary {
                 while let Ok(generation) = rx.recv() {
                     let _scope = Scope::enter();
                     let (survivors, report) = old.old_pass(generation);
-                    Runtime::global().record(report, 0, 0);
+                    Runtime::global().record(report);
                     if done.send(survivors).is_err() {
                         return;
                     }
@@ -543,7 +558,12 @@ pub async fn collect_async() -> Report {
 pub async fn pace() -> bool {
     let runtime = Runtime::global();
     if runtime.pending() >= runtime.config.pace_bytes {
-        request(false).await.expect("ygc worker stopped");
+        loop {
+            request(false).await.expect("ygc worker stopped");
+            if runtime.pending() < runtime.config.pace_bytes.saturating_mul(2) {
+                break;
+            }
+        }
         true
     } else {
         false
@@ -570,14 +590,18 @@ pub async fn budgeted<F: std::future::Future>(future: F) -> F::Output {
                 waiter = Some(request(false));
             }
         }
-        if let Some(rx) = waiter.as_mut() {
+        while let Some(rx) = waiter.as_mut() {
             match Pin::new(rx).poll(cx) {
                 Poll::Pending => return Poll::Pending,
                 Poll::Ready(result) => {
                     result.expect("ygc worker stopped");
                 }
             }
-            waiter = None;
+            let rt = Runtime::global();
+            // With a large herd, a single completion may release more
+            // potential publishers than fit into one work slice.
+            waiter =
+                (rt.pending() >= rt.config.pace_bytes.saturating_mul(2)).then(|| request(false));
         }
         let before = ACTIVITY.get();
         let poll = inner.as_mut().poll(cx);

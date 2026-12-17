@@ -4,6 +4,11 @@
 use super::heap::Finalize;
 use super::heap::{Gc, GcCell, Trace};
 use std::hint::black_box;
+mod hub;
+pub use hub::{Shared, Transfers};
+#[cfg(feature = "shared")]
+mod once;
+use tokio::sync::{mpsc, oneshot};
 
 pub const INITIAL: u32 = 0x243f6a88;
 pub const SEED: u32 = 0x12345678;
@@ -218,19 +223,29 @@ enum Work {
     Vm(Vm),
     Graph(Graph),
     Ast(Gc<Ast>),
+    Hub(Shared),
+    #[cfg(feature = "shared")]
+    Single(once::Single),
 }
 
 pub struct Lane {
     work: Work,
+    id: u32,
+    pub transfers: Transfers,
     r: u32,
     sum: u32,
 }
 
 impl Lane {
-    pub fn new(name: &str, idx: u32, n: usize) -> Self {
+    pub fn new(name: &str, idx: u32, n: usize, shared: Shared) -> Self {
         let seed = SEED ^ idx.wrapping_mul(0x9e3779b9);
         let work = match name {
-            "vm" | "vm-borrow" => Work::Vm(Vm::new(name == "vm-borrow", seed)),
+            "vm" | "vm-borrow" | "vm-send" => Work::Vm(Vm::new(name != "vm", seed)),
+            "hub" | "hub-inline" | "hub-frozen" => Work::Hub(shared),
+            #[cfg(feature = "shared")]
+            "vm-once" | "vm-borrow-once" => {
+                Work::Single(once::Single::new(name == "vm-borrow-once", seed))
+            }
             "graph" | "graph-hot" | "graph-cold" => Work::Graph(Graph::new(
                 n,
                 match name {
@@ -244,6 +259,8 @@ impl Lane {
         };
         Self {
             work,
+            id: idx,
+            transfers: Transfers::default(),
             r: seed,
             sum: INITIAL ^ idx,
         }
@@ -251,7 +268,29 @@ impl Lane {
     #[inline(never)]
     pub fn run(&mut self, start: u32, end: u32) {
         let (mut r, mut sum) = (self.r, self.sum);
+        macro_rules! hub_loop {
+            ($bank:expr) => {{
+                for i in start..end {
+                    r = next(r);
+                    sum = $bank.step(self.id, i, r, sum, &mut self.transfers);
+                }
+            }};
+        }
         match &mut self.work {
+            Work::Hub(shared) => match shared {
+                Shared::None => unreachable!(),
+                Shared::List(g) => hub_loop!(g),
+                Shared::Inline(g) => hub_loop!(g),
+                #[cfg(feature = "shared")]
+                Shared::Frozen(g) => hub_loop!(g),
+            },
+            #[cfg(feature = "shared")]
+            Work::Single(vm) => {
+                for i in start..end {
+                    r = next(r);
+                    sum = vm.step(i, r, sum);
+                }
+            }
             Work::Vm(vm) => {
                 for i in start..end {
                     r = next(r);
@@ -277,6 +316,15 @@ impl Lane {
             Work::Vm(vm) => &vm.slots[vm.first].as_ref().unwrap().binding,
             Work::Graph(g) => &g.table[(self.r as usize) & g.mask].id,
             Work::Ast(ast) => &ast.id,
+            Work::Hub(shared) => match shared {
+                Shared::None => unreachable!(),
+                Shared::List(g) => g.borrow_value(self.r),
+                Shared::Inline(g) => g.borrow_value(self.r),
+                #[cfg(feature = "shared")]
+                Shared::Frozen(g) => g.borrow_value(self.r),
+            },
+            #[cfg(feature = "shared")]
+            Work::Single(vm) => vm.borrow_value(),
         }
     }
     pub fn finish(self) -> u32 {
@@ -292,8 +340,56 @@ impl Lane {
                     sum ^= node.edges.borrow()[3].id;
                 }
             }
-            Work::Ast(_) => (),
+            Work::Ast(_) | Work::Hub(_) => (),
+            #[cfg(feature = "shared")]
+            Work::Single(vm) => sum = vm.finish(sum),
         }
         sum
+    }
+}
+
+// Each client sends a real closure to a bounded evaluator mailbox. The
+// environment remains live across both channel waits. Verify independently
+// using arithmetic rather than the interpreter's bytecode dispatch.
+pub struct Packet {
+    env: Gc<Frame>,
+    arg: u32,
+    sender: std::thread::ThreadId,
+    result: oneshot::Sender<(u32, bool)>,
+}
+
+impl Lane {
+    pub async fn dispatch(&self, tx: &mpsc::Sender<Packet>) -> bool {
+        let Work::Vm(vm) = &self.work else {
+            unreachable!()
+        };
+        let env = vm.slots[vm.first].as_ref().unwrap();
+        let arg = self.sum;
+        let (result, rx) = oneshot::channel();
+        let parent = env.parent.as_ref().unwrap().binding;
+        let expected = env
+            .binding
+            .wrapping_add(parent)
+            .wrapping_mul(arg)
+            .wrapping_add(parent ^ arg);
+        let msg = Packet {
+            env: env.clone(),
+            arg,
+            sender: std::thread::current().id(),
+            result,
+        };
+        assert!(tx.send(msg).await.is_ok());
+        let (got, cross) = rx.await.unwrap();
+        assert_eq!(got, expected);
+        cross
+    }
+}
+
+pub async fn evaluate(mut rx: mpsc::Receiver<Packet>) {
+    let code = black_box([0, 1, 3, 2, 4, 1, 2, 5, 3, 6]);
+    while let Some(packet) = rx.recv().await {
+        let value = call(&code, &packet.env, packet.arg);
+        let cross = packet.sender != std::thread::current().id();
+        packet.result.send((value, cross)).unwrap();
     }
 }
