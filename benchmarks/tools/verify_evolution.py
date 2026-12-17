@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 import analyze
+import batch_positions
 import evolution as ev
 import evolution_report
 import run
@@ -69,6 +70,9 @@ def verify(base, report):
             for f in files:
                 identical(subdir / f, base / name / f)
             print("Recomputed", name, sorted(files), flush=True)
+        batch_positions.build(base, dest / "batches")
+        for f in ("summary.csv", "positions.csv"):
+            identical(dest / "batches" / f, base / "batches" / f)
         folder = dest / "cross"
         folder.mkdir()
         for suite, reps in (("auto", 15), ("probes", 9), ("borrowed", 11)):

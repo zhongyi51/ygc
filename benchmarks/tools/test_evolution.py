@@ -2,6 +2,7 @@
 import random
 import unittest
 
+import batch_positions
 from evolution import (FIELDS, SWEEP_FIELDS, check_probe, clock_summary, probe_summary,
                        quantile, shares, stage_summary)
 from pool_effect import WATCH, summarize
@@ -111,6 +112,33 @@ class Analysis(unittest.TestCase):
         self.assertIsNone(summary["gc_p99_us"])
         self.assertEqual(summary["gc_batch_p99_us"], 0)
         self.assertEqual(list(stage_summary({}, [row])), [])
+
+    def test_rank_by_application_position_then_match_separate_probes(self):
+        def app(seed, batches):
+            return dict(seed=seed, cycles=2, live=1, batch_ns=batches + [1]*98)
+        # 101 batches select two positions, with just one repeated across the seeds.
+        apps = [app(1, [500, 3000, 1000]), app(2, [4200, 4000, 100])]
+        probe = dict(app(1, [10, 20, 30]), events=[
+            event(0, 9000), event(2, 1000, mark_ns=600, marks=1),
+            event(2, 2000, mark_ns=900, minor=1), event(3, 5000, minor=1)])
+        summary, rows = batch_positions.inspect({}, apps, [probe])
+        self.assertEqual([r["batch"] for r in rows], [2, 1])
+        self.assertEqual([r["gc_us"] for r in rows], [3, 0])
+        self.assertEqual([r["entries"] for r in rows], [2, 0])
+        self.assertEqual(summary["mark_pct"], 50)
+        self.assertEqual((summary["repeat"], summary["overlap"]), (1, 1))
+        # A changed work counter even outside the selected batches invalidates alignment.
+        corrupt = dict(probe, events=probe["events"][:-1] + [event(3, 5000, major=1)])
+        with self.assertRaises(AssertionError):
+            batch_positions.inspect({}, apps, [probe, corrupt])
+
+    def test_unrelated_batch_peak_does_not_acquire_a_gc_cost(self):
+        apps = [dict(seed=i, cycles=1, live=0, batch_ns=[10, 20]) for i in (1, 2)]
+        probe = dict(apps[0], events=[event(1, 4, mark_ns=3, minor=1)])
+        summary, rows = batch_positions.inspect({}, apps, [probe])
+        self.assertEqual((summary["with_gc"], summary["overlap"]), (0, 0))
+        self.assertIsNone(summary["mark_pct"])
+        self.assertEqual(rows[0]["gc_us"], 0)
 
 
 if __name__ == "__main__":
