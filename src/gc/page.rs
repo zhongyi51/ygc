@@ -191,6 +191,23 @@ impl Block {
         }
     }
 
+    // The caller already has the page. Keep its erased vtable and
+    // stride available across the whole run of bits, avoiding a dependent
+    // load of the page address through every slot header.
+    #[inline]
+    pub fn trace_bits(self, mut bits: u64) {
+        debug_assert_eq!(bits & !self.occupied.get(), 0);
+        let first = self.first;
+        let stride = self.stride;
+        while bits != 0 {
+            let index = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            // SAFETY: these are initialized slots sharing this exact vtable.
+            // The collector prohibits reclamation during the traversal.
+            unsafe { (*first.byte_add(index * stride)).data.trace() };
+        }
+    }
+
     // Entries in the root bitmap can outlive the last external root.
     // This avoids two random page writes per edge on every write borrow.
     // A minor only needs exact root information for young slots.
@@ -258,6 +275,11 @@ impl Slot {
     #[inline]
     pub(super) fn bit(self) -> u64 {
         1u64 << (self.header().location & 63)
+    }
+
+    #[inline]
+    pub(super) fn young(self) -> bool {
+        self.block().young.get() & self.bit() != 0
     }
 
     // Keep the page update and incremental barrier out of the inner

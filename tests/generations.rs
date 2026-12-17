@@ -359,3 +359,30 @@ fn thread_exit_collects_an_unreachable_cycle_during_a_snapshot() {
     .unwrap();
     assert_eq!(FINALIZED.load(Ordering::Relaxed), 1);
 }
+
+#[test]
+#[cfg(feature = "unstable-stats")]
+fn old_targets_do_not_dirty_single_edge_updates() {
+    let sink = Gc::new(GcCell::new(Vec::new()));
+    let left = Gc::new(Item(1));
+    let right = Gc::new(Item(2));
+    force_collect();
+    let before = ygc::metrics();
+    sink.push(left.clone());
+    sink.push_ref(&right);
+    sink.set_edge(0, &right);
+    drop(sink.replace_at(1, left.clone()));
+    collect_young();
+    assert_eq!(ygc::metrics().remembered_objects, before.remembered_objects);
+    sink.set_edge(0, &Gc::new(Item(3)));
+    sink.push(Gc::new(Item(4)));
+    collect_young();
+    assert_eq!(
+        ygc::metrics().remembered_objects,
+        before.remembered_objects + 1
+    );
+    assert_eq!(sink.borrow()[0].0 + sink.borrow()[2].0, 7);
+    drop((sink, left, right));
+    force_collect();
+    assert_eq!(DROPPED.get(), 4);
+}

@@ -115,7 +115,7 @@ impl Heap {
             while visited < budget {
                 let Some((page, bits)) = pop() else { break };
                 visited += bits.count_ones() as usize;
-                page.visit(bits, Slot::trace);
+                page.trace_bits(bits);
             }
         }
         self.metrics.traced_objects = self.metrics.traced_objects.saturating_add(visited);

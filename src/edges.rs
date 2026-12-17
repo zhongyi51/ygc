@@ -48,7 +48,7 @@ impl<T: ?Sized> GcCell<Vec<Gc<T>>> {
         self.edit(|v, rooted| {
             v.reserve(1);
             if !rooted {
-                gc::remember(self.owner.get());
+                gc::remember_edge(self.owner.get(), value.slot());
                 // SAFETY: only the incoming edge changes ownership.
                 unsafe { value.unroot() };
             }
@@ -76,7 +76,7 @@ impl<T: ?Sized> GcCell<Vec<Gc<T>>> {
         self.edit(|v, rooted| {
             let old = &mut v[index];
             if !rooted {
-                gc::remember(self.owner.get());
+                gc::remember_edge(self.owner.get(), value.slot());
                 // SAFETY: transfer just the two affected handles. No
                 // allocation or caller code intervenes before the swap.
                 unsafe {

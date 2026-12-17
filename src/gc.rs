@@ -100,12 +100,24 @@ pub(crate) fn remember(parent: Option<Slot>) {
     }
 }
 
+// Single-edge writes expose the target. An old-to-old write needs no
+// generational rescan, but it can still resurrect an object in a finalizer.
+// Bulk &mut T edits conservatively remember the whole source.
+#[inline]
+pub(crate) fn remember_edge(parent: Option<Slot>, target: Slot) {
+    if target.young() {
+        remember(parent);
+    } else {
+        ROOT_ADDED.set(true);
+    }
+}
+
 // Copying an edge from a shared borrow does not create an external
 // root. The insertion must therefore do the incremental barrier itself.
 // remember also requests a fresh traversal if a finalizer added the edge.
 #[inline]
 pub(crate) fn insert_edge(parent: Option<Slot>, target: Slot) {
-    remember(parent);
+    remember_edge(parent, target);
     if incremental::active() {
         incremental::shade(target);
     }
@@ -391,9 +403,12 @@ impl Heap {
         }
         let mut traced = 0;
         let mut remembered = 0;
-        let mut visit = |slot: Slot| {
-            traced += 1;
-            slot.trace();
+        let mut visit = |p: Block, bits: u64| {
+            if bits == 0 {
+                return;
+            }
+            traced += bits.count_ones() as usize;
+            p.trace_bits(bits);
             loop {
                 let next = self.work.borrow_mut().pop();
                 let Some(child) = next else { break };
@@ -408,14 +423,14 @@ impl Heap {
                 p.young.get()
             };
             let seeds = if remark { p.marks.get() } else { p.roots.get() };
-            p.visit(scope & seeds, &mut visit);
+            visit(p, scope & seeds);
         }
         if !full {
             let mut source = DIRTY.get();
             while let Some(p) = source {
                 let dirty = p.dirty.get();
                 remembered += dirty.count_ones() as usize;
-                p.visit(dirty, &mut visit);
+                visit(p, dirty);
                 source = p.next_dirty.get();
             }
         }
