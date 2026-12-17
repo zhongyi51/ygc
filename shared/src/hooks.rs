@@ -158,6 +158,7 @@ mod interleavings {
         assert_eq!(force_collect().reclaimed, 3);
 
         simultaneous_domains();
+        interleaved_slices();
     }
 
     // A bounded version of the two-worker protocol for both Miri borrow
@@ -213,5 +214,71 @@ mod interleavings {
         young.collect(Some(true), 1, 0, &mut merged);
         assert_eq!((merged.reclaimed, merged.edges), (2, 2));
         assert_eq!(young.bytes, 0);
+    }
+
+    // Interleave a pure two-move edge reversal and a whole nursery sweep
+    // between two adjacent rows of an old-generation snapshot. The final
+    // two payloads form an unrelated dead cycle spanning destructor slices.
+    fn interleaved_slices() {
+        use crate::{
+            collector::{Heap, Slicing},
+            pool::Cache,
+            Report,
+        };
+        let mut cache = Cache::default();
+        let mut allocate = |value| {
+            Gc::allocate(
+                Node {
+                    value,
+                    edge: GcCell::new(None),
+                },
+                &mut cache,
+            )
+        };
+        let (a, ra) = allocate(1);
+        let (b, rb) = allocate(2);
+        let (x, rx) = allocate(3);
+        let (y, ry) = allocate(4);
+        let size = ra.bytes();
+        a.edge.replace(Some(b));
+        x.edge.set_edge(Some(&y));
+        y.edge.set_edge(Some(&x));
+        let mut heap = Heap::default();
+        heap.new.extend([ra, rb, rx, ry]);
+        let mut report = Report::default();
+        heap.collect(Some(false), 1, size * 4, &mut report);
+        assert_eq!(report.retained, 4);
+        drop((x, y));
+        let mut slices = Slicing::default();
+        slices.start(heap.detach());
+        for _ in 0..5 {
+            assert!(slices.advance(1).is_none())
+        }
+        let b = a.edge.take().unwrap();
+        b.edge.replace(Some(a));
+        let (n, rn) = allocate(5);
+        n.edge.set_edge(Some(&n));
+        drop(n);
+        heap.new.push(rn);
+        let mut minor = Report::default();
+        heap.collect(Some(false), 1, size, &mut minor);
+        assert_eq!(minor.reclaimed, 1);
+        let (survivors, major) = (0..64).find_map(|_| slices.advance(1)).unwrap();
+        assert!(!slices.active());
+        assert_eq!(
+            (major.reclaimed, major.invalidations, major.added),
+            (2, 1, 0)
+        );
+        assert!(major.old_only && major.slices > 16);
+        assert_eq!(major.scan + major.mark + major.sweep, major.total);
+        assert_eq!(b.value, 2);
+        assert_eq!(b.edge.borrow().as_ref().unwrap().value, 1);
+        heap.merge(survivors);
+        drop(b);
+        slices.start(heap.detach());
+        let (empty, r) = (0..32).find_map(|_| slices.advance(1)).unwrap();
+        assert_eq!(r.reclaimed, 2);
+        heap.merge(empty);
+        assert_eq!(heap.bytes, 0);
     }
 }

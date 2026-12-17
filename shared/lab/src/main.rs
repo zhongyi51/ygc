@@ -78,6 +78,7 @@ impl Params {
                 schedule: match self.schedule.as_str() {
                     "bg" | "pace" | "budget" => Schedule::Background,
                     "overlap" | "dual" => Schedule::Overlap,
+                    "sliced" | "paced-slice" => Schedule::Sliced,
                     "inline" => Schedule::Inline,
                     "manual" => Schedule::Manual,
                     s => panic!("unknown schedule {s}"),
@@ -90,6 +91,7 @@ impl Params {
                 ("YGC_OLD", &mut config.min_old_growth),
                 ("YGC_PACE", &mut config.pace_bytes),
                 ("YGC_BATCH", &mut config.batch_objects),
+                ("YGC_SLICE", &mut config.old_slice_objects),
             ] {
                 if let Ok(s) = std::env::var(name) {
                     *field = s.parse().unwrap();
@@ -297,7 +299,7 @@ async fn asynchronous(p: &Params) -> Output {
         );
         #[cfg(feature = "shared")]
         let work = {
-            let budget = matches!(p.schedule.as_str(), "budget" | "dual");
+            let budget = matches!(p.schedule.as_str(), "budget" | "dual" | "paced-slice");
             async move {
                 if budget {
                     heap::budgeted(work).await
@@ -494,6 +496,11 @@ fn main() {
             tail.iter().map(|r| r.new_bytes).max().unwrap_or(0),
             tail.iter().map(|r| r.roots).sum::<usize>(),
             tail.iter().map(|r| r.retained).sum::<usize>()
+        );
+        println!(
+            "SLICES {} {}",
+            s.slices - initial.slices,
+            tail.iter().map(|r| ns(r.max_slice)).max().unwrap_or(0)
         );
         for (name, full) in [("YOUNG", false), ("MAJOR", true)] {
             line(

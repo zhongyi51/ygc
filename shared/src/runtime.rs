@@ -1,7 +1,7 @@
 //! Publication and scheduling. Allocation takes one short shard lock.
 //! One serialized marker per cohort, no rendezvous of mutators and no scan
 //! of native stacks, thread locals, async frames or runtime queues.
-use crate::collector::{Generation, Heap, Report};
+use crate::collector::{Generation, Heap, Report, Slicing};
 use crate::pool;
 use crate::raw::{Gc, Owner};
 use crate::Trace;
@@ -23,6 +23,9 @@ pub enum Schedule {
     /// Run old-generation work on a second OS thread while nursery
     /// marking and sweeping continues. A synchronous full pass joins both.
     Overlap,
+    /// One dedicated thread interleaves resumable old-generation
+    /// slices with nursery work. It wakes nursery waiters between slices.
+    Sliced,
     /// The allocating thread pays for automatic collection.
     Inline,
     /// Only explicit collections run.
@@ -37,6 +40,9 @@ pub struct Config {
     /// Maximum new records examined in an automatic background pass.
     /// A full pass can additionally examine the entire old generation.
     pub batch_objects: usize,
+    /// Rows processed in one phase of a sliced old-generation scan.
+    /// This is not a bound on the cost of a row or a user destructor.
+    pub old_slice_objects: usize,
     /// Minimum heap growth before scheduling an automatic full scan.
     pub min_old_growth: usize,
     /// Pending allocation bytes above which async pacing waits for a cycle.
@@ -51,6 +57,7 @@ impl Default for Config {
             schedule: Schedule::Background,
             nursery_bytes: 256 * 1024,
             batch_objects: 8192,
+            old_slice_objects: 8192,
             min_old_growth: 4 * 1024 * 1024,
             pace_bytes: 4 * 1024 * 1024,
             history: 0,
@@ -66,6 +73,8 @@ pub struct Stats {
     pub cycles: u64,
     pub major: u64,
     pub old_only: u64,
+    pub slices: u64,
+    pub max_slice: Duration,
     pub allocated: u64,
     pub allocated_bytes: u64,
     pub reclaimed: u64,
@@ -121,6 +130,7 @@ struct State {
     staged: Vec<Owner>,
     staged_bytes: usize,
     secondary: Option<Secondary>,
+    slicing: Option<Box<Slicing>>,
 }
 
 #[derive(Default)]
@@ -221,12 +231,17 @@ impl Runtime {
     }
 
     fn run(&'static self) {
+        let mut old_active = false;
         loop {
             let batch = {
                 let mut pending = self.batch.lock().unwrap();
                 if !pending.pending && !pending.has_progress() {
                     drop(pending);
-                    thread::park();
+                    if old_active {
+                        old_active = self.advance_old(false);
+                    } else {
+                        thread::park();
+                    }
                     continue;
                 }
                 std::mem::take(&mut *pending)
@@ -250,13 +265,39 @@ impl Runtime {
             }
             #[cfg(not(feature = "tokio"))]
             let _ = report;
+            if self.config.schedule == Schedule::Sliced {
+                old_active = self.advance_old(!batch.full);
+            }
         }
+    }
+
+    // Called after notifying young-generation waiters, or in idle time.
+    // An explicit full pass may finish our pending cycle between calls.
+    fn advance_old(&self, may_start: bool) -> bool {
+        let _scope = Scope::enter();
+        let mut state = self.heap.lock().unwrap();
+        let State { heap, slicing, .. } = &mut *state;
+        if may_start && heap.due(self.config.min_old_growth) {
+            let worker = slicing.get_or_insert_with(Box::default);
+            if !worker.active() {
+                worker.start(heap.detach());
+            }
+        }
+        let Some(worker) = slicing.as_mut().filter(|w| w.active()) else {
+            return false;
+        };
+        if let Some((generation, report)) = worker.advance(self.config.old_slice_objects) {
+            self.record(report);
+            heap.merge(generation);
+            return false;
+        }
+        true
     }
 
     #[cold]
     fn automatic(&'static self) {
         match self.config.schedule {
-            Schedule::Background | Schedule::Overlap => {
+            Schedule::Background | Schedule::Overlap | Schedule::Sliced => {
                 let mut batch = self.batch.lock().unwrap();
                 if !batch.pending {
                     batch.pending = true;
@@ -274,18 +315,32 @@ impl Runtime {
     fn collect(&self, explicit: Option<bool>) -> Report {
         let _scope = Scope::enter();
         let mut state = self.heap.lock().unwrap();
-        let start = Instant::now();
         let State {
             heap,
             spare,
             staged,
             staged_bytes,
             secondary,
+            slicing,
         } = &mut *state;
+        if explicit == Some(true) {
+            if let Some(worker) = slicing.as_mut().filter(|w| w.active()) {
+                loop {
+                    if let Some((generation, report)) =
+                        worker.advance(self.config.old_slice_objects)
+                    {
+                        self.record(report);
+                        heap.merge(generation);
+                        break;
+                    }
+                }
+            }
+        }
+        let start = Instant::now();
         let bounded = explicit.is_none()
             && matches!(
                 self.config.schedule,
-                Schedule::Background | Schedule::Overlap
+                Schedule::Background | Schedule::Overlap | Schedule::Sliced
             );
         let overlap = bounded && self.config.schedule == Schedule::Overlap;
         if let Some(worker) = secondary {
@@ -319,8 +374,12 @@ impl Runtime {
             }
         }
         self.in_flight.store(*staged_bytes, Relaxed);
-        let bytes = if bounded && staged.len() > self.config.batch_objects {
-            let from = staged.len() - self.config.batch_objects;
+        let mut credit = slicing.as_mut().filter(|w| bounded && w.active());
+        let batch_objects = credit.as_mut().map_or(self.config.batch_objects, |w| {
+            w.grant(self.config.old_slice_objects, self.config.batch_objects)
+        });
+        let bytes = if bounded && staged.len() > batch_objects {
+            let from = staged.len() - batch_objects;
             heap.new.extend(staged.drain(from..));
             heap.new.iter().map(Owner::bytes).sum()
         } else {
@@ -336,8 +395,15 @@ impl Runtime {
             drain: start.elapsed(),
             ..Report::default()
         };
-        let kind = if overlap { Some(false) } else { explicit };
+        let kind = if overlap || (bounded && self.config.schedule == Schedule::Sliced) {
+            Some(false)
+        } else {
+            explicit
+        };
         heap.collect(kind, self.config.min_old_growth, bytes, &mut report);
+        if let Some(worker) = credit {
+            worker.charge(report.retained);
+        }
         if explicit == Some(true) {
             if spare.capacity() > 65536 {
                 *spare = Vec::new();
@@ -370,6 +436,8 @@ impl Runtime {
         report.sequence = s.cycles;
         s.major += u64::from(report.full);
         s.old_only += u64::from(report.old_only);
+        s.slices += report.slices as u64;
+        s.max_slice = s.max_slice.max(report.max_slice);
         s.allocated += drained as u64;
         s.allocated_bytes += bytes as u64;
         s.reclaimed += report.reclaimed as u64;
@@ -461,6 +529,7 @@ impl Secondary {
 /// the requested config on a late call or a zero collection threshold.
 pub fn configure(config: Config) -> Result<(), Config> {
     if config.batch_objects == 0
+        || config.old_slice_objects == 0
         || config.nursery_bytes == 0
         || config.min_old_growth == 0
         || config.pace_bytes == 0

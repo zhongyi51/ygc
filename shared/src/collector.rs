@@ -43,6 +43,10 @@ pub struct Report {
     pub new_bytes: usize,
     /// An old-only cycle on the secondary thread.
     pub old_only: bool,
+    /// Old-generation slices on a single interleaved worker. For sliced
+    /// cycles total only sums active work, excluding interleaved young work.
+    pub slices: usize,
+    pub max_slice: Duration,
     pub examined: usize,
     pub edges: usize,
     pub busy: usize,
@@ -100,6 +104,8 @@ fn record_write(barrier: &Barrier, epoch: u64, row: u32) {
 // Slot number is implicit in the dense array. Reuse the high bit of
 // the edge offset (a Vec can never exceed isize::MAX bytes).
 const LIVE: usize = 1 << (usize::BITS - 1);
+// A Vec<u32> cannot even use the second highest bit for an offset.
+const INVALID: usize = LIVE >> 1;
 struct Trial {
     remaining: usize,
     end: usize,
@@ -111,7 +117,7 @@ impl Trial {
     }
     #[inline]
     fn limit(&self) -> usize {
-        self.end & !LIVE
+        self.end & !(LIVE | INVALID)
     }
 }
 
@@ -158,27 +164,39 @@ impl Pass {
         }
     }
 
-    fn scan(&mut self, cohort: &[Owner], report: &mut Report) {
+    fn prepare(&mut self, cohort: &[Owner]) {
         assert!(cohort.len() < DOMAIN, "too many allocations for one scan");
-        let tag = self.domain * DOMAIN;
-        let barrier = &BARRIERS[self.domain];
         self.trials.clear();
         self.trials.reserve(cohort.len());
         self.edges.clear();
         self.busy = 0;
-        for (i, owner) in cohort.iter().enumerate() {
-            owner.set_index(i | tag);
+    }
+
+    fn sample(&mut self, cohort: &[Owner]) {
+        let tag = self.domain * DOMAIN;
+        for owner in cohort {
+            owner.set_index(self.trials.len() | tag);
             self.trials.push(Trial {
                 remaining: owner.sample(),
                 end: 0,
             });
         }
+    }
+
+    fn open(&mut self) {
+        let barrier = &BARRIERS[self.domain];
         self.epoch = self.epoch.wrapping_add(1).max(1);
         let epoch = u64::from(self.epoch);
         barrier.active.store(epoch, SeqCst);
         #[cfg(test)]
         crate::hooks::at(crate::hooks::Phase::Sampled);
-        for (i, owner) in cohort.iter().enumerate() {
+    }
+
+    fn inspect(&mut self, start: usize, cohort: &[Owner]) {
+        let tag = self.domain * DOMAIN;
+        let epoch = u64::from(self.epoch);
+        for (offset, owner) in cohort.iter().enumerate() {
+            let i = start + offset;
             owner.trace(&mut Visitor {
                 pass: self,
                 ticket: (epoch << 32) | ((i | tag) as u64),
@@ -187,6 +205,10 @@ impl Pass {
             #[cfg(test)]
             crate::hooks::at(crate::hooks::Phase::AfterRow(i));
         }
+    }
+
+    fn cut(&mut self, report: &mut Report) {
+        let barrier = &BARRIERS[self.domain];
         #[cfg(test)]
         crate::hooks::at(crate::hooks::Phase::Scanned);
         self.dirty.clear();
@@ -202,19 +224,33 @@ impl Pass {
         report.edges = self.edges.len();
     }
 
-    fn mark(&mut self, cohort: &[Owner], report: &mut Report) {
+    fn scan(&mut self, cohort: &[Owner], report: &mut Report) {
+        self.prepare(cohort);
+        self.sample(cohort);
+        self.open();
+        self.inspect(0, cohort);
+        self.cut(report);
+    }
+
+    fn protect_dirty(&mut self, rows: std::ops::Range<usize>) {
         // An invalidated row could contain handles which have since moved
         // out of the cohort (or were counted a second time). Undo *all*
         // effects conservatively by rooting each of these targets.
-        for j in 0..self.dirty.len() {
+        for j in rows {
             let row = self.dirty[j] as usize;
-            if row < cohort.len() {
+            if row < self.trials.len() && self.trials[row].end & INVALID == 0 {
+                // Multiple mutated cells may share one very large row.
+                self.trials[row].end |= INVALID;
                 for k in self.range(row) {
                     self.shade(self.edges[k]);
                 }
             }
         }
-        for (i, owner) in cohort.iter().enumerate() {
+    }
+
+    fn roots(&mut self, start: usize, cohort: &[Owner], report: &mut Report) {
+        for (offset, owner) in cohort.iter().enumerate() {
+            let i = start + offset;
             let trial = &self.trials[i];
             let added = owner.added(trial.remaining);
             report.added += added as usize;
@@ -223,11 +259,23 @@ impl Pass {
             }
         }
         report.roots = self.gray.len();
-        while let Some(i) = self.gray.pop() {
+    }
+
+    #[inline]
+    fn propagate(&mut self, limit: usize) {
+        for _ in 0..limit {
+            let Some(i) = self.gray.pop() else { break };
             for k in self.range(i as usize) {
                 self.shade(self.edges[k]);
             }
         }
+    }
+
+    fn mark(&mut self, cohort: &[Owner], report: &mut Report) {
+        self.protect_dirty(0..self.dirty.len());
+        self.roots(0, cohort, report);
+        self.propagate(cohort.len());
+        debug_assert!(self.gray.is_empty());
     }
 }
 
@@ -337,41 +385,21 @@ impl Heap {
             self.last_full = self.bytes;
         }
 
-        for owner in &self.dead {
-            let destroyed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                // SAFETY: only unreachable vertices remain in dead. All
-                // headers still exist; Layout excludes resurrection of edges.
-                unsafe { owner.destroy() };
-            }));
-            if let Err(panic) = destroyed {
-                discard_panic(panic);
-                report.drop_panics += 1;
-            }
-        }
+        destroy(&self.dead, report);
         for owner in self.dead.drain(..) {
-            // SAFETY: all dead objects have completed drop glue. Their
-            // headers are no longer needed by any reachable object.
-            if let Err(orphan) = unsafe { owner.try_release(&mut self.recycle) } {
-                if report.drop_panics == 0 {
-                    // A nonzero count without any unwinding indicates an
-                    // internal invariant or unsafe Layout violation.
-                    std::process::abort();
-                }
-                // For example, HashMap can abandon the rest of its buckets
-                // after a single panicking resource. Those handles are never
-                // decremented. Leave the corresponding slot unavailable.
-                orphan.set_index(OUT);
-                report.quarantined += 1;
-                report.quarantined_bytes += orphan.bytes();
-                report.reclaimed -= 1;
-                report.reclaimed_bytes -= orphan.bytes();
-                self.quarantine.push(orphan);
-            }
+            release(owner, &mut self.recycle, &mut self.quarantine, report);
         }
         self.recycle.flush();
+        if full {
+            self.trim();
+        }
+        report.sweep = sweep.elapsed();
+    }
+
+    fn trim(&mut self) {
         // Avoid retaining a one-off full-heap high-water mark after the
         // application has released all roots. Keep small hot buffers.
-        if full && self.old.is_empty() {
+        if self.old.is_empty() {
             fn trim<T>(v: &mut Vec<T>) {
                 if v.capacity().saturating_mul(std::mem::size_of::<T>()) > 1024 * 1024 {
                     *v = Vec::new();
@@ -385,7 +413,6 @@ impl Heap {
             trim(&mut self.new);
             trim(&mut self.old);
         }
-        report.sweep = sweep.elapsed();
     }
 }
 
@@ -397,3 +424,46 @@ pub(crate) fn discard_panic(payload: Box<dyn std::any::Any + Send>) {
         std::mem::forget(second);
     }
 }
+
+fn destroy(dead: &[Owner], report: &mut Report) {
+    for owner in dead {
+        let destroyed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            // SAFETY: only unreachable vertices remain in dead. All
+            // headers still exist; Layout excludes resurrection of edges.
+            unsafe { owner.destroy() };
+        }));
+        if let Err(panic) = destroyed {
+            discard_panic(panic);
+            report.drop_panics += 1;
+        }
+    }
+}
+
+fn release(
+    owner: Owner,
+    recycle: &mut crate::pool::Recycle,
+    quarantine: &mut Vec<Owner>,
+    report: &mut Report,
+) {
+    // SAFETY: all dead objects have completed drop glue. Their
+    // headers are no longer needed by any reachable object.
+    if let Err(orphan) = unsafe { owner.try_release(recycle) } {
+        if report.drop_panics == 0 {
+            // A nonzero count without any unwinding indicates an
+            // internal invariant or unsafe Layout violation.
+            std::process::abort();
+        }
+        // For example, HashMap can abandon the rest of its buckets
+        // after a single panicking resource. Those handles are never
+        // decremented. Leave the corresponding slot unavailable.
+        orphan.set_index(OUT);
+        report.quarantined += 1;
+        report.quarantined_bytes += orphan.bytes();
+        report.reclaimed -= 1;
+        report.reclaimed_bytes -= orphan.bytes();
+        quarantine.push(orphan);
+    }
+}
+
+mod slicing;
+pub(crate) use slicing::Slicing;
