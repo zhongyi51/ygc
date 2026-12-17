@@ -239,7 +239,9 @@ impl<T: Trace + std::marker::Unsize<dyn Trace> + ?Sized> GcBox<T> {
     pub(crate) fn from_box(value: Box<T>) -> NonNull<Self> {
         let data_layout = Layout::for_value(&*value);
         let (layout, offset) = Layout::new::<GcBoxHeader>().extend(data_layout).unwrap();
-        let metadata = ptr::metadata(&*value);
+        // Preserve T's original metadata. Inference may otherwise coerce the
+        // pointer to dyn Trace first because of our Unsize bound.
+        let metadata = ptr::metadata::<T>(&*value);
         let make_ptr = |addr: *mut u8| ptr::from_raw_parts_mut::<Self>(addr.cast::<()>(), metadata);
         HEAP.with(|heap| {
             let mut heap = heap.borrow_mut();
