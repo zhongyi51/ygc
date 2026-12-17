@@ -5,6 +5,7 @@
 //! visits only nursery pages and remembered old sources.
 //! See docs/design.md for invariants, including panic and TLS handling.
 
+mod budget;
 mod incremental;
 mod nursery;
 mod page;
@@ -14,6 +15,7 @@ mod sweep;
 pub use nursery::NurseryPolicy;
 
 use crate::trace::Trace;
+use budget::{Budget, AUTO_OBJECTS};
 use page::Block;
 pub(crate) use page::{GcBoxHeader, Slot};
 use std::alloc::Layout;
@@ -269,6 +271,7 @@ struct Heap {
     since_full: usize,
     next_slice: usize,
     synchronous: bool,
+    slice_target: Option<std::time::Duration>,
     last_live: usize,
     stats: GcStats,
     metrics: GcMetrics,
@@ -383,7 +386,7 @@ impl Heap {
             || incremental::active()
             || (full && !self.synchronous && old >= 128 * 1024 && self.metrics.live_objects >= 8192)
         {
-            self.step(1024, true);
+            self.step(Budget::new(AUTO_OBJECTS, self.slice_target), true);
         } else if full {
             self.collect(true);
         } else {
@@ -467,7 +470,7 @@ impl Heap {
             incremental::cancel();
             self.next_slice = 0;
             if !self.pending.is_empty() {
-                self.sweep_step(usize::MAX);
+                self.sweep_step(Budget::drain());
             }
         }
         self.collect_inner(if full {
@@ -637,6 +640,22 @@ pub fn collect_young() {
 /// Panics for zero budget or reentry during collection or configuration.
 pub fn collect_step(budget: usize) -> bool {
     assert!(budget != 0, "zero collection budget");
+    run_step(Budget::new(budget, None))
+}
+
+/// Advance the current major cycle with a soft time target. Returns `true`
+/// after its last destructor. Checks the clock between batches and always
+/// makes progress. One page, user code, root snapshotting, a minor collection,
+/// finalization, remark or panic recovery can exceed the target.
+///
+/// # Panics
+/// Panics for a zero duration or reentry during collection or configuration.
+pub fn collect_step_for(target: std::time::Duration) -> bool {
+    assert!(!target.is_zero(), "zero collection duration");
+    run_step(Budget::new(usize::MAX, Some(target)))
+}
+
+fn run_step(budget: Budget) -> bool {
     HEAP.with(|heap| {
         let mut heap = heap.borrow_mut();
         #[cfg(feature = "profile")]
@@ -653,6 +672,22 @@ pub fn collect_step(budget: usize) -> bool {
 #[cfg(feature = "unstable-config")]
 pub fn set_incremental(enabled: bool) {
     HEAP.with(|heap| heap.borrow_mut().synchronous = !enabled);
+}
+
+/// Set a soft time target in addition to the normal automatic object
+/// budget on this thread, or pass `None` to disable clock polling (default).
+/// This does not restrict explicit collection calls. See [`collect_step_for`]
+/// for the synchronous work that may exceed the target.
+///
+/// # Panics
+/// Panics on a zero duration or reentry during collection or configuration.
+#[cfg(feature = "unstable-config")]
+pub fn set_slice_target(target: Option<std::time::Duration>) {
+    assert!(
+        !target.is_some_and(|t| t.is_zero()),
+        "zero collection duration"
+    );
+    HEAP.with(|heap| heap.borrow_mut().slice_target = target);
 }
 
 /// Select a promotion policy for automatic collections on this thread.
@@ -739,6 +774,8 @@ pub struct GcMetrics {
     pub page_allocations: usize,
     /// Incremental old-generation marking slices executed.
     pub mark_slices: usize,
+    /// Slices that yielded early after observing the soft time target.
+    pub timed_yields: usize,
     /// Deferred destruction slices (including explicit drains).
     pub sweep_slices: usize,
     /// Unreachable, finalized payloads awaiting destruction. Excluded

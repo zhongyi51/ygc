@@ -153,3 +153,32 @@ fn borrowed_insertion_shades_an_unrooted_white_target() {
     force_collect();
     assert_eq!(DONE.get(), 1);
 }
+
+#[test]
+fn tiny_time_slices_progress_through_mark_and_drop() {
+    use std::time::Duration;
+    let live: Vec<_> = (0..130).map(|i| Gc::new(Watch(i))).collect();
+    let dead: Vec<_> = (0..130).map(|i| Gc::new(Watch(i))).collect();
+    force_collect();
+    drop(dead);
+    let mut calls = 0;
+    while !ygc::collect_step_for(Duration::from_nanos(1)) {
+        calls += 1;
+        assert!(calls < 270);
+        assert_eq!(live[16].0, 16);
+    }
+    assert_eq!(DONE.get(), 130);
+    assert_eq!(live[28].0, 28);
+    #[cfg(feature = "unstable-stats")]
+    assert_eq!(ygc::metrics().pending_drops, 0);
+    assert!(catch_unwind(|| ygc::collect_step_for(Duration::ZERO)).is_err());
+    #[cfg(feature = "unstable-config")]
+    {
+        assert!(catch_unwind(|| ygc::set_slice_target(Some(Duration::ZERO))).is_err());
+        ygc::set_slice_target(Some(Duration::from_micros(50)));
+        assert!(!collect_step(1));
+        ygc::set_slice_target(None);
+    }
+    force_collect();
+    assert_eq!(DONE.get(), 130);
+}

@@ -11,7 +11,7 @@
 //! The two bitmaps and page queue here are independent of nursery marks
 //! and dirty sources. No raw pointer to a young object survives a slice.
 
-use super::{Block, Heap, Reset, Slot, EDITING, FULL_REQUIRED};
+use super::{Block, Budget, Heap, Reset, Slot, AUTO_OBJECTS, EDITING, FULL_REQUIRED};
 use std::cell::Cell;
 #[cfg(feature = "profile")]
 use std::time::Instant;
@@ -67,7 +67,17 @@ pub(super) fn cancel() {
 
 impl Heap {
     pub(super) fn schedule_slice(&mut self) {
-        let distance = (self.config.threshold / 16).clamp(1, 8192);
+        self.schedule_after(AUTO_OBJECTS, false);
+    }
+
+    pub(super) fn schedule_after(&mut self, work: usize, expired: bool) {
+        let mut distance = (self.config.threshold / 16).clamp(1, 8192);
+        if expired {
+            // Repay work skipped by a short slice with an earlier next
+            // slice. Otherwise a low target can let the heap outgrow GC.
+            self.metrics.timed_yields = self.metrics.timed_yields.saturating_add(1);
+            distance = (distance * work.min(AUTO_OBJECTS) / AUTO_OBJECTS).max(1);
+        }
         self.next_slice = self.nursery_bytes.saturating_add(distance);
     }
 
@@ -88,7 +98,7 @@ impl Heap {
 
     /// A slice is measured in objects, rounded up to the end of a page's
     /// current gray set. No page contributes more than 64 objects at a time.
-    pub(super) fn step(&mut self, budget: usize, automatic: bool) -> bool {
+    pub(super) fn step(&mut self, mut budget: Budget, automatic: bool) -> bool {
         assert!(!EDITING.get(), "collection during an edge edit");
         if FULL_REQUIRED.get() {
             self.collect(true);
@@ -116,7 +126,7 @@ impl Heap {
         let mut visited = 0;
         {
             let _reset = Reset::enter(&SCANNING, true);
-            while visited < budget {
+            while GRAY.get().is_some() && budget.remaining(visited) {
                 let Some((page, bits)) = pop() else { break };
                 visited += bits.count_ones() as usize;
                 page.trace_bits(bits);
@@ -138,7 +148,7 @@ impl Heap {
             self.collect_inner(super::Collection::FinishMark);
             self.pending.is_empty()
         } else {
-            self.schedule_slice();
+            self.schedule_after(visited, budget.expired);
             false
         }
     }

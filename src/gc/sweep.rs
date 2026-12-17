@@ -8,7 +8,7 @@
 //! Only the owning thread runs destructors. A new full traversal always
 //! drains the queue first.
 
-use super::{Block, GcMetrics, GcStats, Heap, Reset, DEDICATED, DROPPING};
+use super::{Block, Budget, GcMetrics, GcStats, Heap, Reset, DEDICATED, DROPPING};
 use std::any::Any;
 use std::collections::VecDeque;
 use std::mem;
@@ -170,14 +170,14 @@ impl Heap {
 
     // Never clear DIRTY here. A survivor on the page may have acquired a
     // new nursery edge while the application ran between sweep slices.
-    pub(super) fn sweep_step(&mut self, budget: usize) -> bool {
+    pub(super) fn sweep_step(&mut self, mut budget: Budget) -> bool {
         debug_assert!(!self.pending.is_empty());
         #[cfg(feature = "profile")]
         let start = Instant::now();
         let _guard = Reset::enter(&DROPPING, true);
         let mut failure = None;
         let mut dropped = 0;
-        while dropped < budget || failure.is_some() {
+        while failure.is_some() || budget.remaining(dropped) {
             let Some((p, dead)) = self.pending.0.pop_front() else {
                 break;
             };
@@ -198,7 +198,7 @@ impl Heap {
         if done {
             self.complete_major(true);
         } else {
-            self.schedule_slice();
+            self.schedule_after(dropped, budget.expired);
         }
         #[cfg(feature = "profile")]
         {
