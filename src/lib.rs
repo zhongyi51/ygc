@@ -1,8 +1,65 @@
-//! Thread-local garbage-collected boxes (The `Gc<T>` type).
+//! Thread-local shared ownership for cyclic Rust data.
 //!
-//! The `Gc<T>` type provides shared ownership of an immutable value.
-//! It is marked as non-sendable because the garbage collection only occurs
-//! thread-locally.
+//! Keep local data in ordinary variables and pass `&T` between calls. Use
+//! [`Gc<T>`] for edges that escape their lexical scope or participate in
+//! cycles. [`GcCell<T>`] permits checked mutation of these edges. Owned
+//! handles are tracked automatically. There is no root registration API
+//! to call. Objects stay at fixed addresses, even during collection.
+//!
+//! With the `derive` feature enabled:
+//!
+//! ```
+//! use ygc::{Finalize, Gc, GcCell, Trace};
+//!
+//! #[derive(Trace, Finalize)]
+//! struct Node {
+//!     count: u32,
+//!     edges: GcCell<Vec<Gc<Node>>>,
+//! }
+//!
+//! fn first_count(node: &Node) -> u32 {
+//!     let edges = node.edges.borrow();
+//!     let target: &Node = &edges[0];
+//!     ygc::force_collect(); // optional, included to stress the borrow
+//!     target.count
+//! }
+//!
+//! let node = Gc::new(Node { count: 42, edges: GcCell::default() });
+//! node.edges.push(node.clone()); // one persistent self-edge
+//! assert_eq!(first_count(&node), 42);
+//! drop(node);
+//! ygc::force_collect(); // the cycle is now collectible
+//! ```
+//!
+//! Allocations may run a nursery collection or a slice of old-generation
+//! marking. [`collect_step`] budgets object visits, with no wall-clock
+//! guarantee. [`force_collect`] performs a synchronous full traversal.
+//! Observing a destructor at a particular time is never guaranteed.
+//! See [`Trace`] for the rules for handwritten implementations.
+//!
+//! # Boundaries
+//!
+//! A handle belongs to the allocating thread.
+//!
+//! ```compile_fail
+//! let n = ygc::Gc::new(5);
+//! std::thread::spawn(move || assert_eq!(*n, 5));
+//! ```
+//!
+//! Managed objects cannot outlive borrowed stack data they contain.
+//!
+//! ```compile_fail
+//! let text = String::from("short lived");
+//! let _managed = ygc::Gc::new(text.as_str());
+//! ```
+//!
+//! The derive reserves `Drop`. Implement [`Finalize`] for graph-aware cleanup.
+//!
+//! ```compile_fail
+//! #[derive(ygc::Trace, ygc::Finalize)]
+//! struct Managed;
+//! impl Drop for Managed { fn drop(&mut self) {} }
+//! ```
 
 #![deny(unsafe_op_in_unsafe_fn)]
 #![cfg_attr(
@@ -204,7 +261,7 @@ impl<T: ?Sized> Gc<T> {
         GcBox::value_ptr(ManuallyDrop::new(this).inner_ptr())
     }
 
-    /// Constructs an `Gc` from a raw pointer.
+    /// Constructs a `Gc` from a raw pointer.
     ///
     /// The raw pointer must have been previously returned by a call to a
     /// [`Gc::into_raw`][into_raw].
@@ -224,7 +281,7 @@ impl<T: ?Sized> Gc<T> {
     /// let x_ptr = Gc::into_raw(x);
     ///
     /// unsafe {
-    ///     // Convert back to an `Gc` to prevent leak.
+    ///     // Convert back to a `Gc` to prevent leak.
     ///     let x = Gc::from_raw(x_ptr);
     ///     assert_eq!(*x, 22);
     ///
@@ -507,7 +564,7 @@ impl BorrowFlag {
         assert!(self.borrowed() == BorrowState::Reading);
         // Subtract 1 from the integer starting at the second binary digit. As
         // our borrowstate is not writing or unused, we know that overflow or
-        // undeflow cannot happen, so this is equivalent to the following, more
+        // underflow cannot happen, so this is equivalent to the following, more
         // complicated, expression:
         //
         // BorrowFlag((self.0 & ROOT) | (((self.0 >> 1) - 1) << 1))

@@ -1,0 +1,38 @@
+Source commit 3b51031ae7938307fbca59e95353c45c30f18002
+Baseline version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1bd7fce06a0aabc277bd4605d94ad766841b88ab9c48f45bbef7ee3f14084dd3"
+Host kernel + architecture 6.18.64 x86_64
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      1
+Core(s) per socket:                      5
+Socket(s):                               1
+CPU quota and period (cgroup v2) 400000 100000
+Allowed logical CPUs 0-4
+Timed processes pinned to CPU 2. RSS includes startup, three warm-ups, execution and cleanup.
+rustc 1.89.0 (29483883e 2025-08-04)
+binary: rustc
+commit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2
+commit-date: 2025-08-04
+host: x86_64-unknown-linux-gnu
+release: 1.89.0
+LLVM version: 20.1.7
+cargo 1.89.0 (c24e10642 2025-06-23)
+Python 3.12.14
+cc (Debian 14.2.0-19) 14.2.0
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+valgrind-3.24.0
+go version go1.27.5 linux/amd64
+openjdk version "21.0.13" 2026-10-20
+OpenJDK Runtime Environment (build 21.0.13+9-1-deb13u2-Debian)
+OpenJDK 64-Bit Server VM (build 21.0.13+9-1-deb13u2-Debian, mixed mode, sharing)
+javac 21.0.13
+v24.22.3
+V8 13.6.233.17-node.63
+
+python3 tools/build.py --probes
+python3 tools/run.py --cpu 2 --suite auto --reps 11
+python3 tools/run.py --cpu 2 --suite probes --reps 7
+python3 tools/run.py --cpu 2 --suite controlled --reps 9
+python3 tools/run.py --cpu 2 --suite threshold --reps 7
+python3 tools/callgrind.py

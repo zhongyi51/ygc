@@ -43,7 +43,7 @@ with (out / "events.csv").open("w") as csvfile:
             row = {"workload": name, "engine": engine, "iterations": count, "checksum": checksum,
                    **dict(zip(events, numbers))}
             if writer is None:
-                writer = csv.DictWriter(csvfile, fieldnames=list(row))
+                writer = csv.DictWriter(csvfile, fieldnames=list(row), lineterminator="\n")
                 writer.writeheader()
             writer.writerow(row)
             csvfile.flush()
@@ -52,4 +52,5 @@ with (out / "events.csv").open("w") as csvfile:
             annotated = annotated.replace(str(ROOT) + "/", "").replace(str(ROOT.parent) + "/", "")
             annotated = re.sub(
                 r"/[^ ]+/registry/src/[^/]+/gc-0.5.1/", "gc-0.5.1/", annotated)
-            (out / (key + ".txt")).write_text(annotated)
+            annotated = "\n".join(line.rstrip() for line in annotated.splitlines())
+            (out / (key + ".txt")).write_text(annotated.rstrip() + "\n")

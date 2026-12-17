@@ -1,0 +1,71 @@
+--------------------------------------------------------------------------------
+Profile data file 'tmp/callgrind.vm.new' (creator: callgrind-3.24.0)
+--------------------------------------------------------------------------------
+I1 cache: 32768 B, 64 B, 8-way associative
+D1 cache: 49152 B, 64 B, 12-way associative
+LL cache: 33554432 B, 64 B, 16-way associative
+Timerange: Basic block 0 - 9684835
+Trigger: Program termination
+Profiled target:  bin/new vm 65536 512 0 auto (PID 104039, part 1)
+Events recorded:  Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+Events shown:     Ir Dr Dw D1mr D1mw
+Event sort order: Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+Thresholds:       95 0 0 0 0 0 0 0 0 0 0 0 0
+Include dirs:
+User annotated:
+Auto-annotation:  off
+
+--------------------------------------------------------------------------------
+Ir                  Dr                  Dw                 D1mr             D1mw
+--------------------------------------------------------------------------------
+50,603,508 (100.0%) 13,234,509 (100.0%) 8,494,511 (100.0%) 331,220 (100.0%) 122,219 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                 Dr                 Dw                 D1mr             D1mw              file:function
+--------------------------------------------------------------------------------
+9,849,598 (19.46%) 1,686,575 (12.74%)   809,556 ( 9.53%)     319 ( 0.10%)       0           src/main.rs:ygc_bench::execute [bin/new]
+3,411,168 ( 6.74%) 1,179,782 ( 8.91%)   655,490 ( 7.72%)   2,229 ( 0.67%)       0           src/gc.rs:std::thread::local::LocalKey<T>::with
+3,126,463 ( 6.18%)   403,349 ( 3.05%)   196,608 ( 2.31%)       0                0           src/lib.rs:ygc_bench::vm
+2,621,441 ( 5.18%) 1,048,577 ( 7.92%)   786,433 ( 9.26%)      63 ( 0.02%)       0           src/gc.rs:ygc::gc::Heap::pool [bin/new]
+2,247,057 ( 4.44%) 1,057,959 ( 7.99%)   131,072 ( 1.54%)  78,336 (23.65%)       0           src/gc/page.rs:ygc::gc::Heap::collect_inner
+2,117,632 ( 4.18%)   208,896 ( 1.58%)         0                0                0           src/gc/page.rs:ygc_bench::vm
+2,097,215 ( 4.14%)   917,504 ( 6.93%) 1,048,576 (12.34%)      63 ( 0.02%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/std/src/thread/local.rs:std::thread::local::LocalKey<T>::with [bin/new]
+1,835,611 ( 3.63%)   524,288 ( 3.96%)   262,144 ( 3.09%)   2,007 ( 0.61%)      59 ( 0.05%)  src/gc/page.rs:std::thread::local::LocalKey<T>::with
+1,638,400 ( 3.24%)   131,072 ( 0.99%) 1,048,576 (12.34%)       0               63 ( 0.05%)  src/gc.rs:ygc_bench::vm
+1,597,696 ( 3.16%)   196,608 ( 1.49%) 1,069,056 (12.59%)       0            1,724 ( 1.41%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::vm
+1,320,046 ( 2.61%)   265,294 ( 2.00%)   134,098 ( 1.58%)       0              430 ( 0.35%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:ygc::gc::Heap::collect_inner
+1,315,076 ( 2.60%)   524,288 ( 3.96%)   790,654 ( 9.31%)     126 ( 0.04%) 116,769 (95.54%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:std::thread::local::LocalKey<T>::with
+1,245,184 ( 2.46%)   131,072 ( 0.99%)         0                0                0           src/lib.rs:ygc_bench::_::<impl ygc::trace::Trace for ygc_bench::Frame>::unroot
+  967,154 ( 1.91%)   272,408 ( 2.06%)   272,270 ( 3.21%)   3,475 ( 1.05%)       0           src/main.rs:ygc_bench::vm [bin/new]
+  786,432 ( 1.55%)   524,288 ( 3.96%)         0          141,377 (42.68%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<ygc_bench::Frame> [bin/new]
+  786,432 ( 1.55%)         0            655,360 ( 7.72%)       0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:std::thread::local::LocalKey<T>::with
+  737,550 ( 1.46%)    65,536 ( 0.50%)    65,536 ( 0.77%)       0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mut_ptr.rs:ygc_bench::vm
+  737,280 ( 1.46%)   602,112 ( 4.55%)         0            3,296 ( 1.00%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::vm
+  655,360 ( 1.30%)         0                  0                0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:std::thread::local::LocalKey<T>::with
+  655,355 ( 1.30%)   262,142 ( 1.98%)         .                .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cmp.rs:ygc::gc::Heap::pool
+  524,613 ( 1.04%)   131,072 ( 0.99%)        65 ( 0.00%)       .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mut_ptr.rs:ygc::gc::Heap::collect_inner
+  524,288 ( 1.04%)   262,144 ( 1.98%)         0                0                0           src/trace.rs:ygc_bench::_::<impl ygc::trace::Trace for ygc_bench::Frame>::unroot
+  524,288 ( 1.04%)   262,144 ( 1.98%)         0                0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:std::thread::local::LocalKey<T>::with
+  524,225 ( 1.04%)   131,072 ( 0.99%)         0               61 ( 0.02%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/std/src/sys/thread_local/native/mod.rs:std::thread::local::LocalKey<T>::with
+  524,154 ( 1.04%)   131,005 ( 0.99%)         0                0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/slice/mod.rs:std::thread::local::LocalKey<T>::with
+  459,142 ( 0.91%)         0                129 ( 0.00%)       0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc_bench::vm
+  393,216 ( 0.78%)   131,072 ( 0.99%)         0                0                0           src/main.rs:ygc_bench::_::<impl ygc::trace::Trace for ygc_bench::Frame>::unroot [bin/new]
+  393,216 ( 0.78%)         0            393,216 ( 4.63%)       .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::_::<impl ygc::trace::Trace for ygc_bench::Frame>::unroot
+  393,216 ( 0.78%)         0                  0                0                0           src/lib.rs:ygc_bench::_::<impl ygc::trace::Trace for ygc_bench::Frame>::finalize_glue
+  335,388 ( 0.66%)   198,535 ( 1.50%)         0            1,664 ( 0.50%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/option.rs:ygc_bench::vm
+  328,294 ( 0.65%)     3,150 ( 0.02%)         0            1,644 ( 0.50%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc::gc::Heap::collect_inner
+  290,690 ( 0.57%)    15,241 ( 0.12%)     3,193 ( 0.04%)     214 ( 0.06%)      72 ( 0.06%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/vec/mod.rs:ygc::gc::Heap::collect_inner
+  269,852 ( 0.53%)         .                  .                .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc_bench::execute
+  268,523 ( 0.53%)   131,072 ( 0.99%)         0                0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/slice/index.rs:std::thread::local::LocalKey<T>::with
+  262,144 ( 0.52%)   262,144 ( 1.98%)         0                0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::_::<impl ygc::trace::Trace for ygc_bench::Frame>::unroot
+  262,144 ( 0.52%)   131,072 ( 0.99%)         0                0                0           src/trace.rs:ygc_bench::vm
+  262,144 ( 0.52%)   131,072 ( 0.99%)         0                0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/std/src/sys/thread_local/native/lazy.rs:std::thread::local::LocalKey<T>::with
+  262,144 ( 0.52%)    65,536 ( 0.50%)         .                .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/std/src/thread/local.rs:ygc_bench::vm
+  262,144 ( 0.52%)         0                  0                0                0           src/lib.rs:core::ptr::drop_in_place<ygc_bench::Frame>
+  262,144 ( 0.52%)         0                  0                0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/slice/index.rs:ygc::gc::Heap::pool
+  226,342 ( 0.45%)    29,394 ( 0.22%)    13,349 ( 0.16%)   4,147 ( 1.25%)     211 ( 0.17%)  src/gc.rs:ygc::gc::Heap::collect_inner [bin/new]
+  196,608 ( 0.39%)   131,072 ( 0.99%)         .                .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/std/src/thread/local.rs:ygc_bench::_::<impl ygc::trace::Trace for ygc_bench::Frame>::unroot
+  196,608 ( 0.39%)         0                  0                0                0           src/gc/page.rs:ygc_bench::_::<impl ygc::trace::Trace for ygc_bench::Frame>::unroot
+  184,633 ( 0.36%)    45,216 ( 0.34%)    22,608 ( 0.27%)   2,907 ( 0.88%)       0           src/gc.rs:ygc::gc::mark [bin/new]
+  166,116 ( 0.33%)   143,896 ( 1.09%)     6,384 ( 0.08%)       0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/vec/mod.rs:std::thread::local::LocalKey<T>::with
+  141,312 ( 0.28%)    70,144 ( 0.53%)       512 ( 0.01%)   2,182 ( 0.66%)     191 ( 0.16%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:ygc_bench::vm
