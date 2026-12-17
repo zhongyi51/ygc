@@ -182,3 +182,32 @@ fn tiny_time_slices_progress_through_mark_and_drop() {
     force_collect();
     assert_eq!(DONE.get(), 130);
 }
+
+#[test]
+fn a_broad_frontier_survives_requeue_and_cancellation() {
+    // Eight source pages, each with an edge to the same target page.
+    // On the next cycle a different set of sources becomes unreachable.
+    let children: Vec<_> = (0..8).map(|i| Gc::new(Watch(i))).collect();
+    let mut parents: Vec<_> = (0..512)
+        .map(|i| Gc::new(GcCell::new(Some(children[i / 64].clone()))))
+        .collect();
+    drop(children);
+    force_collect();
+    assert!(!collect_step(1));
+    // The queue now owns both root pages and newly discovered pages.
+    force_collect();
+    assert_eq!(DONE.get(), 0);
+    assert!(!collect_step(1));
+    parents[0].set_edge(parents[511].borrow().as_ref());
+    for link in &parents[448..] {
+        link.set_edge(None);
+    }
+    parents.truncate(448);
+    while !collect_step(1) {}
+    assert_eq!(parents[0].borrow().as_deref().unwrap().0, 7);
+    force_collect();
+    assert_eq!(DONE.get(), 0);
+    drop(parents);
+    force_collect();
+    assert_eq!(DONE.get(), 8);
+}

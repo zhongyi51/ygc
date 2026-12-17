@@ -95,17 +95,38 @@ impl Marker {
         self.roots.clear();
     }
 
+    fn clear_ids(&mut self) {
+        debug_assert_eq!(self.count, 0);
+        self.graph = Vec::new();
+        self.roots = Vec::new();
+        self.free = Vec::new();
+    }
+
     pub(super) fn retire(&mut self, p: Block) {
         if let Some(id) = p.cache.id.take() {
             // A page in the snapshot cannot be reclaimed by a nursery scan.
             debug_assert_eq!(self.count, 0);
             self.graph[id] = None;
-            self.free.push(id);
+            if self.free.len() + 1 == self.graph.len() {
+                self.clear_ids();
+            } else {
+                self.free.push(id);
+            }
         }
     }
 
     pub(super) fn begin(&mut self, pages: &[Block], metrics: &mut GcMetrics) {
         debug_assert_eq!(self.count, 0);
+        // Avoid copying bitmaps sized for a historical peak into
+        // every subsequent job. Changing an ID invalidates all rows
+        // that might point to it. No ticket can survive this reset.
+        if self.graph.len() > pages.len().saturating_mul(4).max(256) {
+            for &p in pages {
+                p.cache.id.set(None);
+                p.cache.snapshot.set(0);
+            }
+            self.clear_ids();
+        }
         self.cursor = 0;
         self.polls = 0;
         self.count = pages.len();
@@ -290,6 +311,30 @@ pub fn set_concurrent_marking(enabled: bool) {
 mod tests {
     use super::*;
     use crate::{collect_step, force_collect, Gc, GcCell};
+
+    #[test]
+    #[cfg_attr(miri, ignore = "large sparse ID table")]
+    fn shrinking_the_id_table_invalidates_every_related_row() {
+        set_concurrent_marking(true);
+        let mut objects: Vec<_> = (0..20000).map(Gc::new).collect();
+        let kept = Gc::new(GcCell::new(Some(objects.pop().unwrap())));
+        force_collect();
+        while !collect_step(2048) {}
+        while !collect_step(2048) {}
+        HEAP.with_borrow(|h| assert!(h.marker.graph.len() > 256));
+        drop(objects);
+        force_collect();
+        while !collect_step(2048) {}
+        HEAP.with_borrow(|h| assert_eq!(h.marker.graph.len(), 2));
+        assert_eq!(**kept.borrow().as_ref().unwrap(), 19999);
+        drop(kept);
+        force_collect();
+        HEAP.with_borrow(|h| {
+            assert_eq!(h.marker.graph.capacity(), 0);
+            assert_eq!(h.marker.roots.capacity(), 0);
+            assert_eq!(h.marker.free.capacity(), 0);
+        });
+    }
 
     // Explicitly exercise each result path, irrespective of OS scheduling.
     #[test]

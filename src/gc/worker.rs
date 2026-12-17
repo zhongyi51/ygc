@@ -45,6 +45,9 @@ impl Job {
         let mut live = std::mem::take(&mut self.roots);
         let mut stack = Vec::new();
         for (id, &bits) in live.iter().enumerate() {
+            if id & 255 == 0 && self.cancel.load(Ordering::Relaxed) {
+                return None;
+            }
             let mut bits = bits;
             while bits != 0 {
                 stack.push(id * 64 + bits.trailing_zeros() as usize);
@@ -62,12 +65,20 @@ impl Job {
                 return None;
             }
             visits += 1;
-            for &child in &page.targets[page.starts[i]..page.starts[i + 1]] {
-                let visited = live.get_mut(child / 64)?;
-                let bit = 1 << (child % 64);
-                if *visited & bit == 0 {
-                    *visited |= bit;
-                    stack.push(child);
+            // One object may own a very large vector of edges. Do not
+            // delay cancellation until that whole vector has been read.
+            let edges = &page.targets[page.starts[i]..page.starts[i + 1]];
+            for (part, chunk) in edges.chunks(1024).enumerate() {
+                if part != 0 && self.cancel.load(Ordering::Relaxed) {
+                    return None;
+                }
+                for &child in chunk {
+                    let visited = live.get_mut(child / 64)?;
+                    let bit = 1 << (child % 64);
+                    if *visited & bit == 0 {
+                        *visited |= bit;
+                        stack.push(child);
+                    }
                 }
             }
         }
