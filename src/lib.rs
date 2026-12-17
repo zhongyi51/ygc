@@ -4,6 +4,7 @@
 //! It is marked as non-sendable because the garbage collection only occurs
 //! thread-locally.
 
+#![deny(unsafe_op_in_unsafe_fn)]
 #![cfg_attr(
     feature = "nightly",
     feature(coerce_unsized, dispatch_from_dyn, unsize, ptr_metadata)
@@ -95,8 +96,10 @@ impl<T: Trace + ?Sized> Gc<T> {
 
         // When we create a Gc<T>, all pointers which have been moved to the
         // heap no longer need to be rooted, so we unroot them.
-        let owner = Slot::of(ptr.as_ptr());
-        gc::with_owner(Some(owner), || ptr.as_ref().value().unroot());
+        // SAFETY: the caller transfers a newly allocated live slot.
+        let owner = unsafe { Slot::of(ptr.as_ptr()) };
+        // SAFETY: data just moved from the stack with rooted fields.
+        gc::with_owner(Some(owner), || unsafe { ptr.as_ref().value().unroot() });
         let gc = Gc {
             ptr_root: Cell::new(ptr),
             marker: PhantomData,
@@ -238,15 +241,17 @@ impl<T: ?Sized> Gc<T> {
         // Find the offset of T in GcBox<T>. Note that Layout::extend
         // relies on GcBox being repr(C).
         let (_, offset) = Layout::new::<GcBoxHeader>()
-            .extend(Layout::for_value::<T>(&*ptr))
+            .extend(Layout::for_value::<T>(unsafe { &*ptr }))
             .unwrap();
 
         // Reverse the offset to find the original GcBox.
         let fake_ptr = ptr as *mut GcBox<T>;
-        let rc_ptr = fake_ptr.byte_sub(offset);
+        // SAFETY: the original `into_raw` pointer retains provenance
+        // for the allocation prefix as well as the payload.
+        let rc_ptr = unsafe { fake_ptr.byte_sub(offset) };
 
         let gc = Gc {
-            ptr_root: Cell::new(NonNull::new_unchecked(rc_ptr)),
+            ptr_root: Cell::new(unsafe { NonNull::new_unchecked(rc_ptr) }),
             marker: PhantomData,
         };
         gc.set_root();
@@ -256,7 +261,10 @@ impl<T: ?Sized> Gc<T> {
 
 impl<T: ?Sized> Finalize for Gc<T> {}
 
-unsafe impl<T: Trace + ?Sized> Trace for Gc<T> {
+// SAFETY: the concrete type and its trace vtable were checked at allocation.
+// Following a handle needs only its slot. Requiring T: Trace again here would
+// make generic recursive data structures ill-formed.
+unsafe impl<T: ?Sized> Trace for Gc<T> {
     #[inline]
     unsafe fn trace(&self) {
         gc::mark(self.slot());
@@ -527,7 +535,7 @@ pub struct GcCell<T: ?Sized + 'static> {
 impl<T> GcCell<T> {
     /// Creates a new `GcCell` containing `value`.
     #[inline]
-    pub fn new(value: T) -> Self {
+    pub const fn new(value: T) -> Self {
         GcCell {
             owner: Cell::new(None),
             flags: Cell::new(BORROWFLAG_INIT),
@@ -570,7 +578,29 @@ impl<T: ?Sized> GcCell<T> {
 }
 
 impl<T: Trace + ?Sized> GcCell<T> {
+    /// Replace the contents, returning the previous value.
+    /// Panics if there is an outstanding borrow.
+    pub fn replace(&self, value: T) -> T
+    where
+        T: Sized,
+    {
+        mem::replace(&mut *self.borrow_mut(), value)
+    }
+
+    /// Take the contents and leave the default value in place.
+    /// Panics if there is an outstanding borrow.
+    pub fn take(&self) -> T
+    where
+        T: Default,
+    {
+        self.replace(T::default())
+    }
+
     /// Mutably borrows the wrapped value.
+    ///
+    /// Edges owned by a managed cell are temporarily rooted. For a
+    /// collection this can be linear in its length. Prefer one borrow
+    /// across multiple edits or use the targeted vector operations.
     ///
     /// The borrow lasts until the returned `GcCellRefMut` exits scope.
     /// The value cannot be borrowed while this borrow is active.
@@ -706,7 +736,8 @@ unsafe impl<T: Trace + ?Sized> Trace for GcCell<T> {
     unsafe fn trace(&self) {
         match self.flags.get().borrowed() {
             BorrowState::Writing => (),
-            _ => (*self.cell.get()).trace(),
+            // SAFETY: a writing guard would have taken the other branch.
+            _ => unsafe { (*self.cell.get()).trace() },
         }
     }
 
@@ -718,7 +749,8 @@ unsafe impl<T: Trace + ?Sized> Trace for GcCell<T> {
 
         match self.flags.get().borrowed() {
             BorrowState::Writing => (),
-            _ => (*self.cell.get()).root(),
+            // SAFETY: a writing guard would have taken the other branch.
+            _ => unsafe { (*self.cell.get()).root() },
         }
     }
 
@@ -730,7 +762,8 @@ unsafe impl<T: Trace + ?Sized> Trace for GcCell<T> {
 
         match self.flags.get().borrowed() {
             BorrowState::Writing => (),
-            _ => (*self.cell.get()).unroot(),
+            // SAFETY: a writing guard would have taken the other branch.
+            _ => unsafe { (*self.cell.get()).unroot() },
         }
     }
 

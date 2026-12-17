@@ -1,5 +1,6 @@
 use proc_macro_crate::{crate_name, FoundCrate};
 use quote::{format_ident, quote};
+use synstructure::{decl_derive, AddBounds, Structure};
 
 // Resolve Cargo aliases (including gc = { package = "ygc", ... }).
 // An absolute path also works in this package's examples and integration tests.
@@ -10,7 +11,6 @@ fn runtime() -> proc_macro2::TokenStream {
     };
     quote!(::#name)
 }
-use synstructure::{decl_derive, AddBounds, Structure};
 
 decl_derive!([Trace, attributes(unsafe_ignore_trace)] => derive_trace);
 
@@ -31,24 +31,24 @@ fn derive_trace(mut s: Structure<'_>) -> proc_macro2::TokenStream {
             #[inline] unsafe fn trace(&self) {
                 #[allow(dead_code)]
                 #[inline]
-                unsafe fn mark<T: #krate::Trace + ?Sized>(it: &T) {
-                    #krate::Trace::trace(it);
+                fn mark<T: #krate::Trace + ?Sized>(it: &T) {
+                    unsafe { #krate::Trace::trace(it) };
                 }
                 match *self { #trace_body }
             }
             #[inline] unsafe fn root(&self) {
                 #[allow(dead_code)]
                 #[inline]
-                unsafe fn mark<T: #krate::Trace + ?Sized>(it: &T) {
-                    #krate::Trace::root(it);
+                fn mark<T: #krate::Trace + ?Sized>(it: &T) {
+                    unsafe { #krate::Trace::root(it) };
                 }
                 match *self { #trace_body }
             }
             #[inline] unsafe fn unroot(&self) {
                 #[allow(dead_code)]
                 #[inline]
-                unsafe fn mark<T: #krate::Trace + ?Sized>(it: &T) {
-                    #krate::Trace::unroot(it);
+                fn mark<T: #krate::Trace + ?Sized>(it: &T) {
+                    unsafe { #krate::Trace::unroot(it) };
                 }
                 match *self { #trace_body }
             }

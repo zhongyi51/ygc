@@ -222,7 +222,13 @@ impl Slot {
     pub(crate) fn add_root(self) {
         let count = &self.header().roots;
         let old = count.get();
-        count.set(old.checked_add(1).expect("Gc root count overflow"));
+        // A panic midway through recursively rooting a container could
+        // leave a mixture of external and internal edges. As in Rc, fail
+        // closed on pathological overflow (e.g. repeated mem::forget).
+        let Some(new) = old.checked_add(1) else {
+            std::process::abort()
+        };
+        count.set(new);
         if old == 0 {
             let page = self.block();
             page.roots.set(page.roots.get() | self.bit());

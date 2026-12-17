@@ -88,8 +88,10 @@ macro_rules! custom_trace {
         #[inline]
         unsafe fn trace(&self) {
             #[inline]
-            unsafe fn mark<T: $crate::Trace + ?Sized>(it: &T) {
-                $crate::Trace::trace(it);
+            fn mark<T: $crate::Trace + ?Sized>(it: &T) {
+                // SAFETY: callers of this macro supply the traversal
+                // as part of their unsafe Trace implementation.
+                unsafe { $crate::Trace::trace(it) };
             }
             let $this = self;
             $body
@@ -97,8 +99,10 @@ macro_rules! custom_trace {
         #[inline]
         unsafe fn root(&self) {
             #[inline]
-            unsafe fn mark<T: $crate::Trace + ?Sized>(it: &T) {
-                $crate::Trace::root(it);
+            fn mark<T: $crate::Trace + ?Sized>(it: &T) {
+                // SAFETY: callers of this macro supply the traversal
+                // as part of their unsafe Trace implementation.
+                unsafe { $crate::Trace::root(it) };
             }
             let $this = self;
             $body
@@ -106,8 +110,10 @@ macro_rules! custom_trace {
         #[inline]
         unsafe fn unroot(&self) {
             #[inline]
-            unsafe fn mark<T: $crate::Trace + ?Sized>(it: &T) {
-                $crate::Trace::unroot(it);
+            fn mark<T: $crate::Trace + ?Sized>(it: &T) {
+                // SAFETY: callers of this macro supply the traversal
+                // as part of their unsafe Trace implementation.
+                unsafe { $crate::Trace::unroot(it) };
             }
             let $this = self;
             $body
@@ -163,6 +169,23 @@ simple_empty_finalize_trace![
     String,
     str,
     Rc<str>,
+    std::sync::Arc<str>,
+    std::ffi::OsStr,
+    std::ffi::OsString,
+    std::time::Duration,
+    std::time::Instant,
+    std::time::SystemTime,
+    std::cell::Cell<bool>,
+    std::cell::Cell<u8>,
+    std::cell::Cell<u16>,
+    std::cell::Cell<u32>,
+    std::cell::Cell<u64>,
+    std::cell::Cell<usize>,
+    std::cell::Cell<i8>,
+    std::cell::Cell<i16>,
+    std::cell::Cell<i32>,
+    std::cell::Cell<i64>,
+    std::cell::Cell<isize>,
     Path,
     PathBuf,
     NonZeroIsize,

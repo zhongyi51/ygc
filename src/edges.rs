@@ -39,7 +39,7 @@ impl<T> GcCell<Vec<T>> {
     }
 }
 
-impl<T: Trace + ?Sized> GcCell<Vec<Gc<T>>> {
+impl<T: ?Sized> GcCell<Vec<Gc<T>>> {
     /// Append one edge in amortized O(1) time. Panics for an active borrow.
     #[inline]
     pub fn push(&self, value: Gc<T>) {
