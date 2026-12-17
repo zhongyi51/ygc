@@ -4,7 +4,7 @@
 //! once per source, recording edges into the cohort. The linearization
 //! cut for this conservative snapshot is barrier.active.swap(0) under its dirty lock.
 //!
-//! * At the cut a count cannot exceed the sample unless ADDED is set.
+//! * At the cut a count cannot exceed the sample unless its clone stamp changed.
 //! * Every captured edge is still present at the cut, or its source was
 //!   invalidated by a writer, in which case all its targets are roots.
 //! * Thus a vertex with even one outside handle at the cut is a root.
@@ -20,7 +20,7 @@
 //!
 //! All dead payloads are destroyed before any dead header is freed. This
 //! keeps handle decrements safe even on cycles and avoids recursive sweeping.
-use crate::raw::{Owner, OUT};
+use crate::raw::{Owner, COUNT, OUT};
 use crate::trace::Visitor;
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::Mutex;
@@ -89,12 +89,22 @@ fn record_write(barrier: &Barrier, epoch: u64, row: u32) {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+// Slot number is implicit in the dense array. Reuse the high bit of
+// the edge offset (a Vec can never exceed isize::MAX bytes).
+const LIVE: usize = 1 << (usize::BITS - 1);
 struct Trial {
-    sample: usize,
-    incoming: usize,
+    remaining: usize,
     end: usize,
-    live: bool,
+}
+impl Trial {
+    #[inline]
+    fn live(&self) -> bool {
+        self.end & LIVE != 0
+    }
+    #[inline]
+    fn limit(&self) -> usize {
+        self.end & !LIVE
+    }
 }
 
 #[derive(Default)]
@@ -113,7 +123,10 @@ impl Pass {
     pub(crate) fn link(&mut self, index: usize) {
         if index != OUT && index >> 31 == self.domain {
             let index = index & !DOMAIN;
-            self.trials[index].incoming += 1;
+            // A moved, invalidated edge can be seen twice. Never borrow
+            // from the stamp: such targets are rooted through the dirty log.
+            let trial = &mut self.trials[index];
+            trial.remaining -= usize::from(trial.remaining & COUNT != 0);
             self.edges.push(index as u32);
         }
     }
@@ -123,16 +136,16 @@ impl Pass {
         let start = if row == 0 {
             0
         } else {
-            self.trials[row - 1].end
+            self.trials[row - 1].limit()
         };
-        start..self.trials[row].end
+        start..self.trials[row].limit()
     }
 
     #[inline]
     fn shade(&mut self, index: u32) {
         let trial = &mut self.trials[index as usize];
-        if !trial.live {
-            trial.live = true;
+        if !trial.live() {
+            trial.end |= LIVE;
             self.gray.push(index);
         }
     }
@@ -148,8 +161,8 @@ impl Pass {
         for (i, owner) in cohort.iter().enumerate() {
             owner.set_index(i | tag);
             self.trials.push(Trial {
-                sample: owner.sample(),
-                ..Trial::default()
+                remaining: owner.sample(),
+                end: 0,
             });
         }
         self.epoch = self.epoch.wrapping_add(1).max(1);
@@ -193,9 +206,9 @@ impl Pass {
         }
         for (i, owner) in cohort.iter().enumerate() {
             let trial = &self.trials[i];
-            let added = owner.added();
+            let added = owner.added(trial.remaining);
             report.added += added as usize;
-            if added || trial.sample > trial.incoming {
+            if added || trial.remaining & COUNT != 0 {
                 self.shade(i as u32);
             }
         }
@@ -297,7 +310,7 @@ impl Heap {
 
         let sweep = Instant::now();
         for (owner, trial) in cohort.drain(..).zip(&self.pass.trials) {
-            if trial.live {
+            if trial.live() {
                 owner.set_index(OUT);
                 self.old.push(owner);
             } else {

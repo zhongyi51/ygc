@@ -15,8 +15,11 @@ use std::sync::atomic::{
 };
 
 pub(crate) const OUT: usize = u32::MAX as usize;
-const ADDED: usize = 1 << (usize::BITS - 1);
-const COUNT: usize = ADDED - 1;
+// Low bits count handles; high bits count increments, saturating until
+// the next sample. A sample with a non-saturated stamp needs no RMW.
+const STEP: usize = 1 << (usize::BITS - if usize::BITS >= 64 { 16 } else { 5 });
+pub(crate) const COUNT: usize = STEP - 1;
+const STAMP: usize = !COUNT;
 
 #[repr(C)]
 struct Header {
@@ -115,12 +118,20 @@ impl Owner {
 
     #[inline]
     pub(crate) fn sample(&self) -> usize {
-        self.header().refs.fetch_and(COUNT, SeqCst) & COUNT
+        let refs = &self.header().refs;
+        let observed = refs.load(SeqCst);
+        if observed & STAMP == STAMP {
+            // Reserve at least one distinguishable increment. Exactly one
+            // collector owns the record and can reset this stamp.
+            refs.fetch_and(COUNT, SeqCst) & COUNT
+        } else {
+            observed
+        }
     }
 
     #[inline]
-    pub(crate) fn added(&self) -> bool {
-        self.header().refs.load(SeqCst) & ADDED != 0
+    pub(crate) fn added(&self, sample: usize) -> bool {
+        (self.header().refs.load(SeqCst) ^ sample) & STAMP != 0
     }
 
     #[inline]
@@ -242,8 +253,8 @@ impl<T> Deref for Gc<T> {
 impl<T> Clone for Gc<T> {
     #[inline]
     fn clone(&self) -> Self {
-        // SAFETY: the source itself is a strong reference. The sticky bit is
-        // set by the same atomic operation as the increment, with no window
+        // SAFETY: the source itself is a strong reference. The stamp is
+        // advanced by the same atomic operation as the increment, with no window
         // for the collector to see just one of the two.
         let count = unsafe { &(*self.0.as_ptr()).head.refs };
         let mut old = count.load(Relaxed);
@@ -251,7 +262,8 @@ impl<T> Clone for Gc<T> {
             if old & COUNT == COUNT {
                 std::process::abort();
             }
-            match count.compare_exchange_weak(old, (old + 1) | ADDED, SeqCst, Relaxed) {
+            let next = old + 1 + if old & STAMP == STAMP { 0 } else { STEP };
+            match count.compare_exchange_weak(old, next, SeqCst, Relaxed) {
                 Ok(_) => return Self(self.0),
                 Err(actual) => old = actual,
             }

@@ -72,8 +72,20 @@ mod interleavings {
         // a self-cycle. The new count must be sticky even without a write
         // notification, or the unmodified outside handle would be lost.
         let target = new(11);
+        // Exercise stamp saturation, reset on sample, and re-saturation
+        // during the scan. A wrapping counter could lose the only root.
+        if !cfg!(miri) {
+            for _ in 0..65536 {
+                drop(target.clone());
+            }
+        }
         let (pass, ()) = during(Phase::Sampled, || {
             target.edge.set_edge(Some(&target));
+            if !cfg!(miri) {
+                for _ in 0..65535 {
+                    drop(target.clone());
+                }
+            }
         });
         assert_eq!((pass.reclaimed, pass.added, pass.invalidations), (0, 1, 0));
         assert_eq!(target.value, 11);
