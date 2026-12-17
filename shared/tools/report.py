@@ -11,6 +11,7 @@ METRICS = [
     "round_p99_us",
     "queue_p99_us",
     "deadline_p99_us",
+    "deadline_gt10ms_pct",
     "batch_p99_us",
     "total_ms",
     "drain_ms",
@@ -29,17 +30,12 @@ COLUMNS = [
     "cross_lane_pct",
     "pending_mib",
     "allocated_mib",
-    "busy",
-    "invalidated",
     "finalized",
-    "reclaimed",
-    "old_only",
-    "majors",
-    "cycles",
+    "slices",
+    "max_slice_us",
+    "throttled_runs",
     "checksum",
     "pace_requests",
-    "force_p50_us",
-    "round_gt1ms_pct",
     "max_rss_mib",
 ]
 LATENCY = ["batch", "resume", "round", "queue", "driver", "deadline"]
@@ -59,7 +55,7 @@ def payload(folder):
             field: [round(x[field], 6) for x in processes] for field in METRICS if field in row
         }
         info["ranks"] = ranks(len(group))
-        if "gc_ms" in row:
+        if "gc_ms" in row and row["engine"] != "clock":
             info["phases"] = [
                 sum(x[col + "_ns"] for x in processes) for col in ["publish", "scan", "mark", "sweep"]
             ]
@@ -74,7 +70,9 @@ def main():
     args = p.parse_args()
     rows = payload(args.data)
     template = Path(__file__).with_name("study.html.in").read_text()
-    raw = json.dumps(rows, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    keys = sorted(set().union(*(r.keys() for r in rows)))
+    columns = {"keys": keys, "rows": [[r.get(k) for k in keys] for r in rows]}
+    raw = json.dumps(columns, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     html = template.replace("@@MEASUREMENTS@@", raw.replace("<", r"\u003c"))
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(html)

@@ -10,7 +10,18 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TESTS = ("publication", "race", "pacing", "overlap", "sliced", "tokio", "once", "guard", "unwind")
+TESTS = (
+    "publication",
+    "race",
+    "pacing",
+    "overlap",
+    "sliced",
+    "tokio",
+    "once",
+    "guard",
+    "unwind",
+    "wake",
+)
 
 
 def main():

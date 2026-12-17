@@ -19,7 +19,7 @@ tokio = ["dep:tokio"]
 
 [dependencies]
 ygc-shared-derive = { path = "derive", optional = true }
-tokio = { version = "=1.54.2", features = ["sync"], optional = true }
+tokio = { version = "1", features = ["sync"], optional = true }
 
 [dev-dependencies]
 tokio = { version = "=1.54.2", features = ["rt-multi-thread", "rt", "macros", "sync", "time"] }
@@ -27,3 +27,7 @@ tokio = { version = "=1.54.2", features = ["rt-multi-thread", "rt", "macros", "s
 [[example]]
 name = "async_graph"
 required-features = ["derive", "tokio"]
+
+[[example]]
+name = "borrowed_vm"
+required-features = ["derive"]

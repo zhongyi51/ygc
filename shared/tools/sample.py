@@ -144,8 +144,23 @@ def resolve(rows, binary, debug):
     return locations
 
 
+def write_symbols(path, locations):
+    """Save the inline expansion so an offline reanalysis needs no host-specific ELF."""
+    with gzip.open(path, "wt", compresslevel=7) as f:
+        for (module, addr), frames in sorted(locations.items()):
+            f.write(json.dumps([module, addr, frames], separators=(",", ":")) + "\n")
+
+
+def read_symbols(path):
+    with gzip.open(path, "rt") as data:
+        return defaultdict(
+            list, (((module, addr), frames) for module, addr, frames in map(json.loads, data))
+        )
+
+
 def bucket(module, frames):
-    text = " ".join(f for f, _ in frames)
+    # A multi-frame regex must not match unrelated types across frames.
+    text = "\n".join(f for f, _ in frames)
     if module == "libc.so.6":
         if re.search(r"malloc|free|calloc|tcache|arena|realloc|alloc_chunk", text):
             return "libc allocator"
@@ -157,7 +172,7 @@ def bucket(module, frames):
     # First matching context wins. These are exclusive samples, not stacks.
     for pattern, label in (
         (
-            r"ygc_shared::raw::Gc<.*>::(clone|drop)|ygc_shared::raw::Gc<.* as .*?(Clone|Drop)>::",
+            r"ygc_shared::raw::Gc<.*>::(clone|drop)|ygc_shared::raw::Gc<.*> as (?:core::clone::Clone|core::ops::drop::Drop)>::",
             "handle clone/drop",
         ),
         (r"ygc_shared::pool::", "page management"),
@@ -166,7 +181,8 @@ def bucket(module, frames):
             r"ygc_shared::runtime::publish::(publish|Shard::push|Shard::rollover)|ygc_shared::raw::Gc<.*>::allocate",
             "publication",
         ),
-        (r"ygc_shared::raw::Gc<.*>::as_ptr|ygc_shared::raw::Gc<.* as .*?Deref>::", "handle read"),
+        (r"ygc_shared::raw::(?:Record<.*>::payload|Gc<.*>::as_ptr|Gc<.* as .*?Deref>::)", "handle read"),
+        (r"::sync::once(?:_lock)?::", "once initialization/read"),
         (
             r"ygc_shared::collector::|ygc_shared::trace::|ygc_shared::raw::|ygc_shared::runtime::Runtime::collect",
             "other collector",
@@ -250,6 +266,9 @@ def main():
     p.add_argument("--runs", type=int, default=5, choices=range(1, len(RUNS) + 1))
     p.add_argument("--debug", type=Path, help="optional separate debuginfo root, containing .build-id/")
     p.add_argument("--analyze", action="store_true")
+    p.add_argument(
+        "--resymbolize", action="store_true", help="replace cached DWARF data using the matching binary"
+    )
     args = p.parse_args()
     assert __debug__
     out = args.out.resolve()
@@ -278,7 +297,13 @@ def main():
                     data.flush()
     with gzip.open(raw, "rt") as data:
         rows = list(map(json.loads, data))
-    summarize(rows, resolve(rows, binary, args.debug), dest)
+    symbols = out / "symbols.jsonl.gz"
+    if args.analyze and symbols.is_file() and not args.resymbolize:
+        locations = read_symbols(symbols)
+    else:
+        locations = resolve(rows, binary, args.debug)
+        write_symbols(symbols, locations)
+    summarize(rows, locations, dest)
 
 
 if __name__ == "__main__":

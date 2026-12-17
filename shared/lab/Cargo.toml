@@ -10,6 +10,8 @@ publish = false
 default = ["shared"]
 # Linux/x86-64 lab only. Link with tools/sample.py.
 sampler = []
+# Optional fixed-rate sweep. The primary study uses its original period.
+arrivals = []
 shared = ["dep:ys"]
 local = ["dep:ygc"]
 upstream = ["dep:gc"]
@@ -25,3 +27,13 @@ tokio = {version = "=1.54.2", features=["rt","rt-multi-thread","sync","macros","
 debug = 1
 codegen-units = 1
 lto = "thin"
+
+[[example]]
+name = "steady"
+path = "src/steady.rs"
+required-features = ["shared"]
+
+[[example]]
+name = "large"
+path = "src/large.rs"
+required-features = ["shared"]

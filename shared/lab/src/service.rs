@@ -10,6 +10,18 @@ const BURST: u32 = 16;
 const PERIOD: Duration = Duration::from_micros(160 * BURST as u64);
 const IO: Duration = Duration::from_millis(1);
 
+#[cfg(feature = "arrivals")]
+fn burst_period() -> Duration {
+    std::env::var("YGC_BURST_US")
+        .map(|s| Duration::from_micros(s.parse().unwrap()))
+        .unwrap_or(PERIOD)
+}
+
+#[cfg(feature = "arrivals")]
+pub(super) fn report_period() {
+    println!("PERIOD {BURST} {}", burst_period().as_micros());
+}
+
 struct Request {
     index: u32,
     due: Instant,
@@ -78,10 +90,14 @@ pub(super) async fn run(params: &Params) -> Output {
     let shared = Shared::new(&params.case);
     let (ingress, mut queue) = mpsc::unbounded_channel::<Request>();
     let mut tasks = Vec::with_capacity(count as usize);
+    #[cfg(feature = "arrivals")]
+    let period = burst_period();
+    #[cfg(not(feature = "arrivals"))]
+    let period = PERIOD;
     let start = Instant::now();
     let driver = std::thread::spawn(move || {
         for base in (0..count).step_by(BURST as usize) {
-            let due = start + PERIOD * (base / BURST);
+            let due = start + period * (base / BURST);
             loop {
                 let remaining = due.saturating_duration_since(Instant::now());
                 if remaining.is_zero() {

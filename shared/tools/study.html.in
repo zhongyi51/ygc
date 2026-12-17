@@ -50,6 +50,8 @@ button.row:hover{background:var(--track)}button.row[aria-pressed="true"]{backgro
 .range:before,.range:after{position:absolute;content:"";height:8px;top:-3px;width:1px;background:var(--ink)}.range:before{left:0}.range:after{right:0}
 .linked{display:flex;justify-content:space-between;align-items:center;gap:18px;border-top:1px solid var(--line);padding-top:15px;margin-top:16px;flex-wrap:wrap}
 .linked label{min-width:190px}.linked div{flex:1;min-width:min(230px,100%)}
+.linked label{max-width:100%}
+#contrast,#notes,#selected{overflow-wrap:anywhere}
 #contrast{font-size:17px;font-weight:620}.lower{color:var(--accent)}.higher{color:var(--alert)}
 .detail{display:grid;grid-template-columns:1.3fr 1fr;gap:24px}
 .detail>section{min-width:0}
@@ -65,6 +67,7 @@ th:last-child,td:last-child{padding-right:0}
 #facts{display:grid;grid-template-columns:1fr 1fr;gap:9px 15px;margin-top:13px}
 .fact{font-size:13px;display:flex;flex-direction:column;color:var(--muted)}
 .fact b{font-size:16px;font-weight:580;color:var(--ink)}
+@media(pointer:coarse){button.row,select{min-height:44px}select{font-size:16px}}
 #notes{font-size:13px;border-top:1px solid var(--line);padding-top:13px;margin-top:14px}
 details{font-size:14px;color:var(--muted);margin:16px 4px}
 details p{margin:10px 0}summary{color:var(--ink);font-weight:570}
@@ -144,11 +147,12 @@ footer{padding-top:14px;border-top:1px solid var(--line)}
 <details>
  <summary>读数与复现口径</summary>
  <p>每轮随机打乱后启动独立进程。延迟按进程内最近秩计算，再取进程间中位数。黑线给出中位数的 95% 百分位 bootstrap 区间。配对栏在同一轮内先求比值，再对各轮比值的中位数求区间。区间未做多重比较校正。</p>
- <p>Tokio 的请求从开始执行一批操作到下一次恢复，包含背压、让出或通道往返。探针按绝对时钟每 200 µs 投递一次，排队时间从实际发送开始。计划延迟还包含投递线程的迟到时间。各项分位数通常不能直接相加。</p>
+ <p>常规 Tokio 轮次从一批操作开始到下一次恢复，包含背压、让出或通道往返。探针按绝对时钟每 200 µs 投递一次，排队时间从实际发送开始。计划延迟还包含投递线程的迟到时间。各项分位数通常不能直接相加。</p>
+ <p>突发请求每 2.56 ms 投递 16 份，每份启动一个任务，合计 2,048 份。任务在两段计算间等待 1 ms 的 Tokio 定时器。端到端响应从预定到达时刻算起，含投递迟到、调度排队与处理时间。计时对照只等待定时器。固定输入速率不能给出最大吞吐量。</p>
  <p>单线程 LocalSet 和多线程 Tokio 的工作量相同，执行器和可用并行度会改变。线程本地 gc 和 ygc 的同一堆不能迁移到其他线程。单核组所有进程绑在同一个逻辑 CPU，完整进程 RSS 包括预热、运行时和辅助线程。</p>
  <p>独立堆对照用 24 个可均分的任务。线程本地版为每条线程单独建立 Tokio 当前线程运行时，并行清空各堆。共享版在同样数量的 Tokio 工作线程外有后台 GC，所有线程共享四核配额。此组关闭探针。</p>
  <p>共享堆的阶段占比合并各轮耗时后计算，含末尾显式回收。双后台的阶段可以重叠。应用 CPU 取整个进程在测量窗口内的 CPU 时间。其他语言运行时未采集同口径的 CPU 与阶段计时。</p>
- <p>共享堆的默认自动模式为单后台。双后台把老年代分给另一线程。背压模式使用 budgeted 包裹分配任务，手动模式在每个批次边界调用 pace。阈值是软限制，单次轮询不会被强行中断。</p>
+ <p>共享堆的默认自动模式为单后台。分片模式在同一线程交替推进老年代和年轻代，双后台把老年代分给另一线程。背压模式使用 budgeted 包裹分配任务，手动模式在每个批次边界调用 pace。阈值是软限制，单次轮询不会被强行中断。分片时长是回收线程的工作时间，不能解读为全局停顿。</p>
 </details>
 <footer>Rust 1.89 · Tokio 1.54.2 · Linux x86-64 · Xeon Platinum 8573C · 4 核配额</footer>
 </main>
@@ -156,33 +160,39 @@ footer{padding-top:14px;border-top:1px solid var(--line)}
 <script>
 "use strict";
 const el = id => document.getElementById(id);
-const rows = JSON.parse(el("measurements").textContent);
-const suites = {tokio:"Tokio · 独立任务",share:"Tokio · 共享与传递",isolation:"Tokio · 独立堆对照",layout:"Rust · 存储布局",sync:"同步工作负载",one:"单核 · 跨语言",scale:"Tokio · 工作线程数",pressure:"Tokio · 背压阈值"};
+const data = JSON.parse(el("measurements").textContent);
+const rows = data.rows.map(a=>Object.fromEntries(data.keys.flatMap((k,i)=>a[i]==null?[]:[[k,a[i]]])));
+const suites = {tokio:"Tokio · 独立任务",share:"Tokio · 共享与传递",service:"Tokio · 突发请求",isolation:"Tokio · 独立堆对照",layout:"Rust · 存储布局",sync:"同步工作负载",one:"单核 · 跨语言",scale:"Tokio · 工作线程数",pressure:"Tokio · 背压阈值"};
 const cases = {
  "vm":"解释器 · 全帧分配","vm-borrow":"解释器 · 仅逃逸帧","vm-send":"闭包通道","vm-once":"解释器 · OnceLock","vm-borrow-once":"逃逸帧 · OnceLock",
  "graph":"周期改图","graph-hot":"每步改图","graph-cold":"低频改图","ast":"长寿命语法树",
- "hub":"共享图 · Vec","hub-inline":"共享图 · 定长数组","hub-frozen":"共享图 · OnceLock"
+ "graph-inline":"周期改图 · 定长数组","graph-hot-inline":"每步改图 · 定长数组",
+ "hub":"共享图 · Vec","hub-inline":"共享图 · 定长数组","hub-frozen":"共享图 · OnceLock","timer":"计时对照 · 无 GC 分配"
 };
-const methods = {gc:"gc 0.5.1",tls:"ygc 本地",inline:"共享 · 同步回收",bg:"单后台",overlap:"双后台",budget:"单后台 + 背压",dual:"双后台 + 背压",pace:"单后台 + 手动",go:"Go",g1:"Java G1",zgc:"Java 分代 ZGC",v8:"Node / V8"};
-const metrics = {round_p99_us:"请求 p99", queue_p99_us:"探针排队 p99",deadline_p99_us:"探针计划延迟 p99",batch_p99_us:"业务批次 p99",total_ms:"总耗时",drain_ms:"末尾回收耗时",cpu_ms:"进程 CPU 时间",rss_mib:"峰值 RSS"};
-const traces = {batch:"业务批次",resume:"等待恢复",round:"整轮请求",queue:"探针排队",driver:"投递迟到",deadline:"计划延迟"};
-const layouts = {"hub":["hub","hub-inline","hub-frozen"],"vm":["vm","vm-once"],"vm-borrow":["vm-borrow","vm-borrow-once"]};
+const methods = {gc:"gc 0.5.1",tls:"ygc 本地",inline:"共享 · 同步回收",bg:"单后台",budget:"单后台 + 背压",sliced:"分片", "paced-slice":"分片 + 背压",overlap:"双后台",dual:"双后台 + 背压",pace:"单后台 + 手动",go:"Go",g1:"Java G1",zgc:"Java 分代 ZGC",v8:"Node / V8",clock:"纯定时器"};
+const common = {total_ms:"总耗时",drain_ms:"末尾回收耗时",cpu_ms:"进程 CPU 时间",rss_mib:"峰值 RSS"};
+const metrics = {round_p99_us:"任务轮次 p99",queue_p99_us:"探针排队 p99",deadline_p99_us:"探针计划延迟 p99",batch_p99_us:"业务批次 p99",...common};
+const serviceMetrics = {deadline_p99_us:"端到端响应 p99",deadline_gt10ms_pct:"响应超过 10 ms 的比例",queue_p99_us:"请求排队 p99",round_p99_us:"任务处理 p99",batch_p99_us:"两段计算 p99",...common};
+const traces = {batch:"业务批次",resume:"等待恢复",round:"整轮任务",queue:"探针排队",driver:"投递迟到",deadline:"计划延迟"};
+const requestTraces={driver:"投递迟到",queue:"请求排队",batch:"两段计算",resume:"等待恢复",round:"任务处理",deadline:"完整响应"};
+const layouts = {"hub":["hub","hub-inline","hub-frozen"],"vm":["vm","vm-once"],"vm-borrow":["vm-borrow","vm-borrow-once"],"graph":["graph","graph-inline"],"graph-hot":["graph-hot","graph-hot-inline"]};
 const order = Object.keys(methods);
 const fmt=(v,k=2)=>Number(v).toLocaleString("zh-CN",{maximumFractionDigits:k,minimumFractionDigits:0});
 const micro=v=>v<1?fmt(v,3):v<100?fmt(v,2):fmt(v,1);
 const median=arr=>[...arr].sort((a,b)=>a-b)[Math.floor(arr.length/2)];
 const pct=v=>(v>0?"+":"")+fmt(v*100,1)+"%";
-const unit=k=>k.endsWith("_us")?"µs":k.endsWith("_ms")?"ms":"MiB";
+const unit=k=>k.endsWith("_us")?"µs":k.endsWith("_ms")?"ms":k.endsWith("_pct")?"%":"MiB";
 const vals=(id,opts,want)=>{
  const select=el(id);select.replaceChildren(...opts.map(([v,label])=>new Option(label,String(v))));
  if(opts.some(([v])=>String(v)===String(want)))select.value=String(want);
 };
 const describe=r=>{
- if(r.case.startsWith("hub")) return "16 个任务共享同一张 16,384 节点图，每步通过 64 个槽位之一交换一个二节点环。";
+ if(r.case==="timer")return "只等待 1 ms 的 Tokio 定时器，无受管分配。实际唤醒时间由计时器粒度与执行器调度共同决定。";
+ if(r.case.startsWith("hub")) return fmt(r.tasks,0)+" 个任务共享同一张 16,384 节点图，每步通过 64 个槽位之一交换一个二节点环。"+(r.case==="hub-frozen"?"邻接表只写一次，交换槽仍可修改。":"");
  if(r.case==="vm-send")return "16 个客户端把存活闭包送入容量为 8 的通道，等待独立求值任务返回结果。";
  if(r.case.startsWith("vm"))return (r.case.includes("borrow")?"每 16 次调用才分配一对逃逸帧，其他调用使用栈借用。":"每次调用都分配一对互相引用的闭包帧。")+(r.case.includes("once")?"回边以 OnceLock 初始化一次。":"");
  if(r.case==="ast")return "通过借用遍历 65,535 个长寿命语法树节点，每次求值分配一对临时帧。";
- const change={"graph":"每 8 步","graph-cold":"每条序列仅在起点","graph-hot":"每步"}[r.case];
+ const change={"graph":"每 8 步","graph-cold":"每条序列仅在起点","graph-hot":"每步"}[r.case.replace("-inline","")];
  return (r.mode==="sync"?"16,384 个常驻图节点。":r.tasks+" 个任务各维护 1,024 个常驻节点。")+"每步建立一个临时环并遍历六跳，"+change+"改写保留边，另有每 64 步一次的改边。";
 };
 const modes={local:"LocalSet · 1 个应用线程",multi:"Tokio · 3 个工作线程",sync:"1 个应用线程"};
@@ -191,7 +201,7 @@ function group(r){
  if(suite==="isolation")return r.workers+" 个应用线程";
  if(suite==="scale")return r.workers+" 个工作线程";
  if(suite==="pressure")return r.engine==="bg"||r.engine==="pace"?"对照":fmt(r.limit_kib/1024)+" MiB 软阈值";
- if(suite==="layout")return "Tokio · 3 个工作线程 · 单后台 + 背压";
+ if(suite==="layout")return "Tokio · 3 个工作线程 · 分片 + 背压";
  if(suite==="one")return "全部线程合用 1 个逻辑 CPU";
  return modes[r.mode];
 }
@@ -200,7 +210,8 @@ function label(r){return (r.mode==="sync"||suite==="layout"?"":group(r).split(" 
 let suite="tokio",subset=[],choice=0,metric="round_p99_us",work="graph-hot";
 function setSuite(){
  suite=el("suite").value;
- let opts=suite==="layout"?[["hub","共享图 · 三种边布局"],["vm","全部分配 · 两种回边"],["vm-borrow","仅逃逸帧 · 两种回边"]]:
+ metric=suite==="service"?"deadline_p99_us":suite==="sync"||suite==="one"?"total_ms":"round_p99_us";
+ let opts=suite==="layout"?[["hub","共享图 · 三种边布局"],["vm","全部分配 · 两种回边"],["vm-borrow","仅逃逸帧 · 两种回边"],["graph","周期改图 · 两种布局"],["graph-hot","每步改图 · 两种布局"]]:
  Object.entries(cases).filter(([key])=>rows.some(r=>r.suite===suite&&r.case===key));
  vals("work",opts,opts.some(([v])=>v===work)?work:opts[0][0]);
  setWork();
@@ -208,7 +219,7 @@ function setSuite(){
 function setWork(){
  work=el("work").value;
  if(suite==="layout"){
-  subset=layouts[work].map(name=>rows.find(r=>["tokio","share"].includes(r.suite)&&r.case===name&&r.mode==="multi"&&r.engine==="budget"));
+  subset=layouts[work].map(name=>rows.find(r=>["tokio","share"].includes(r.suite)&&r.case===name&&r.mode==="multi"&&r.engine==="paced-slice"));
  }else{
   subset=rows.filter(r=>r.case===work&&r.suite===suite);
   subset.sort((a,b)=>{
@@ -219,28 +230,28 @@ function setWork(){
    return rank[a.mode]-rank[b.mode]||a.workers-b.workers||order.indexOf(a.engine)-order.indexOf(b.engine);
   });
  }
- const options=Object.entries(metrics).filter(([key])=>subset.every(r=>r.samples[key]?.length));
+ const options=Object.entries(suite==="service"?serviceMetrics:metrics).filter(([key])=>subset.every(r=>r.samples[key]?.length));
  vals("metric",options,metric);
  const find=(filter,fallback)=>{const i=subset.findIndex(filter);return i<0?fallback:i;};
- choice=suite==="layout"?subset.length-1:find(r=>r.engine==="budget"&&r.mode==="multi"&&r.workers===3&&r.limit_kib===4096,find(r=>r.engine==="bg",0));
+ choice=suite==="layout"?subset.length-1:find(r=>r.engine==="paced-slice"&&r.mode==="multi"&&r.workers===3&&r.limit_kib===4096,find(r=>r.engine==="bg",subset.length-1));
  let baseline=suite==="layout"?0:find(r=>r.engine==="inline"&&r.mode===subset[choice].mode, find(r=>r.engine==="bg",0));
  if(suite==="isolation")baseline=find(r=>r.mode==="shards"&&r.workers===3,0);
  if(suite==="one"||suite==="sync")baseline=find(r=>r.engine==="tls",0);
- if(suite==="scale")baseline=find(r=>r.engine==="budget"&&r.workers===1,0);
+ if(suite==="scale")baseline=find(r=>r.engine==="paced-slice"&&r.workers===1,0);
  vals("reference",subset.map((r,i)=>[i,label(r)]),baseline);
  draw();
 }
 function draw(){
  metric=el("metric").value;
- const first=subset[0],ms=metrics[metric],u=unit(metric);
+ const first=subset[0],ms=el("metric").selectedOptions[0].text,u=unit(metric);
  const valsOf=r=>r.samples[metric];
  const max=Math.max(...subset.map(r=>[...valsOf(r)].sort((a,b)=>a-b)[r.ranks[1]]))||1;
  el("heading").textContent=ms+" · "+el("work").selectedOptions[0].text;
- el("config").textContent=fmt(first.count,0)+" 次操作 · 每批 "+first.batch_size+" 次 · 每组 "+first.reps+" 个进程";
+ el("config").textContent=(suite==="service"?"6,250 请求/s · 每 2.56 ms 一批 16 个":fmt(first.count,0)+" 次操作 · 每批 "+first.batch_size+" 次")+" · 每组 "+first.reps+" 个进程";
  el("volume").textContent="CPU "+first.cpus+" · "+(first.tasks===1?"顺序执行":first.tasks+" 个任务");
  el("unit").textContent=u;
  el("other").textContent=metric==="total_ms"?"清空 ms":"总计 ms";
- el("last").textContent=metric==="rss_mib"?"百万次/s":"RSS MiB";
+ el("last").textContent=metric==="rss_mib"?(suite==="service"?"请求/s":"百万次/s"):"RSS MiB";
  const plot=el("plot");plot.replaceChildren();
  let previous="";
  subset.forEach((r,i)=>{
@@ -256,19 +267,22 @@ function draw(){
    button.setAttribute("aria-label",label(r)+"，"+ms+" "+micro(x)+" "+u+"，95% 区间 "+micro(lo)+" 至 "+micro(hi));
    button.innerHTML='<span class="name"><i aria-hidden="true">'+(i===choice?"●":"○")+'</i>'+title(r)+'</span>'+
    '<span class="track"><span class="bar" style="--tone:'+shade+';width:'+x/max*100+'%"></span><span class="range" style="left:'+lo/max*100+'%;width:'+(hi-lo)/max*100+'%"></span></span>'+
-   '<span>'+micro(x)+'</span><span>'+fmt(median(r.samples[metric==="total_ms"?"drain_ms":"total_ms"]),1)+'</span><span>'+fmt(metric==="rss_mib"?r.mops:median(r.samples.rss_mib),1)+'</span>';
+   '<span>'+micro(x)+'</span><span>'+fmt(median(r.samples[metric==="total_ms"?"drain_ms":"total_ms"]),1)+'</span><span>'+fmt(metric==="rss_mib"?rate(r):median(r.samples.rss_mib),1)+'</span>';
    button.addEventListener("click",()=>{choice=i;selectRow();});
    plot.append(button);
  });
  selectRow();
 }
+function rate(r){return suite==="service"?r.tasks*1000/median(r.samples.total_ms):r.mops;}
 function selectRow(){
  const r=subset[choice],base=subset[+el("reference").value],u=unit(metric);
  document.querySelectorAll("#plot button").forEach((b,i)=>{
    b.setAttribute("aria-pressed",String(i===choice));
    b.querySelector("i").textContent=i===choice?"●":"○";
  });
- const comparisons=r.samples[metric].map((v,i)=>v/base.samples[metric][i]-1).sort((a,b)=>a-b);
+ const absolute=metric.endsWith("_pct")||base.samples[metric].some(v=>v===0);
+ const comparisons=r.samples[metric].map((v,i)=>absolute?v-base.samples[metric][i]:v/base.samples[metric][i]-1).sort((a,b)=>a-b);
+ const diff=x=>absolute?((x>0?"+":"")+fmt(x,3)+(u==="%"?" 个百分点":" "+u)):pct(x);
  const [lo,hi]=r.ranks.map(k=>comparisons[k]);
  const delta=median(comparisons);
  const exact=r.samples[metric].slice().sort((a,b)=>a-b);
@@ -278,12 +292,12 @@ function selectRow(){
  el("contrast").className=(!cross&&hi<0)?"lower":(!cross&&lo>0)?"higher":"";
  el("interval").textContent=base===r?"当前行为基线，95% 区间 "+micro(min)+" 至 "+micro(max)+" "+u:
     cross?"来自不同实验组，报告中位数之比 "+pct(median(exact)/median(base.samples[metric])-1)+"，不做配对。":
-    "相对基线 "+pct(delta)+"，配对变化的 95% 区间为 "+pct(lo)+" 至 "+pct(hi)+"。";
+    "相对基线 "+diff(delta)+"，配对变化的 95% 区间为 "+diff(lo)+" 至 "+diff(hi)+"。";
  el("selected").textContent=label(r);
- el("effort").textContent=fmt(r.mops,2)+" 百万次/s · RSS "+fmt(median(r.samples.rss_mib),1)+" MiB";
- el("description").textContent=describe(r);
+ el("effort").textContent=(suite==="service"?fmt(rate(r),0)+" 请求/s":fmt(rate(r),2)+" 百万次/s")+" · RSS "+fmt(median(r.samples.rss_mib),1)+" MiB";
+ el("description").textContent=describe(r)+(suite==="service"&&r.case!=="timer"?"每请求 "+r.batch_size+" 次操作，中间等待 1 ms 的 Tokio 定时器。":"");
  const lines=[];
- for(const [k,name] of Object.entries(traces)){
+ for(const [k,name] of Object.entries(suite==="service"?requestTraces:traces)){
     if(!(k+"_p50_us" in r))continue;
     const n=["batch","round","resume"].includes(k)?r.count/r.batch_size:r.min_queue_n;
     lines.push("<tr><td>"+name+"</td>"+["p50","p95","p99","p999"].map((q,i)=>{
@@ -291,7 +305,7 @@ function selectRow(){
     }).join("")+"</tr>");
  }
  el("tails").innerHTML=lines.join("");
- el("caption").textContent=fmt(r.batch_n,0)+" 个批次"+(r.queue_n?"，"+fmt(r.queue_n,0)+" 条探针消息":"")+"。任一进程样本不足以覆盖该分位数时显示横线。";
+ el("caption").textContent=(suite==="service"?fmt(r.batch_n,0)+" 个请求，从预定到达时刻计至处理完成。":fmt(r.batch_n,0)+" 个批次"+(r.queue_n?"，"+fmt(r.queue_n,0)+" 条探针消息":"")+"。")+"任一进程样本不足以覆盖该分位数时显示横线。";
  const names=["接收分配","扫描","标记","清扫"];
  if(r.phases){
    const total=r.phases.reduce((a,b)=>a+b,0);
@@ -310,15 +324,17 @@ function selectRow(){
  if(r.samples.cpu_ms)fact("CPU",fmt(median(r.samples.cpu_ms),1)+" ms");
  fact("最大 RSS",fmt(r.max_rss_mib,1)+" MiB");
  if(r.phases)fact("积压估计",fmt(r.pending_mib,2)+" MiB");
- if(r.pace_requests!=null&&["pace","budget","dual"].includes(r.engine))fact("背压等待次数",fmt(r.pace_requests,0));
+ if(r.pace_requests!=null&&["pace","budget","dual","paced-slice"].includes(r.engine))fact("背压等待次数",fmt(r.pace_requests,0));
+ if(r.slices>0){fact("老代分片数",fmt(r.slices,0));fact("最长分片中位数",micro(r.max_slice_us)+" µs");}
+ if(suite==="service")fact("超过 10 ms",fmt(median(r.samples.deadline_gt10ms_pct),3)+"%");
  if(r.mode!=="sync")fact("批次恢复换线程",fmt(r.migration_pct,1)+"%");
  if(r.cross_lane_pct!=null)fact("跨任务交换",fmt(r.cross_lane_pct,1)+"%");
  if(r.remote_pct!=null)fact("跨线程求值",fmt(r.remote_pct,1)+"%");
  if(r.finalized!=null)fact("访问终结候选",fmt(r.finalized,0));
  el("facts").innerHTML=facts.join("");
- const gc=r.phases?"阶段合计含显式回收。后台耗时可与业务执行重叠。":"此运行时未记录同口径的回收阶段耗时。";
+ const gc=r.phases?"阶段合计含显式回收。后台耗时可与业务执行重叠。":r.case==="timer"?"计时对照没有受管对象。":"此运行时未记录同口径的回收阶段耗时。";
  const note=suite==="isolation"?"双方均关闭探针。分堆运行时按线程均分任务，堆之间不传递句柄。":r.mode==="sync"?"":r.mode==="local"?"LocalSet 内任务固定在一条线程。":"迁移率统计恢复时线程与批次起点不同的占比。";
- el("notes").textContent=gc+note+" 结果校验值 "+r.checksum+"。";
+ el("notes").textContent=gc+note+(r.throttled_runs?"测量期间有 "+r.throttled_runs+" 轮观察到 CPU 配额限流。":"")+" 结果校验值 "+r.checksum+"。";
 }
 el("coverage").textContent=rows.length+" 组 · "+fmt(rows.reduce((a,b)=>a+b.reps,0),0)+" 个独立进程";
 vals("suite",Object.entries(suites),suite);

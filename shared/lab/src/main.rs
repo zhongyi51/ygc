@@ -406,6 +406,10 @@ fn line(name: &str, items: &[u64]) {
 fn main() {
     let p = Params::read();
     p.configure();
+    #[cfg(feature = "arrivals")]
+    if p.service {
+        service::report_period();
+    }
     #[cfg(feature = "local")]
     if p.mode == "shards" {
         shards::measure(&p);

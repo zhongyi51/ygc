@@ -41,7 +41,7 @@ pub struct Report {
     pub explicit: bool,
     pub new_objects: usize,
     pub new_bytes: usize,
-    /// An old-only cycle on the secondary thread.
+    /// An old-only cycle on the secondary thread or the sliced worker.
     pub old_only: bool,
     /// Old-generation slices on a single interleaved worker. For sliced
     /// cycles total only sums active work, excluding interleaved young work.

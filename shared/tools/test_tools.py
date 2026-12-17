@@ -1,14 +1,58 @@
 #!/usr/bin/env python3
+import tempfile
 import unittest
 from dataclasses import asdict
 from itertools import product
+from pathlib import Path
 
-from analyze import aggregate, comparisons, grouped, interval, quantiles, ranks, summarize
+import arrivals
+import large
+import replicate
+import sample
+from analyze import (
+    aggregate,
+    comparisons,
+    grouped,
+    interval,
+    quantiles,
+    ranks,
+    summarize,
+)
 from measure import PROFILES, Job, jobs, verify
 from oracle import allocations, expected, family
 
 
 class Study(unittest.TestCase):
+    def test_independent_checks(self):
+        self.assertEqual([len(replicate.schedule(s)) for s in replicate.CASES], [30, 23, 16])
+        fixed = replicate.schedule("fixed")
+        self.assertEqual(len({(j.count, j.warm, j.batch_size, j.tasks) for j in fixed}), 1)
+        self.assertEqual({family(j.case) for j in fixed}, {"vm"})
+        self.assertEqual(len(arrivals.schedule()), 21)
+        for rate in arrivals.RATES:
+            self.assertEqual(arrivals.BURST * 1_000_000 % rate, 0)
+        self.assertEqual(len(set(large.schedule(False))), 14)
+        self.assertEqual(large.oracle(16384, 32768), expected("graph-hot", 32768, 16, False))
+
+    def test_profile_classification(self):
+        module = "pc_shared"
+        symbols = {
+            (module, 55): [("<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone", "src/raw.rs:1")],
+            (module, 89): [
+                ("ygc_shared::raw::Gc<T>::as_ptr", "src/raw.rs:2"),
+                ("<SomethingElse as core::ops::drop::Drop>::drop", "other.rs:0"),
+            ],
+            (module, 99): [("ygc_shared::cell::GcCell<T>::borrow", "src/cell.rs:1")],
+        }
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "symbols.jsonl.gz"
+            sample.write_symbols(path, symbols)
+            restored = sample.read_symbols(path)
+        self.assertEqual(sample.bucket(module, restored[module, 55]), "handle clone/drop")
+        self.assertEqual(sample.bucket(module, restored[module, 89]), "handle read")
+        self.assertEqual(sample.bucket(module, restored[module, 99]), "cell and lock")
+        self.assertEqual(sample.bucket("libc.so.6", [("malloc", "malloc.c:0")]), "libc allocator")
+
     def test_schedules(self):
         groups = {s: list(jobs(s)) for s in PROFILES}
         self.assertEqual(
