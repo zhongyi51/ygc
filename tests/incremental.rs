@@ -133,3 +133,23 @@ fn automatic_incremental_cycles_make_progress() {
     force_collect();
     assert_eq!(DONE.get(), 60000);
 }
+
+#[test]
+fn borrowed_insertion_shades_an_unrooted_white_target() {
+    // The sink (last allocated page) is already black, but the source is
+    // still gray. No Gc clone or temporary root covers the transferred target.
+    let src = Gc::new(GcCell::new(Some(Gc::new(Watch(77)))));
+    let sink = Gc::new(GcCell::new(Vec::<Gc<Watch>>::new()));
+    force_collect();
+    assert!(!collect_step(1));
+    sink.push_ref(src.borrow().as_ref().unwrap());
+    src.set_edge(None);
+    drop(src);
+    collect_young();
+    while !collect_step(1) {}
+    assert_eq!(DONE.get(), 0);
+    assert_eq!(sink.borrow()[0].0, 77);
+    drop(sink);
+    force_collect();
+    assert_eq!(DONE.get(), 1);
+}

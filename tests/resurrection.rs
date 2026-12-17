@@ -241,3 +241,37 @@ fn active_mutation_can_survive_a_caught_unwind() {
     force_collect();
     assert_eq!(owner.borrow().as_ref().unwrap().data, "revived");
 }
+
+#[derive(Trace)]
+struct RestoreBorrowed {
+    target: Gc<Child>,
+    sink: Gc<GcCell<Option<Gc<Child>>>>,
+}
+
+impl Finalize for RestoreBorrowed {
+    fn finalize(&self) {
+        // This path makes no external root. The write barrier alone
+        // must request a remark, even for old-to-old transfers.
+        self.sink.set_edge(Some(&self.target));
+    }
+}
+
+#[test]
+fn direct_borrowed_write_remarks_after_resurrection() {
+    for (promote, collect) in [(true, force_collect as fn()), (false, collect_young)] {
+        let sink = Gc::new(GcCell::new(None));
+        force_collect();
+        let restore = Gc::new(RestoreBorrowed {
+            target: child(),
+            sink: sink.clone(),
+        });
+        if promote {
+            force_collect();
+        }
+        drop(restore);
+        collect();
+        assert_eq!(*sink.borrow().as_ref().unwrap().grandchild, 123);
+        drop(sink);
+        force_collect();
+    }
+}

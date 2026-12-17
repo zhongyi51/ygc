@@ -99,6 +99,17 @@ pub(crate) fn remember(parent: Option<Slot>) {
     }
 }
 
+// Copying an edge from a shared borrow does not create an external
+// root. The insertion must therefore do the incremental barrier itself.
+// remember also requests a fresh traversal if a finalizer added the edge.
+#[inline]
+pub(crate) fn insert_edge(parent: Option<Slot>, target: Slot) {
+    remember(parent);
+    if incremental::active() {
+        incremental::shade(target);
+    }
+}
+
 #[inline]
 pub(crate) fn mark(slot: Slot) {
     if incremental::scanning() {

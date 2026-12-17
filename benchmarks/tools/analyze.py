@@ -106,25 +106,26 @@ def analyze(folder, suite, complete):
         assert [r["sample"] for r in runs] == list(range(len(runs)))
         output.append(dict(case=case, engine=engine, mode=policy, threshold=threshold, **stats(runs)))
     write_csv(folder / (suite + ".csv"), output)
-    if suite == "auto":
+    if suite in ("auto", "borrowed"):
         ratios = []
         for (engine, case, mode, threshold), runs in sorted(grouped.items()):
-            if engine == "old":
+            versus = ("optional" if engine == "optional-ref" else "new") if suite == "borrowed" else "old"
+            if engine == versus:
                 continue
-            base = grouped.get(("old", case, mode, threshold))
+            base = grouped.get((versus, case, mode, threshold))
             if not base:
                 continue
             pairs = [(old["ns"], new["ns"]) for old, new in zip(base, runs, strict=True)]
-            ratios.append(dict(case=case, engine=engine, versus="old", runs=len(runs), **paired(pairs)))
+            ratios.append(dict(case=case, engine=engine, versus=versus, runs=len(runs), **paired(pairs)))
         if ratios:
-            write_csv(folder / "speedups.csv", ratios)
+            write_csv(folder / ("speedups.csv" if suite == "auto" else "borrowed-speedups.csv"), ratios)
     print(suite, sum(map(len, grouped.values())), "runs validated against reference")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--folder", type=Path, default=Path("results"))
-    p.add_argument("--suites", nargs="+", default=["auto", "probes", "controlled", "threshold"])
+    p.add_argument("--suites", nargs="+", default=["auto", "probes", "controlled", "threshold", "borrowed"])
     p.add_argument("--subset", action="store_true")
     options = p.parse_args()
     for name in options.suites:

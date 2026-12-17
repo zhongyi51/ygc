@@ -107,11 +107,20 @@ fn vm(run: &mut Run, borrowed: bool) -> u32 {
 // application layout only; never conflate its timing with the Vec baseline.
 #[cfg(feature = "inline-edges")]
 type Edges = Option<[Gc<Node>; 4]>;
-#[cfg(not(feature = "inline-edges"))]
+#[cfg(not(any(feature = "inline-edges", feature = "optional-edges")))]
 type Edges = Vec<Gc<Node>>;
+#[cfg(feature = "optional-edges")]
+type Edges = [Option<Gc<Node>>; 4];
 
 fn edges(items: [Gc<Node>; 4]) -> Edges {
-    items.into()
+    #[cfg(feature = "optional-edges")]
+    {
+        items.map(Some)
+    }
+    #[cfg(not(feature = "optional-edges"))]
+    {
+        items.into()
+    }
 }
 
 #[derive(Trace, Finalize)]
@@ -135,7 +144,20 @@ fn link(src: &Node, index: usize, target: &Gc<Node>) {
     {
         src.edges.borrow_mut().as_mut().unwrap()[index] = target.clone();
     }
-    #[cfg(not(any(feature = "fast", feature = "inline-edges")))]
+    #[cfg(all(feature = "by-ref", not(feature = "optional-edges")))]
+    src.edges.set_edge(index, target);
+    #[cfg(all(feature = "by-ref", feature = "optional-edges"))]
+    src.edges.set_edge(index, Some(target));
+    #[cfg(all(not(feature = "by-ref"), feature = "optional-edges"))]
+    {
+        src.edges.borrow_mut()[index] = Some(target.clone());
+    }
+    #[cfg(not(any(
+        feature = "fast",
+        feature = "inline-edges",
+        feature = "optional-edges",
+        feature = "by-ref"
+    )))]
     {
         src.edges.borrow_mut()[index] = target.clone();
     }
@@ -150,7 +172,11 @@ fn walk(node: &Node, state: u32, hops: u32) -> u32 {
     let edges = node.edges.borrow();
     #[cfg(feature = "inline-edges")]
     let edges = edges.as_ref().unwrap();
-    walk(&edges[(value >> 30) as usize], value, hops - 1)
+    #[cfg(not(feature = "optional-edges"))]
+    let next = &edges[(value >> 30) as usize];
+    #[cfg(feature = "optional-edges")]
+    let next = edges[(value >> 30) as usize].as_ref().unwrap();
+    walk(next, value, hops - 1)
 }
 
 fn graph(run: &mut Run, write_mask: u32) -> u32 {
@@ -187,7 +213,14 @@ fn graph(run: &mut Run, write_mask: u32) -> u32 {
         let edges = v.edges.borrow();
         #[cfg(feature = "inline-edges")]
         let edges = edges.as_ref().unwrap();
-        sum ^= edges[3].id;
+        #[cfg(feature = "optional-edges")]
+        {
+            sum ^= edges[3].as_ref().unwrap().id;
+        }
+        #[cfg(not(feature = "optional-edges"))]
+        {
+            sum ^= edges[3].id;
+        }
     }
     sum
 }

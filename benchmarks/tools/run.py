@@ -24,6 +24,7 @@ CASES = {
     "swap": (4096, 8, 256),
 }
 ENGINES = ("old", "new", "fast", "sync", "old-array", "new-array", "go", "g1", "zgc", "v8")
+BORROW = ("new", "fast", "by-ref", "new-array", "optional", "optional-ref")
 CROSS = {"vm", "graph", "graph-hot", "graph-cold"}
 METRICS = ("minor", "major", "traced", "remembered", "pages", "remarks", "mark_ns",
            "finalize_ns", "sweep_ns", "reserved", "slices", "incremental")
@@ -43,6 +44,10 @@ def schedule(suite):
                     continue
                 if engine == "sync" and not (case.startswith("graph") or case == "retain"):
                     continue
+                yield engine, case, "auto", 0
+    elif suite == "borrowed":
+        for case in ("graph", "graph-cold", "graph-hot"):
+            for engine in BORROW:
                 yield engine, case, "auto", 0
     elif suite == "controlled":
         for case in ("vm", "graph", "graph-cold", "graph-hot"):
@@ -141,8 +146,8 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
     p.add_argument("--reps", type=int, default=9)
-    p.add_argument("--suite", choices=["auto", "probes", "controlled", "threshold"], default="auto")
-    p.add_argument("--engines", nargs="+", choices=ENGINES)
+    p.add_argument("--suite", choices=["auto", "probes", "controlled", "threshold", "borrowed"], default="auto")
+    p.add_argument("--engines", nargs="+", choices=sorted(set(ENGINES + BORROW)))
     p.add_argument("--cases", nargs="+", choices=CASES)
     p.add_argument("--quick", action="store_true")
     p.add_argument("--out", type=Path)

@@ -297,3 +297,42 @@ fn dedicated_pages_can_be_removed_in_any_order() {
     #[cfg(feature = "unstable-stats")]
     assert_eq!(ygc::metrics().reserved_bytes, 0);
 }
+
+#[test]
+fn borrowed_edges_in_vectors_arrays_and_optional_cells() {
+    let array = Gc::new(GcCell::new([const { None }; 8]));
+    let list = Gc::new(GcCell::new(Vec::<Gc<Item>>::new()));
+    let single = Gc::new(GcCell::new(None));
+    force_collect();
+    let target = Gc::new(Item(5));
+    list.push_ref(&target);
+    list.set_edge(0, &Gc::new(Item(6)));
+    array.set_edge(7, Some(&target));
+    single.set_edge(Some(&list.borrow()[0]));
+    drop(target);
+    collect_young();
+    assert_eq!(DROPPED.get(), 0);
+    assert_eq!(array.borrow()[7].as_ref().unwrap().0, 5);
+    assert_eq!(single.borrow().as_ref().unwrap().0, 6);
+    array.set_edge(7, None);
+    list.set_edge(0, single.borrow().as_ref().unwrap());
+    single.set_edge(None);
+    force_collect();
+    assert_eq!(DROPPED.get(), 1);
+    assert_eq!(list.borrow()[0].0, 6);
+    let local = GcCell::new(Vec::new());
+    local.push_ref(&list.borrow()[0]);
+    drop(list);
+    force_collect();
+    assert_eq!(local.borrow()[0].0, 6);
+    let target = Gc::new(Item(7));
+    local.set_edge(0, &target);
+    assert!(catch_unwind(AssertUnwindSafe(|| local.set_edge(0, &local.borrow()[0]))).is_err());
+    assert!(catch_unwind(AssertUnwindSafe(|| local.set_edge(10, &target))).is_err());
+    drop(target);
+    force_collect();
+    assert_eq!(DROPPED.get(), 2);
+    assert_eq!(local.into_inner()[0].0, 7);
+    force_collect();
+    assert_eq!(DROPPED.get(), 3);
+}

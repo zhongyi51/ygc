@@ -107,6 +107,9 @@ if __name__ == "__main__":
             rust(name, name)
         for name in ("old", "new"):
             rust(name + "-array", name + ",inline-edges")
+        rust("by-ref", "by-ref")
+        rust("optional", "optional-edges")
+        rust("optional-ref", "by-ref,optional-edges")
         if not args.rust_only:
             command("go", "build", "-o", "bin/go", "bench.go")
             command("javac", "-d", "bin", "Bench.java")

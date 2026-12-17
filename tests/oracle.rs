@@ -60,7 +60,7 @@ impl World {
         let b = &self.roots[j];
         let model = self.graph[a.id].as_mut().unwrap();
         let len = model.len();
-        match random.pick(13) {
+        match random.pick(15) {
             0..=2 => {
                 self.roots.swap_remove(i);
             }
@@ -109,6 +109,15 @@ impl World {
             11 => {
                 let ptr = Gc::into_raw(b.clone());
                 self.roots[i] = unsafe { Gc::from_raw(ptr) };
+            }
+            12 => {
+                a.edges.push_ref(b);
+                model.push(b.id);
+            }
+            13 if len > 0 => {
+                let k = random.pick(len);
+                a.edges.set_edge(k, b);
+                model[k] = b.id;
             }
             _ if n < 128 => self.roots.push(a.clone()),
             _ => {}

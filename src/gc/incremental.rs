@@ -4,7 +4,8 @@
 //! edge out of its owner first roots it (including GcCell write borrows).
 //! A zero-to-one root transition therefore makes the target gray before it
 //! could be hidden from the marker. Already-rooted targets were either in
-//! the snapshot or passed that same barrier. New allocations are excluded
+//! the snapshot or passed that same barrier. A targeted copy from &Gc
+//! directly shades its target on insertion. New allocations are excluded
 //! from the snapshot and may be collected by intervening nursery cycles.
 //!
 //! The two bitmaps and page queue here are independent of nursery marks

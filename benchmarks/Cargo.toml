@@ -12,6 +12,8 @@ new = ["dep:ygc"]
 old = ["dep:gc"]
 fast = ["new"]
 inline-edges = []
+by-ref = ["new"]
+optional-edges = ["new"]
 profile = ["ygc/profile"]
 instrumented = []
 
