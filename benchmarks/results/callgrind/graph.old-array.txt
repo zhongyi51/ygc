@@ -1,0 +1,77 @@
+--------------------------------------------------------------------------------
+Profile data file 'tmp/callgrind.graph.old-array' (creator: callgrind-3.24.0)
+--------------------------------------------------------------------------------
+I1 cache: 32768 B, 64 B, 8-way associative
+D1 cache: 49152 B, 64 B, 12-way associative
+LL cache: 33554432 B, 64 B, 16-way associative
+Timerange: Basic block 0 - 22022368
+Trigger: Program termination
+Profiled target:  bin/old-array graph 32768 512 0 auto (PID 130645, part 1)
+Events recorded:  Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+Events shown:     Ir Dr Dw D1mr D1mw
+Event sort order: Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+Thresholds:       95 0 0 0 0 0 0 0 0 0 0 0 0
+Include dirs:
+User annotated:
+Auto-annotation:  off
+
+--------------------------------------------------------------------------------
+Ir                  Dr                  Dw                  D1mr               D1mw
+--------------------------------------------------------------------------------
+99,688,266 (100.0%) 25,620,144 (100.0%) 15,738,526 (100.0%) 3,652,844 (100.0%) 438,777 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                  Dr                 Dw                 D1mr               D1mw              file:function
+--------------------------------------------------------------------------------
+11,273,448 (11.31%) 1,897,931 ( 7.41%) 1,184,998 ( 7.53%)    25,329 ( 0.69%)  67,832 (15.46%)  ???:0x00000000000a0fe0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+10,282,182 (10.31%) 2,825,460 (11.03%) 2,825,460 (17.95%)   129,616 ( 3.55%) 131,066 (29.87%)  gc-0.5.1/src/gc.rs:gc::gc::GcBox<T>::trace_inner'2 [bin/old-array]
+ 8,151,260 ( 8.18%)   242,922 ( 0.95%)    39,713 ( 0.25%)        45 ( 0.00%)      60 ( 0.01%)  gc-0.5.1/src/gc.rs:gc::gc::collect_garbage::mark [bin/old-array]
+ 6,592,194 ( 6.61%) 1,569,570 ( 6.13%)   941,742 ( 5.98%)         0                0           gc-0.5.1/src/lib.rs:gc::gc::GcBox<T>::trace_inner'2
+ 5,081,457 ( 5.10%) 1,475,256 ( 5.76%)   655,928 ( 4.17%)       110 ( 0.00%)      16 ( 0.00%)  ???:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,851,395 ( 3.86%)   983,571 ( 3.84%)   655,557 ( 4.17%)     7,388 ( 0.20%)      24 ( 0.01%)  ???:0x00000000000a02e0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,628,006 ( 3.64%)   619,823 ( 2.42%)   562,516 ( 3.57%)   100,773 ( 2.76%)  10,612 ( 2.42%)  ???:0x000000000009ebd0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,509,520 ( 3.52%)   901,540 ( 3.52%)   342,490 ( 2.18%)       288 ( 0.01%)       2 ( 0.00%)  ???:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,279,368 ( 3.29%)    95,745 ( 0.37%)    16,385 ( 0.10%)        14 ( 0.00%)       0           gc-0.5.1/src/lib.rs:ygc_bench::graph
+ 3,142,047 ( 3.15%) 2,107,835 ( 8.23%)         0          1,540,279 (42.17%)       .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:gc::gc::collect_garbage::mark
+ 2,555,904 ( 2.56%)   393,216 ( 1.53%)   360,448 ( 2.29%)         0               23 ( 0.01%)  src/main.rs:ygc_bench::walk'2 [bin/old-array]
+ 2,511,390 ( 2.52%) 2,511,390 ( 9.80%)         0          1,255,866 (34.38%)       .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:gc::gc::GcBox<T>::trace_inner'2
+ 2,462,208 ( 2.47%)    81,920 ( 0.32%)   360,448 ( 2.29%)        24 ( 0.00%)      18 ( 0.00%)  gc-0.5.1/src/gc.rs:ygc_bench::graph
+ 1,966,080 ( 1.97%)   163,840 ( 0.64%)         0                  0                0           gc-0.5.1/src/lib.rs:ygc_bench::walk'2
+ 1,540,926 ( 1.55%)   611,757 ( 2.39%)   147,197 ( 0.94%)    20,735 ( 0.57%)       0           ???:0x000000000009eaf0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 1,384,448 ( 1.39%)    65,536 ( 0.26%) 1,212,416 ( 7.70%)         0           16,406 ( 3.74%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::graph
+ 1,255,656 ( 1.26%)         0                  0                  0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mut_ptr.rs:gc::gc::GcBox<T>::trace_inner'2
+ 1,229,595 ( 1.23%)   491,776 ( 1.92%)   164,164 ( 1.04%)    42,960 ( 1.18%)       2 ( 0.00%)  gc-0.5.1/src/gc.rs:gc::gc::collect_garbage [bin/old-array]
+ 1,228,800 ( 1.23%)   245,760 ( 0.96%)   409,600 ( 2.60%)        40 ( 0.00%)      16 ( 0.00%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:gc::gc::insert_gcbox
+ 1,183,548 ( 1.19%) 1,180,397 ( 4.61%) 1,180,121 ( 7.50%)    18,458 ( 0.51%)  18,568 ( 4.23%)  ???:0x0000000000162880 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 1,009,152 ( 1.01%)    74,752 ( 0.29%)    37,376 ( 0.24%)         0                0           gc-0.5.1/src/lib.rs:ygc_bench::link
+   999,424 ( 1.00%)   966,656 ( 3.77%)         0            221,579 ( 6.07%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::graph
+   984,224 ( 0.99%)   491,744 ( 1.92%)   245,824 ( 1.56%)        46 ( 0.00%)       0           gc-0.5.1/src/gc.rs:gc::gc::insert_gcbox [bin/old-array]
+   983,085 ( 0.99%)   245,778 ( 0.96%)   163,858 ( 1.04%)     1,770 ( 0.05%)  81,555 (18.59%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:gc::gc::collect_garbage
+   966,656 ( 0.97%)   180,224 ( 0.70%)   704,512 ( 4.48%)         9 ( 0.00%)  39,333 ( 8.96%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/boxed.rs:ygc_bench::graph
+   948,053 ( 0.95%)   229,513 ( 0.90%)   184,903 ( 1.17%)     3,708 ( 0.10%)   8,201 ( 1.87%)  src/main.rs:ygc_bench::graph [bin/old-array]
+   938,624 ( 0.94%)         0                  0                  0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mut_ptr.rs:ygc_bench::graph
+   784,896 ( 0.79%)         0                  0                  0                0           gc-0.5.1/src/gc.rs:<core::option::Option<T> as gc::trace::Trace>::root
+   745,858 ( 0.75%)         0            392,592 ( 2.49%)         .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:gc::gc::collect_garbage::mark
+   737,280 ( 0.74%)   163,840 ( 0.64%)    81,920 ( 0.52%)    30,727 ( 0.84%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:gc::gc::collect_garbage
+   656,345 ( 0.66%)   164,054 ( 0.64%)   164,183 ( 1.04%)        82 ( 0.00%)      87 ( 0.02%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/vec/mod.rs:gc::gc::collect_garbage::mark
+   655,360 ( 0.66%)         0                  0                  0                0           gc-0.5.1/src/lib.rs:core::ptr::drop_in_place<ygc_bench::Node>
+   627,828 ( 0.63%)   313,914 ( 1.23%)         0                  0                0           gc-0.5.1/src/trace.rs:gc::gc::GcBox<T>::trace_inner'2
+   573,440 ( 0.58%)   491,520 ( 1.92%)         0              5,674 ( 0.16%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<ygc_bench::Node> [bin/old-array]
+   573,440 ( 0.58%)   245,760 ( 0.96%)         0                 23 ( 0.00%)       0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:gc::gc::insert_gcbox
+   560,640 ( 0.56%)   224,256 ( 0.88%)   186,880 ( 1.19%)         0                0           src/main.rs:ygc_bench::link [bin/old-array]
+   491,520 ( 0.49%)   491,520 ( 1.92%)         0             49,825 ( 1.36%)       .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::walk'2
+   491,520 ( 0.49%)         0            491,520 ( 3.12%)         0           61,281 (13.97%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:gc::gc::collect_garbage::mark
+   458,752 ( 0.46%)    65,536 ( 0.26%)    65,536 ( 0.42%)         0                0           src/main.rs:ygc_bench::walk [bin/old-array]
+   448,512 ( 0.45%)   336,384 ( 1.31%)         0                  1 ( 0.00%)       .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::link
+   448,512 ( 0.45%)         0            448,512 ( 2.85%)         0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::link
+   411,136 ( 0.41%)    37,376 ( 0.15%)         0                  0                0           gc-0.5.1/src/lib.rs:<core::option::Option<T> as gc::trace::Trace>::root
+   409,600 ( 0.41%)   163,840 ( 0.64%)         0             30,729 ( 0.84%)       .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/non_null.rs:gc::gc::collect_garbage
+   393,216 ( 0.39%)   196,608 ( 0.77%)         0            140,853 ( 3.86%)       .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc_bench::walk'2
+   393,216 ( 0.39%)    32,768 ( 0.13%)         0                  0                0           gc-0.5.1/src/lib.rs:ygc_bench::walk
+   327,680 ( 0.33%)   163,840 ( 0.64%)         0                  0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/option.rs:ygc_bench::walk'2
+   327,680 ( 0.33%)         0            327,680 ( 2.08%)         .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::walk'2
+   327,680 ( 0.33%)         .                  .                  .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mut_ptr.rs:gc::gc::collect_garbage::mark
+   313,914 ( 0.31%)         0            313,914 ( 1.99%)         .                .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:gc::gc::GcBox<T>::trace_inner'2
+   299,008 ( 0.30%)   299,008 ( 1.17%)         0             20,344 ( 0.56%)       .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:<core::option::Option<T> as gc::trace::Trace>::root
+   299,008 ( 0.30%)         0            299,008 ( 1.90%)         0                0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:<core::option::Option<T> as gc::trace::Trace>::root
+   268,800 ( 0.27%)   161,280 ( 0.63%)    53,760 ( 0.34%)         0                0           gc-0.5.1/src/trace.rs:<core::option::Option<T> as gc::trace::Trace>::root [bin/old-array]

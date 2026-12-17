@@ -1,4 +1,4 @@
-Source commit 3b51031ae7938307fbca59e95353c45c30f18002
+Source commit 97258654f1ddb9889edbf1051d8da7aefc547f4a
 Baseline version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1bd7fce06a0aabc277bd4605d94ad766841b88ab9c48f45bbef7ee3f14084dd3"
@@ -9,7 +9,7 @@ Core(s) per socket:                      5
 Socket(s):                               1
 CPU quota and period (cgroup v2) 400000 100000
 Allowed logical CPUs 0-4
-Timed processes pinned to CPU 2. RSS includes startup, three warm-ups, execution and cleanup.
+Timed processes pinned to CPU 2. Three warm-up rounds for auto, probes, controlled, threshold and borrowed.
 rustc 1.89.0 (29483883e 2025-08-04)
 binary: rustc
 commit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2
@@ -30,9 +30,10 @@ javac 21.0.13
 v24.22.3
 V8 13.6.233.17-node.63
 
-python3 tools/build.py --probes
-python3 tools/run.py --cpu 2 --suite auto --reps 11
-python3 tools/run.py --cpu 2 --suite probes --reps 7
-python3 tools/run.py --cpu 2 --suite controlled --reps 9
-python3 tools/run.py --cpu 2 --suite threshold --reps 7
-python3 tools/callgrind.py
+tools/reproduce.sh 2 tmp/verified
+
+After the full run, using the same binaries and CPU with a different shuffle seed:
+python3 tools/run.py --suite auto --seed 731927 --reps 15 --cpu 2 --out results/replication/auto.jsonl.gz
+python3 tools/analyze.py --folder results/replication --suites auto
+The primary timed process suite used seed 20261217. The degree suite used seed 749827.
+All raw results are included under results/. The report tools were updated after freezing the timed Rust sources.

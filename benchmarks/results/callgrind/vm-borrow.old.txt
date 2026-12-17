@@ -1,0 +1,65 @@
+--------------------------------------------------------------------------------
+Profile data file 'tmp/callgrind.vm-borrow.old' (creator: callgrind-3.24.0)
+--------------------------------------------------------------------------------
+I1 cache: 32768 B, 64 B, 8-way associative
+D1 cache: 49152 B, 64 B, 12-way associative
+LL cache: 33554432 B, 64 B, 16-way associative
+Timerange: Basic block 0 - 4455686
+Trigger: Program termination
+Profiled target:  bin/old vm-borrow 65536 512 0 auto (PID 130583, part 1)
+Events recorded:  Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+Events shown:     Ir Dr Dw D1mr D1mw
+Event sort order: Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+Thresholds:       95 0 0 0 0 0 0 0 0 0 0 0 0
+Include dirs:
+User annotated:
+Auto-annotation:  off
+
+--------------------------------------------------------------------------------
+Ir                  Dr                 Dw                 D1mr             D1mw
+--------------------------------------------------------------------------------
+18,141,545 (100.0%) 3,591,307 (100.0%) 1,843,599 (100.0%) 117,013 (100.0%) 12,799 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                 Dr                 Dw               D1mr            D1mw            file:function
+--------------------------------------------------------------------------------
+9,849,598 (54.29%) 1,686,575 (46.96%) 809,556 (43.91%)    174 ( 0.15%)     0           src/main.rs:ygc_bench::execute [bin/old]
+1,021,449 ( 5.63%)    56,070 ( 1.56%)  20,247 ( 1.10%)     35 ( 0.03%)    79 ( 0.62%)  gc-0.5.1/src/gc.rs:gc::gc::collect_garbage::mark [bin/old]
+1,001,955 ( 5.52%)   155,671 ( 4.33%)  83,854 ( 4.55%)  1,928 ( 1.65%)     0           src/main.rs:ygc_bench::vm [bin/old]
+  589,957 ( 3.25%)    65,536 ( 1.82%) 131,072 ( 7.11%)     34 ( 0.03%)     0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc_bench::vm
+  515,381 ( 2.84%)   149,512 ( 4.16%)  67,478 ( 3.66%)    812 ( 0.69%)     2 ( 0.02%)  ???:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  439,905 ( 2.42%)    99,981 ( 2.78%)  58,520 ( 3.17%)    842 ( 0.72%)   588 ( 4.59%)  ???:0x00000000000a0fe0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  376,933 ( 2.08%)    96,542 ( 2.69%)  64,085 ( 3.48%)    708 ( 0.61%)     4 ( 0.03%)  ???:0x00000000000a02e0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  349,437 ( 1.93%)   239,471 ( 6.67%)       0          84,540 (72.25%)     .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:gc::gc::collect_garbage::mark
+  344,898 ( 1.90%)    91,344 ( 2.54%)  45,370 ( 2.46%)    505 ( 0.43%)     2 ( 0.02%)  ???:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  269,852 ( 1.49%)         .                .               .              .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/num/uint_macros.rs:ygc_bench::execute
+  251,086 ( 1.38%)    77,352 ( 2.15%)  96,536 ( 5.24%)      0              0           src/main.rs:ygc_bench::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_bench::Frame>::trace [bin/old]
+  191,786 ( 1.06%)     6,023 ( 0.17%)       0               0              0           gc-0.5.1/src/lib.rs:ygc_bench::vm
+  134,827 ( 0.74%)    57,783 ( 1.61%)       0             938 ( 0.80%)     0           gc-0.5.1/src/lib.rs:<gc::GcCell<T> as gc::trace::Trace>::trace [bin/old]
+  131,379 ( 0.72%)    65,664 ( 1.83%)       0               0              0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/iter/range.rs:ygc_bench::vm
+  124,449 ( 0.69%)    49,629 ( 1.38%)  16,971 ( 0.92%)    970 ( 0.83%)     6 ( 0.05%)  gc-0.5.1/src/gc.rs:gc::gc::collect_garbage [bin/old]
+  122,880 ( 0.68%)    24,576 ( 0.68%)  40,960 ( 2.22%)      2 ( 0.00%)    26 ( 0.20%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:gc::gc::insert_gcbox
+  115,720 ( 0.64%)    38,599 ( 1.07%)       0               2 ( 0.00%)     0           gc-0.5.1/src/lib.rs:ygc_bench::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_bench::Frame>::trace
+  100,265 ( 0.55%)    49,523 ( 1.38%)  24,682 ( 1.34%)     74 ( 0.06%)     0           gc-0.5.1/src/gc.rs:gc::gc::insert_gcbox [bin/old]
+   98,534 ( 0.54%)    24,668 ( 0.69%)  16,476 ( 0.89%)    224 ( 0.19%) 2,064 (16.13%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:gc::gc::collect_garbage
+   96,613 ( 0.53%)    38,676 ( 1.08%)       0             739 ( 0.63%)     0           gc-0.5.1/src/trace.rs:ygc_bench::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_bench::Frame>::trace
+   96,536 ( 0.53%)         0           57,937 ( 3.14%)      .              .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:gc::gc::collect_garbage::mark
+   86,016 ( 0.47%)     8,192 ( 0.23%)  12,288 ( 0.67%)     35 ( 0.03%)     3 ( 0.02%)  gc-0.5.1/src/gc.rs:ygc_bench::vm
+   77,044 ( 0.42%)         0                0               0              0           gc-0.5.1/src/gc.rs:ygc_bench::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_bench::Frame>::trace
+   73,728 ( 0.41%)    16,384 ( 0.46%)   8,192 ( 0.44%)  2,928 ( 2.50%)     0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:gc::gc::collect_garbage
+   68,143 ( 0.38%)    16,960 ( 0.47%)  17,263 ( 0.94%)     68 ( 0.06%)    66 ( 0.52%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/vec/mod.rs:gc::gc::collect_garbage::mark
+   65,766 ( 0.36%)         0                0               0              0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cmp.rs:ygc_bench::vm
+   61,568 ( 0.34%)     4,096 ( 0.11%)  53,248 ( 2.89%)      0          1,639 (12.81%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/mem/mod.rs:ygc_bench::vm
+   61,440 ( 0.34%)     4,096 ( 0.11%)  53,248 ( 2.89%)      0            573 ( 4.48%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/alloc/src/boxed.rs:ygc_bench::vm
+   57,783 ( 0.32%)    38,522 ( 1.07%)       0               0              0           gc-0.5.1/src/trace.rs:<core::option::Option<T> as gc::trace::Trace>::trace [bin/old]
+   57,344 ( 0.32%)    24,576 ( 0.68%)       0              36 ( 0.03%)     0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:gc::gc::insert_gcbox
+   49,152 ( 0.27%)    32,768 ( 0.91%)       0           1,185 ( 1.01%)     0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<ygc_bench::Frame> [bin/old]
+   49,152 ( 0.27%)         0           49,152 ( 2.67%)      0          5,639 (44.06%)  /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/mod.rs:gc::gc::collect_garbage::mark
+   47,754 ( 0.26%)    15,704 ( 0.44%)   5,993 ( 0.33%)    289 ( 0.25%)     4 ( 0.03%)  ???:0x000000000000a220 [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+   45,056 ( 0.25%)    20,480 ( 0.57%)       0              12 ( 0.01%)     0           gc-0.5.1/src/trace.rs:ygc_bench::vm
+   44,976 ( 0.25%)     9,025 ( 0.25%)   4,357 ( 0.24%)    637 ( 0.54%)   464 ( 3.63%)  ???:0x000000000000e870 [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+   43,612 ( 0.24%)    11,786 ( 0.33%)   6,111 ( 0.33%)     11 ( 0.01%)     7 ( 0.05%)  ???:0x0000000000064ff0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   40,960 ( 0.23%)    16,384 ( 0.46%)       0             587 ( 0.50%)     .           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/ptr/non_null.rs:gc::gc::collect_garbage
+   40,718 ( 0.22%)    40,718 ( 1.13%)       0             194 ( 0.17%)     0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::vm
+   39,085 ( 0.22%)     6,768 ( 0.19%)   5,800 ( 0.31%)    232 ( 0.20%)     2 ( 0.02%)  ???:0x000000000009ebd0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   38,522 ( 0.21%)    38,522 ( 1.07%)       0          13,336 (11.40%)     0           /rustc/29483883eed69d5fb4db01964cdf2af4d86e9cb2/library/core/src/cell.rs:ygc_bench::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_bench::Frame>::trace

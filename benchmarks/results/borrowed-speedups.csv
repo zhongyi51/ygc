@@ -1,0 +1,16 @@
+case,engine,versus,runs,speedup,median_pair_ratio,low,high,wins
+graph,by-ref,new,11,0.92144,0.97722,0.85307,1.0951,5
+graph-cold,by-ref,new,11,0.9869,0.97138,0.69941,1.19911,4
+graph-hot,by-ref,new,11,1.01122,1.01588,0.86119,1.26357,7
+graph,fast,new,11,1.03226,1.00209,0.89431,1.08383,6
+graph-cold,fast,new,11,1.0777,1.11937,0.9726,1.13513,7
+graph-hot,fast,new,11,1.05717,1.07521,0.97582,1.29572,9
+graph,new-array,new,11,1.75912,1.66392,1.40692,1.84701,11
+graph-cold,new-array,new,11,1.71147,1.71147,1.53121,1.89157,11
+graph-hot,new-array,new,11,1.55452,1.63178,1.46822,1.92341,11
+graph,optional,new,11,1.39908,1.35815,1.11045,1.50672,10
+graph-cold,optional,new,11,1.35401,1.42056,1.15171,1.59165,10
+graph-hot,optional,new,11,1.40798,1.42899,1.36832,1.81612,11
+graph,optional-ref,optional,11,1.16148,1.11615,0.92842,1.37621,9
+graph-cold,optional-ref,optional,11,1.12249,1.06684,0.92824,1.38403,6
+graph-hot,optional-ref,optional,11,1.10281,1.06997,0.77594,1.13708,7

@@ -23,8 +23,8 @@ mkdir -p "$out"
     rustc --version --verbose
     cargo -V
     python3 -V
-    cc --version | head -1
-    ldd --version | head -1
+    cc --version | sed -n '1p'
+    ldd --version | sed -n '1p'
     valgrind --version
     go version
     java -version 2>&1
@@ -46,3 +46,8 @@ measure borrowed 11
 python3 tools/degree.py --cpu "$cpu" --reps 11 --folder "$out"
 python3 tools/analyze.py --folder "$out"
 python3 tools/callgrind.py --out "$out/callgrind"
+# Repeat default workloads in a different randomized order, keeping each run.
+python3 tools/run.py --suite auto --cpu "$cpu" --reps 15 --seed 731927 --out "$out/replication/auto.jsonl.gz"
+python3 tools/analyze.py --folder "$out/replication" --suites auto
+python3 tools/report.py --folder "$out" --out "$out/report.html"
+node tools/check-report.js "$out/report.html"

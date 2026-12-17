@@ -72,7 +72,8 @@ def paired(pairs):
         return median(t[0] for t in items) / median(t[1] for t in items)
 
     resampled = [ratio(rng.choices(pairs, k=len(pairs))) for _ in range(10000)]
-    return dict(speedup=ratio(pairs), low=quantile(resampled, .025),
+    return dict(speedup=ratio(pairs), median_pair_ratio=median(a / b for a, b in pairs),
+                low=quantile(resampled, .025),
                 high=quantile(resampled, .975), wins=sum(a > b for a, b in pairs))
 
 

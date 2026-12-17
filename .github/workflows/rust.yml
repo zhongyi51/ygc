@@ -7,13 +7,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo fmt --all --check
-      - run: cargo check --locked --lib --no-default-features
-      - run: cargo test --locked --workspace --features "derive serde unstable-stats unstable-config"
-      - run: cargo run --locked --manifest-path validation/renamed/Cargo.toml
+      - run: rustup toolchain install 1.89.0 --profile minimal --component clippy,rustfmt
+      - run: validation/check.sh
+        env:
+          RUSTUP_TOOLCHAIN: 1.89.0
+      - run: python3 validation/upstream.py
+      - name: Rust benchmark smoke test
+        working-directory: benchmarks
+        run: |
+          python3 tools/build.py --rust-only
+          python3 tools/run.py --suite auto --engines old new --cases vm graph --quick --reps 1 --out tmp/auto.jsonl.gz
+          python3 tools/analyze.py --suites auto --subset --folder tmp
   nightly:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install nightly --profile minimal
       - run: cargo +nightly test --locked --workspace --all-features
+      - run: python3 validation/upstream.py --nightly
+        env:
+          RUSTUP_TOOLCHAIN: nightly
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly-2025-09-15 --profile minimal --component miri,rust-src
+      - run: validation/miri.sh
+        env:
+          RUSTUP_TOOLCHAIN: nightly-2025-09-15

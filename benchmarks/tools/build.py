@@ -50,7 +50,10 @@ def probe_build():
         cwd=ROOT))
     upstream = Path(next(pkg["manifest_path"] for pkg in meta["packages"]
                          if pkg["name"] == "gc" and pkg["version"] == "0.5.1")).parent
-    with tempfile.TemporaryDirectory(prefix="ygc-probes-") as d:
+    # Keep temporary manifests under the workspace so an offline
+    # .cargo/config.toml supplied with a vendored archive is inherited.
+    (ROOT / "tmp").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="ygc-probes-", dir=ROOT / "tmp") as d:
         temp = Path(d)
         bench = temp / "bench"
         shutil.copytree(ROOT / "src", bench / "src")

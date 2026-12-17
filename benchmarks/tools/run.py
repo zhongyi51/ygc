@@ -146,6 +146,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
     p.add_argument("--reps", type=int, default=9)
+    p.add_argument("--seed", type=int, default=20261217)
     p.add_argument("--suite", choices=["auto", "probes", "controlled", "threshold", "borrowed"], default="auto")
     p.add_argument("--engines", nargs="+", choices=sorted(set(ENGINES + BORROW)))
     p.add_argument("--cases", nargs="+", choices=CASES)
@@ -154,7 +155,7 @@ if __name__ == "__main__":
     opt = p.parse_args()
     output = opt.out or Path("results", opt.suite + ".jsonl.gz")
     output.parent.mkdir(parents=True, exist_ok=True)
-    rng = random.Random(20261217)
+    rng = random.Random(opt.seed)
     jobs = [j for j in schedule(opt.suite) if (not opt.engines or j[0] in opt.engines)
             and (not opt.cases or j[1] in opt.cases)]
     assert jobs

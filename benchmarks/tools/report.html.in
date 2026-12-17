@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ygc · 性能与停顿</title>
+<style>
+:root{color-scheme:light dark;--paper:light-dark(#f7f8f6,#121b20);--ink:light-dark(#152e34,#e8f4ef);--soft:light-dark(#45616a,#b0c6c7);--line:light-dark(#cfdbda,#395056);--base:light-dark(#597c88,#8eadbd);--old:light-dark(#a16635,#e0ab73);--new:light-dark(#007563,#5ed3ad);--wash:color-mix(in srgb,var(--new) 8%,transparent)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1050px;margin:auto;padding:36px clamp(16px,5vw,64px) 64px}
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line);padding-bottom:16px;font-size:13px;color:var(--soft)}
+.brand{font:700 24px ui-monospace,monospace;color:var(--new);letter-spacing:-1px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.15;letter-spacing:-.04em;margin:36px 0 12px}
+h2{font-size:22px;line-height:1.3;margin:0 0 14px}
+h3{font-size:16px;margin:24px 0 10px}
+p{margin:8px 0 12px;color:var(--soft);max-width:78ch}
+.small,.note,footer{font-size:13px;color:var(--soft)}
+section{padding:28px 0;border-bottom:1px solid var(--line)}
+.controls{display:flex;flex-wrap:wrap;gap:16px;margin-top:25px}
+label{font-size:13px;color:var(--soft);display:grid;flex:1 1 200px;gap:5px}
+select{font:inherit;font-size:16px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:11px;min-width:0;width:100%}
+.switch{display:flex;flex-wrap:wrap;gap:8px}
+.switch button{border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;min-height:44px;padding:8px 14px;border-radius:24px}
+.switch button[aria-pressed="true"]{background:var(--ink);color:var(--paper);font-weight:600}
+input,select,button,summary{cursor:pointer}
+:focus-visible{outline:3px solid var(--new);outline-offset:3px}
+.bars{display:grid;gap:13px;margin:24px 0 16px}
+.bar{display:grid;grid-template-columns:150px 1fr 95px;align-items:center;column-gap:16px;font-size:15px}
+.bar b{text-align:right;font-weight:500}
+.track{height:18px;border-radius:3px;background:color-mix(in srgb,var(--base) 10%,transparent)}
+.track div{height:100%;border-radius:inherit;background:var(--base)}
+.new .track div{background:var(--new)}
+.old .track div{background:var(--old)}
+.new{color:var(--new);font-weight:650}
+.stat{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:16px 20px;margin:20px 0 12px;background:var(--wash);border-radius:10px}
+.stat strong{font-size:34px;letter-spacing:-.04em;line-height:1;color:var(--new)}
+.stat span{flex:1 1 280px;font-size:14px}
+.scroller{max-width:100%;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+th{font-weight:500;font-size:13px;color:var(--soft)}
+td:last-child,th:last-child{padding-right:0}
+tbody tr:last-child td{border:0}
+tbody tr:hover{background:var(--wash)}
+details{margin-top:14px}
+summary{font-weight:550;padding:10px 0}
+footer{padding-top:20px}
+.phase{display:flex;width:100%;height:21px;margin:12px 0;border-radius:4px;overflow:hidden}
+.keys{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.keys span:before{content:"";display:inline-block;vertical-align:middle;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--key)}
+@media(max-width:540px){main{padding-top:18px}.bar{grid-template-columns:1fr auto;gap:6px}.track{grid-area:2/1/3/3;height:12px}.stat{gap:10px}.stat strong{font-size:28px}.bars{gap:10px}td,th{padding:9px 5px;font-size:13px}}
+@media print{body{background:white;color:black}section{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><span class="brand">ygc</span><span id="source"></span></header>
+<h1>吞吐、长尾与内存</h1>
+<p>同一份字节码与对象图，六种运行时配置。每个进程固定在一个逻辑 CPU 上，三次预热，逐批记录耗时，最后校验计算结果。</p>
+<div class="controls">
+<label>负载<select id="case"><option value="graph">复杂图 · 每 8 次保留一次</option><option value="graph-hot">高频改边 · 每次保留</option><option value="graph-cold">低频改边 · 仅首次保留</option><option value="vm">闭包字节码解释器</option></select></label>
+<label>指标<select id="metric"><option value="median_ms">负载耗时 · ms</option><option value="batch_p99_us">批次 P99 · µs</option><option value="batch_max_us">每轮最慢批次 · µs</option><option value="rss_mib">峰值 RSS · MiB</option><option value="including_drain_ms">含末次主动清理 · ms</option></select></label>
+</div>
+<section>
+<div class="switch" id="series"><button id="original" type="button" aria-pressed="true">主实验</button><button id="replication" type="button" aria-pressed="false">独立复测</button></div>
+<h2 id="plotTitle" style="margin-top:20px"></h2>
+<div class="bars" id="bars"></div>
+<div class="stat" aria-live="polite" id="finding"></div>
+<p id="context" class="note"></p>
+<details><summary>每种配置的耗时范围和峰值内存</summary><div class="scroller" id="range"></div></details>
+</section>
+<section>
+<h2>Rust 应用层选择</h2>
+<p id="rustNote"></p>
+<div id="rust" class="scroller"></div>
+<p class="note">这一组随上方实验切换。改用内联数组或减少临时分配会改变实际工作量，不能把这部分收益归给收集器。</p>
+</section>
+<section>
+<h2>自动回收入口的暂停分布</h2>
+<p>独立探针组。旧版测整次回收，ygc 包括单独标记切片。分位数合并同一配置的全部入口，累计暂停按进程取中位。</p>
+<div id="pause" class="scroller"></div>
+<h3>ygc 各阶段累计时间</h3>
+<div id="phases"></div>
+<p class="note" id="counts"></p>
+<details><summary>查看其他运行时各自的暂停记录</summary>
+<p class="note">Go 为每个周期的 STW 总和，G1 取暂停日志，分代 ZGC 取各暂停阶段，V8 的精度约为 0.1 ms。这些数不包括所有并发工作和分配阻塞。跨语言比较请用批次延迟。</p>
+<div id="foreign" class="scroller"></div></details>
+</section>
+<section>
+<h2>每 512 次操作强制回收</h2>
+<p>固定 65,536 次操作。只收年轻代会把部分垃圾延后，需结合峰值内存和最后一次完整清理来看。</p>
+<div id="control" class="scroller"></div>
+</section>
+<section>
+<h2>单个节点的改边成本</h2>
+<p>改变向量长度，每次更新一个位置。计时期间没有分配或 GC。每列是每次更新耗时的中位数，单位为 ns。</p>
+<div id="degree" class="scroller"></div>
+<p class="note">“合并 32 次”与“整批借用”均使用 ygc。单边写入保留目标的原所有权，适合不需要旧边的更新。</p>
+</section>
+<section>
+<h2>初始分配预算的影响</h2>
+<p>旧版按存活量动态提高阈值。ygc 将预算用于两次年轻代处理之间。此表展示 ygc，单位依次为 KiB、ms、µs 和 MiB。</p>
+<div id="budget" class="scroller"></div>
+</section>
+<footer>Linux x86-64 · Rust 1.89 · Go 1.27.5 · OpenJDK 21.0.13 · Node 24.22.3<br>小规模合成负载，单核约束。解释器与图采用不同的操作次数，切换负载后不可直接比较总耗时。复现说明和原始记录随仓库提供。</footer>
+<noscript>请启用 JavaScript，或阅读仓库的 docs/performance.zh-CN.md。</noscript>
+</main>
+<script id="measurements" type="application/json">__YGC_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("measurements").textContent);
+const engines = ["old","new","go","g1","zgc","v8"];
+const labels = {old:"gc 0.5.1",new:"ygc",go:"Go",g1:"HotSpot G1",zgc:"分代 ZGC",v8:"Node / V8",sync:"ygc 同步标记",fast:"ygc 单边替换","new-array":"ygc 内联数组","old-array":"gc 内联数组"};
+const metrics = {median_ms:["负载耗时","ms"],batch_p99_us:["批次 P99","µs"],batch_max_us:["每轮最慢批次","µs"],rss_mib:["峰值 RSS","MiB"],including_drain_ms:["含末次主动清理","ms"]};
+let replicate = false;
+const fmt = (x,d=2) => x == null ? "—" : Number(x).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
+function tab(id,header,body){
+  const cells=(row,tag)=>row.map(x=>"<"+tag+">"+x+"</"+tag+">").join("");
+  $(id).innerHTML="<table><thead><tr>"+cells(header,"th")+"</tr></thead><tbody>"+body.map(row=>"<tr>"+cells(row,"td")+"</tr>").join("")+"</tbody></table>";
+}
+function update(){
+  const name=$("case").value;
+  const key=$("metric").value;
+  const [label,unit]=metrics[key];
+  const src=replicate?data.repeat:data.auto;
+  const scores=replicate?data.repeatSpeed:data.speedups;
+  const score=scores.find(x=>x.case===name && x.engine==="new");
+  const row=(e,c=name)=>src.find(r=>r.engine===e && r.case===c);
+  const auto=engines.map(e=>row(e));
+  const max=Math.max(...auto.map(r=>r[key]));
+  $("plotTitle").textContent=label+"（"+unit+"） · 越低越好";
+  $("bars").innerHTML=auto.map(r=>'<div class="bar '+r.engine+'"><span>'+labels[r.engine]+'</span><div class="track" aria-hidden="true"><div style="width:'+(100*r[key]/max)+'%"></div></div><b>'+fmt(r[key])+'</b></div>').join("");
+  const ratio=row("old")[key]/row("new")[key];
+  let detail=label+"的 gc 0.5.1 / ygc 比值";
+  if(key==="median_ms")detail="相同 Rust 写法的加速比。95% 重抽样区间 "+fmt(score.low)+"–"+fmt(score.high)+"×，"+score.wins+" / "+score.runs+" 轮 ygc 用时更少。";
+  $("finding").innerHTML="<strong>"+fmt(ratio)+"×</strong><span>"+detail+"</span>";
+  $("context").textContent=fmt(auto[0].operations,0)+" 次操作 · "+auto[0].runs+" 个独立进程的中位数。每批 512 次。批次分位数先在进程内计算，包含正常执行和调度。RSS 包括预热与运行时。";
+  tab("range",["配置","最短 ms","中位 ms","最长 ms","RSS MiB"],auto.map(r=>[labels[r.engine],fmt(r.min_ms),fmt(r.median_ms),fmt(r.max_ms),fmt(r.rss_mib)]));
+  const variants=name==="vm"?[["gc 原写法",row("old")],["ygc 原写法",row("new")],["gc 仅分配逃逸帧",row("old","vm-borrow")],["ygc 仅分配逃逸帧",row("new","vm-borrow")]]:["old","new","sync","fast","old-array","new-array"].map(e=>[labels[e],row(e)]);
+  $("rustNote").textContent=name==="vm"?"只为需缓存的 1/16 闭包分配环境，其余调用传递局部引用。":"常规实现用 Vec 存储四条边。替换一条边可使用 replace_at。已知度数时还可用内联数组去掉每节点的独立缓冲区。";
+  tab("rust",["写法","耗时 ms","批次 P99 µs","RSS MiB"],variants.map(([v,r])=>[v,fmt(r.median_ms),fmt(r.batch_p99_us),fmt(r.rss_mib)]));
+  const probes=data.probes.filter(r=>r.case===name);
+  const pauses=(id,list)=>tab(id,["配置","事件数","P50 µs","P95 µs","P99 µs","累计 ms"],list.map(e=>probes.find(r=>r.engine===e)).filter(Boolean).map(r=>[labels[r.engine],fmt(r.pause_samples,0),fmt(r.pause_p50_us),fmt(r.pause_p95_us),fmt(r.pause_p99_us),fmt(r.pause_total_ms)]));
+  pauses("pause",["old","sync","new"]);
+  pauses("foreign",["go","g1","zgc","v8"]);
+  const p=probes.find(r=>r.engine==="new");
+  const parts=[["标记",p.mark_ns,"var(--new)"],["终结与复标",p.finalize_ns,"var(--old)"],["清扫与析构",p.sweep_ns,"var(--base)"]];
+  const total=parts.reduce((s,a)=>s+a[1],0);
+  $("phases").innerHTML='<div class="phase" aria-hidden="true">'+parts.map(a=>'<div style="width:'+100*a[1]/total+'%;background:'+a[2]+'"></div>').join("")+'</div><div class="keys">'+parts.map(a=>'<span style="--key:'+a[2]+'">'+a[0]+" "+fmt(a[1]/1e6)+" ms</span>").join("")+'</div>';
+  $("counts").textContent=p.minor+" 次小回收，"+p.major+" 次大回收，其中 "+p.incremental+" 次通过增量标记完成。"+fmt(p.slices,0)+" 个标记切片，扫描 "+fmt(p.remembered,0)+" 个脏源（含重复）。各阶段独立取中位。";
+  tab("control",["策略","P50 µs","P99 µs","含末次清理 ms","RSS MiB"],data.controlled.filter(r=>r.case===name).map(r=>[labels[r.engine]+(r.mode==="young"?" 年轻代":" 全量"),fmt(r.pause_p50_us),fmt(r.pause_p99_us),fmt(r.including_drain_ms),fmt(r.rss_mib)]));
+  const budgets=data.threshold.filter(r=>r.engine==="new"&&r.case===name);
+  if(budgets.length)tab("budget",["预算 KiB","耗时 ms","批次 P99 µs","RSS MiB"],budgets.map(r=>[r.threshold/1024,fmt(r.median_ms),fmt(r.batch_p99_us),fmt(r.rss_mib)]));
+  else $("budget").textContent="低频改边未单独做阈值扫描。";
+}
+$("source").textContent="运行时 "+data.version+" · 单核对照实验";
+tab("degree",["边数","gc 逐次","ygc 逐次","合并 32 次","整批借用","set_edge"],data.degree.map(r=>[fmt(r.degree,0),...["old.single","new.single","new.batch32","new.once","new.borrowed"].map(m=>fmt(r[m]))]));
+$("case").addEventListener("change",update);
+$("metric").addEventListener("change",update);
+$("series").style.display=data.repeat?"flex":"none";
+for(const id of ["original","replication"]){
+  $(id).addEventListener("click",()=>{
+    replicate=id==="replication" && !!data.repeat;
+    $("original").setAttribute("aria-pressed",String(!replicate));
+    $("replication").setAttribute("aria-pressed",String(replicate));
+    update();
+  });
+}
+update();
+</script>
+</body>
+</html>

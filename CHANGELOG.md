@@ -1,6 +1,14 @@
-Changelog
+# ygc 0.1.0 (unreleased)
 
-# master
+Forked from rust-gc 0.5.1 (MPL-2.0). Upstream history follows.
+
+- Replaced the intrusive whole-heap list and recursive tracer with typed, non-moving pages, a remembered set, nursery collection and incremental old-generation marking.
+- Preserved automatic roots and the Trace / Finalize derive interface. Derive macros resolve Cargo package aliases and support recursive generic handles.
+- Added optional collection steps, phase metrics, targeted vector/array edits, and borrowed edge insertion. The serde feature now also supports GcCell.
+- Reworked finalization, resurrection, projected borrow guards, panic recovery and over-aligned allocations. Added reachability-model tests and cross-runtime benchmarks.
+- Requires Rust 1.89. Configuration thresholds now measure allocation since the last nursery cleanup. GcCell stores an extra owner pointer. Scope and trade-offs are documented in README.md.
+
+## Inherited rust-gc changelog
 
 # 0.4.0
 
