@@ -558,6 +558,7 @@ impl Heap {
                 bytes,
                 bytes - freed,
                 remembered,
+                traced,
                 self.metrics.survivor_bytes != 0,
             )
         } else {

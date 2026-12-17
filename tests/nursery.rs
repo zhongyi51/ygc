@@ -158,3 +158,24 @@ fn active_writer_stays_rooted_during_a_second_survival_test() {
     force_collect();
     assert_eq!(*host.borrow()[0], 8);
 }
+
+#[test]
+fn many_dirty_hosts_do_not_cause_a_second_scan_of_one_survivor() {
+    let (_table, host) = prepare(NurseryPolicy::Adaptive);
+    configure(|c| c.threshold = usize::MAX);
+    let hosts: Vec<Host> = (0..90).map(|_| Gc::new(GcCell::new(vec![]))).collect();
+    force_collect();
+    configure(|c| c.threshold = WINDOW * 16);
+    let child = Gc::new(42);
+    for h in &hosts {
+        h.push_ref(&child);
+    }
+    drop(child);
+    garbage(WINDOW);
+    assert_eq!(metrics().remembered_objects, 90);
+    assert_eq!(metrics().survivor_bytes, 0);
+    garbage(WINDOW);
+    assert_eq!(metrics().remembered_objects, 90);
+    assert_eq!(*hosts[0].borrow()[0], 42);
+    drop(host);
+}

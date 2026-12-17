@@ -47,6 +47,7 @@ impl Policy {
         bytes: usize,
         survivors: usize,
         remembered: usize,
+        traced: usize,
         already_aged: bool,
     ) -> bool {
         self.reset();
@@ -63,6 +64,11 @@ impl Policy {
         }
         // A tiny cohort can save at most a small fraction of a window,
         // yet would keep the entire remembered set for one extra pass.
+        if self.mode == NurseryPolicy::Adaptive && remembered > traced - remembered {
+            // More old sources than young visits: keeping the remembered
+            // set can be more expensive than the entire survivor set.
+            return false;
+        }
         let floor = if self.mode == NurseryPolicy::Adaptive {
             bytes / 64
         } else {
