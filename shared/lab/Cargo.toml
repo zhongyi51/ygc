@@ -12,6 +12,8 @@ default = ["shared"]
 sampler = []
 # Optional fixed-rate sweep. The primary study uses its original period.
 arrivals = []
+# GNU/Linux only. Extra diagnostics after the last window, never in the library.
+trim = []
 shared = ["dep:ys"]
 local = ["dep:ygc"]
 upstream = ["dep:gc"]

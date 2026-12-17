@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+import statistics
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 import arrivals
 import large
 import replicate
+import retention
 import steady
 from analyze import KEY, aggregate, check_groups, comparisons, grouped, read_gz, write_table
 from measure import Job
@@ -133,6 +135,37 @@ def check_windows(path):
     print("steady", len(rows), "processes", total, "reclaimed")
 
 
+def check_retention(path):
+    with (path / "observations.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    with (path / "summary.csv").open() as f:
+        summaries = list(csv.DictReader(f))
+    engines = set(retention.ENGINES)
+    assert {r["engine"] for r in summaries} == engines and len(summaries) == len(engines)
+    assert len(rows) == 5 * len(engines)
+    assert {(int(r["rep"]), int(r["index"])) for r in rows} == {
+        (rep, i) for rep in range(5) for i in range(len(engines))
+    }
+    case = retention.CASE
+    count = steady.COUNTS[case]
+    records = (allocations(case, count, steady.TASKS, False) + steady.TASKS) * 128
+    for r in rows:
+        assert r["case"] == case and int(r["windows"]) == 128 and int(r["seed"]) == 49334
+        assert int(r["records"]) == records and int(r["remaining"]) == 0
+        assert int(r["trim_success"]) in (0, 1) and float(r["trim_ms"]) > 0
+        delta = float(r["before_rss_mib"]) - float(r["after_rss_mib"])
+        assert abs(float(r["released_mib"]) - delta) < 2e-7
+    for result in summaries:
+        subset = [r for r in rows if r["engine"] == result["engine"]]
+        assert len(subset) == int(result["reps"]) == 5
+        assert {int(r["rep"]) for r in subset} == set(range(5))
+        assert int(result["trim_successes"]) == sum(int(r["trim_success"]) for r in subset)
+        for field in result:
+            if field.endswith(("_mib", "_ms")):
+                assert float(result[field]) == statistics.median(float(r[field]) for r in subset)
+    print("retention", len(rows), "processes", len(rows) * records, "reclaimed")
+
+
 def check_profiles(path):
     with (path / "threads.csv").open() as f:
         roles = {(r["case"], r["role"]): int(r["samples"]) for r in csv.DictReader(f)}
@@ -166,6 +199,7 @@ def main():
         == 9602
     )
     check_windows(args.folder / "steady")
+    check_retention(args.folder / "retention")
     check_profiles(args.folder / "profile")
 
 

@@ -97,4 +97,43 @@ async fn pressure_wakes_fifo_without_delaying_full_requests() {
         (4098, 4098, 0, 0)
     );
     assert_eq!(s.paced, 128);
+
+    // Repeat at ordinary pressure (between the low and high thresholds).
+    // No explicit collection this time to take care of remaining waiters.
+    let (entered, resume) = pause_next();
+    let mut start = Box::pin(collect_async());
+    assert!(start.as_mut().poll(&mut cx).is_pending());
+    entered.recv_timeout(TIMEOUT).unwrap();
+    while stats().pending_bytes < 1200 {
+        drop(Gc::new(1u64));
+    }
+    let (busy, finish) = pause_next();
+    assert!(stats().pending_bytes < 2048);
+    let (notify, received) = mpsc::channel();
+    let mut waiters = Vec::new();
+    for i in 0..17 {
+        let mut future = Box::pin(ygc_shared::pace());
+        let waker = Waker::from(Arc::new(Record(i, notify.clone())));
+        assert!(future
+            .as_mut()
+            .poll(&mut Context::from_waker(&waker))
+            .is_pending());
+        waiters.push(future);
+    }
+    resume.send(()).unwrap();
+    busy.recv_timeout(TIMEOUT).unwrap();
+    assert_eq!(start.await.reclaimed, 1);
+    assert_eq!(received.try_iter().collect::<Vec<_>>(), [0, 1, 2, 3]);
+    finish.send(()).unwrap();
+    tokio::time::timeout(TIMEOUT, async {
+        for future in waiters {
+            assert!(future.await);
+        }
+    })
+    .await
+    .unwrap();
+    collect_async().await;
+    let s = stats();
+    assert_eq!(s.allocated, s.reclaimed);
+    assert_eq!((s.live, s.drop_panics, s.paced), (0, 0, 145));
 }

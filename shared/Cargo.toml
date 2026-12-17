@@ -31,3 +31,7 @@ required-features = ["derive", "tokio"]
 [[example]]
 name = "borrowed_vm"
 required-features = ["derive"]
+
+[[example]]
+name = "bounded_service"
+required-features = ["derive", "tokio"]

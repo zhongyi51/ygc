@@ -18,6 +18,7 @@ cargo test --locked --workspace --release --all-features
 cargo test --locked --manifest-path lab/Cargo.toml --example large
 RUSTDOCFLAGS="-Dwarnings" cargo doc --locked --workspace --all-features --no-deps
 cargo run --locked --features tokio --example async_graph
+cargo run --locked --features tokio --example bounded_service
 cargo run --locked --example borrowed_vm
 python3 tools/check_derive.py
 python3 tools/check_consumer.py

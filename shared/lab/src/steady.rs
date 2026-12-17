@@ -51,6 +51,44 @@ fn memory() -> (u64, u64) {
     (field("VmRSS:"), field("VmHWM:"))
 }
 
+#[cfg(all(feature = "trim", target_os = "linux", target_env = "gnu"))]
+fn inspect_allocator() {
+    // Only in the separate glibc diagnostic build. Read the mapping totals
+    // rather than comparing approximate process-wide VmRSS counters.
+    fn snapshot(label: &str) {
+        let text = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
+        let field = |key: &str| {
+            text.lines()
+                .find_map(|row| row.strip_prefix(key))
+                .unwrap()
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .parse::<usize>()
+                .unwrap()
+        };
+        // SAFETY: glibc 2.33+ returns process allocator statistics by value.
+        let info = unsafe { libc::mallinfo2() };
+        eprintln!(
+            "{label} {} {} {} {} {} {}",
+            field("Rss:"),
+            field("Anonymous:"),
+            info.arena,
+            info.uordblks,
+            info.fordblks,
+            info.hblkhd
+        );
+    }
+    snapshot("BEFORE");
+    let start = Instant::now();
+    // SAFETY: ask glibc to return free pages after all requests and the
+    // explicit collection completed. Live allocations remain untouched.
+    let result = unsafe { libc::malloc_trim(0) };
+    let elapsed = start.elapsed();
+    snapshot("AFTER");
+    eprintln!("TRIM {result} {}", elapsed.as_nanos());
+}
+
 fn report(window: usize, drained: bool, start: Instant, sum: u32) {
     let s = stats();
     let (rss, peak) = memory();
@@ -137,4 +175,6 @@ async fn main() {
     drop(shared);
     collect_async().await;
     report(windows, true, start, reference.unwrap());
+    #[cfg(all(feature = "trim", target_os = "linux", target_env = "gnu"))]
+    inspect_allocator();
 }
