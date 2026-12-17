@@ -6,11 +6,15 @@ out=$1
 many=$2
 one=$3
 shift 3
+if (( $# == 0 ));then set -- tokio share service isolation sync one scale pressure;fi
+seed=${SEED:-20261218}
 mkdir -p "$out"
 {
     echo "Runtime and harness revision"
     git rev-parse HEAD 2>/dev/null || echo "source archive"
     echo "CPU sets $many / $one"
+    echo "Order seed $seed, suites $*, reps ${REPS:-15 or 11}"
+    date -u +"%Y-%m-%d %H:%M:%S UTC"
     uname -rm
     LC_ALL=C lscpu | grep -E 'Model name|Thread\(s\)|Socket\(s\)|Core\(s\)' || true
     if test -r /sys/fs/cgroup/cpu.max; then cat /sys/fs/cgroup/cpu.max; fi
@@ -28,7 +32,6 @@ mkdir -p "$out"
     valgrind --version || true
     sha256sum lab/target/bin/* lab/Cargo.lock Cargo.lock
 } >"$out/environment.txt"
-if (( $# == 0 ));then set -- tokio share sync one scale pressure isolation service;fi
 for suite; do
     cpus=$many
     reps=15
@@ -36,5 +39,5 @@ for suite; do
         one) cpus=$one; reps=11;;
         scale|pressure|isolation|service) reps=11;;
     esac
-    python3 tools/measure.py "$suite" --seed "${SEED:-20261217}" --cpus "$cpus" --out "$out/$suite.jsonl.gz" --reps "${REPS:-$reps}"
+    python3 tools/measure.py "$suite" --seed "$seed" --cpus "$cpus" --out "$out/$suite.jsonl.gz" --reps "${REPS:-$reps}"
 done

@@ -1,20 +1,30 @@
 #!/usr/bin/env python3
 """Aggregate whole processes. Paired uncertainty uses an exact bootstrap CDF."""
+
 import argparse
 import csv
-from collections import Counter, defaultdict
-from functools import lru_cache
 import gzip
 import json
 import math
-from pathlib import Path
 import random
 import statistics
+from collections import Counter, defaultdict
+from functools import lru_cache
+from pathlib import Path
+
 from measure import PROFILES, SERIES, Job, jobs, verify
 
 KEY = tuple(Job.__dataclass_fields__)
-FIELDS = ("total_ms", "cpu_ms", "rss_mib", "batch_p99_us", "round_p99_us",
-          "queue_p99_us", "deadline_p99_us", "drain_ms")
+FIELDS = (
+    "total_ms",
+    "cpu_ms",
+    "rss_mib",
+    "batch_p99_us",
+    "round_p99_us",
+    "queue_p99_us",
+    "deadline_p99_us",
+    "drain_ms",
+)
 PCTS = (("p50", 500), ("p95", 950), ("p99", 990), ("p999", 999), ("max", 1000))
 
 
@@ -22,46 +32,50 @@ def quantiles(values):
     ordered = sorted(values)
     n = len(ordered)
     assert n > 0
-    return {key: ordered[(n*p + 999)//1000 - 1] / 1000 for key, p in PCTS}
+    return {key: ordered[(n * p + 999) // 1000 - 1] / 1000 for key, p in PCTS}
 
 
 def summarize(row):
     record = {k: v for k, v in row.items() if k != "samples"}
     for field in ("wall", "drain", "cpu", "active", "gc", "publish", "scan", "mark", "sweep"):
         if field + "_ns" in row:
-            record[field + "_ms"] = row[field + "_ns"]/1e6
-    total = (row["wall_ns"] + row["drain_ns"])/1e6
-    record.update(total_ms=total, mops=row["count"]/total/1000, rss_mib=row["rss_kib"]/1024,
-                  drain_pct=100*record["drain_ms"]/total)
+            record[field + "_ms"] = row[field + "_ns"] / 1e6
+    total = (row["wall_ns"] + row["drain_ns"]) / 1e6
+    record.update(
+        total_ms=total,
+        mops=row["count"] / total / 1000,
+        rss_mib=row["rss_kib"] / 1024,
+        drain_pct=100 * record["drain_ms"] / total,
+    )
     if "moves" in row:
-        record["migration_pct"] = 100*row["moves"]*row["batch_size"]/row["count"]
-        record["avg_cores"] = record["cpu_ms"]/total
+        record["migration_pct"] = 100 * row["moves"] * row["batch_size"] / row["count"]
+        record["avg_cores"] = record["cpu_ms"] / total
     if row.get("sent"):
-        record["remote_pct"] = 100*row["remote"]/row["sent"]
+        record["remote_pct"] = 100 * row["remote"] / row["sent"]
     if row.get("exchanges"):
-        record["cross_lane_pct"] = 100*row["cross_lane"]/row["exchanges"]
+        record["cross_lane_pct"] = 100 * row["cross_lane"] / row["exchanges"]
     if "pending_bytes" in row:
         if "max_slice_ns" in row:
-            record["max_slice_us"] = row["max_slice_ns"]/1000
-        record["pending_mib"] = row["pending_bytes"]/(1 << 20)
-        record["allocated_mib"] = row["reclaimed_bytes"]/(1 << 20)
-        record["allocations_per_op"] = row["reclaimed"]/row["count"]
+            record["max_slice_us"] = row["max_slice_ns"] / 1000
+        record["pending_mib"] = row["pending_bytes"] / (1 << 20)
+        record["allocated_mib"] = row["reclaimed_bytes"] / (1 << 20)
+        record["allocations_per_op"] = row["reclaimed"] / row["count"]
         if row["reclaimed"]:
-            record["examined_per_alloc"] = row["examined"]/row["reclaimed"]
+            record["examined_per_alloc"] = row["examined"] / row["reclaimed"]
         phases = ("publish", "scan", "mark", "sweep")
-        duration = sum(record[x+"_ns"] for x in phases)
+        duration = sum(record[x + "_ns"] for x in phases)
         if duration:
             for key in phases:
-                record[key+"_pct"] = 100*record[key+"_ns"]/duration
+                record[key + "_pct"] = 100 * record[key + "_ns"] / duration
     for name, samples in row["samples"].items():
         assert name in SERIES and samples
-        record[name+"_n"] = len(samples)
+        record[name + "_n"] = len(samples)
         for key, value in quantiles(samples).items():
             record[f"{name}_{key}_us"] = value
         if name in ("round", "deadline", "queue", "batch"):
-            record[f"{name}_gt1ms_pct"] = 100 * sum(x > 1_000_000 for x in samples)/len(samples)
+            record[f"{name}_gt1ms_pct"] = 100 * sum(x > 1_000_000 for x in samples) / len(samples)
         if name == "deadline" and row["suite"] == "service":
-            record["deadline_gt10ms_pct"] = 100 * sum(x > 10_000_000 for x in samples)/len(samples)
+            record["deadline_gt10ms_pct"] = 100 * sum(x > 10_000_000 for x in samples) / len(samples)
     return record
 
 
@@ -78,12 +92,14 @@ def ranks(n):
     Compare exact integers to avoid rounding the 2.5% and 97.5% tails.
     """
     assert n > 0 and n % 2 == 1
+
     def at(p):
-        for i in range(1, n+1):
-            num = sum(math.comb(n, k)*i**k*(n-i)**(n-k) for k in range(n//2+1, n+1))
-            if num*40 >= p*n**n:
-                return i-1
+        for i in range(1, n + 1):
+            num = sum(math.comb(n, k) * i**k * (n - i) ** (n - k) for k in range(n // 2 + 1, n + 1))
+            if num * 40 >= p * n**n:
+                return i - 1
         raise AssertionError
+
     return at(1), at(39)
 
 
@@ -139,27 +155,32 @@ def label(row):
 def comparisons(groups):
     # Explicit comparisons within one randomized block. Each complete
     # process is one observation, even if millions of values were timed.
-    by_scenario = {(r["suite"], label(r)): rows for rows in groups.values()
-                   for r in [next(iter(rows.values()))]}
+    by_scenario = {
+        (r["suite"], label(r)): rows for rows in groups.values() for r in [next(iter(rows.values()))]
+    }
     assert len(by_scenario) == len(groups)
     for (suite, test), after in sorted(by_scenario.items()):
         row = next(iter(after.values()))
         refs = []
+
         def add(**changes):
             refs.append(label(dict(row, **changes)))
+
         for name in ("gc", "tls", "inline", "bg", "budget", "dual", "sliced", "paced-slice"):
             add(engine=name)
         if row["mode"] == "multi":
             add(mode="local", workers=1, engine="tls")
             add(mode="local", workers=1)
         if suite == "isolation":
-            add(mode="shards",engine="tls")
-            add(mode="shards",engine="tls",workers=4)
+            add(mode="shards", engine="tls")
+            add(mode="shards", engine="tls", workers=4)
         if suite == "scale":
             add(workers=1)
         if suite == "pressure":
             add(limit_kib=4096)
             add(engine="bg", limit_kib=4096)
+        if row["case"] in ("graph-inline", "graph-hot-inline"):
+            add(case=row["case"].removesuffix("-inline"))
         if row["case"] in ("hub-inline", "hub-frozen"):
             add(case="hub")
             add(case="hub-inline")
@@ -178,13 +199,16 @@ def comparisons(groups):
                     continue
                 # For different workloads, normalize throughput and CPU
                 # but retain absolute latency per equally sized batch.
-                values = [after[i][field]/before[i][field] *
-                          (before[i]["count"]/after[i]["count"] if field in ("total_ms","cpu_ms") else 1)
-                          for i in sorted(after)]
+                values = [
+                    after[i][field]
+                    / before[i][field]
+                    * (before[i]["count"] / after[i]["count"] if field in ("total_ms", "cpu_ms") else 1)
+                    for i in sorted(after)
+                ]
                 low, high = interval(values)
-                output[field+"_ratio"] = median(values)
-                output[field+"_lo"] = low
-                output[field+"_hi"] = high
+                output[field + "_ratio"] = median(values)
+                output[field + "_lo"] = low
+                output[field + "_hi"] = high
             yield output
 
 
@@ -206,7 +230,7 @@ def read_gz(path):
 
 def process_raw(folder, suites, check):
     for suite in suites:
-        path = folder/f"{suite}.jsonl.gz"
+        path = folder / f"{suite}.jsonl.gz"
         print(f"verify {suite}", flush=True)
         for record in read_gz(path):
             assert record["suite"] == suite
@@ -223,7 +247,9 @@ def check_groups(group_map, published):
         assert len({(r["cpus"], r["seed"], r["quick"]) for r in sample.values()}) == 1
         if published:
             assert not any(x["quick"] for x in sample.values())
-            assert len(sample) == (11 if job.suite in {"one", "scale", "pressure", "isolation", "service"} else 15)
+            assert len(sample) == (
+                11 if job.suite in {"one", "scale", "pressure", "isolation", "service"} else 15
+            )
     if published:
         assert set(schedules) == set(PROFILES)
         for suite, found in schedules.items():
@@ -245,16 +271,16 @@ def main():
     assert __debug__, "verification requires Python assertions"
     args.out.mkdir(parents=True, exist_ok=True)
     if args.from_processes:
-        processes = list(read_gz(args.folder/"processes.jsonl.gz"))
+        processes = list(read_gz(args.folder / "processes.jsonl.gz"))
     else:
         processes = list(process_raw(args.folder, args.suites, True))
-        with gzip.open(args.out/"processes.jsonl.gz", "wt", compresslevel=7) as f:
+        with gzip.open(args.out / "processes.jsonl.gz", "wt", compresslevel=7) as f:
             for record in processes:
-                f.write(json.dumps(record, separators=(",", ":"))+"\n")
+                f.write(json.dumps(record, separators=(",", ":")) + "\n")
     group_map = grouped(processes)
     check_groups(group_map, args.published)
-    write_table(args.out/"summary.csv", aggregate(group_map))
-    write_table(args.out/"paired.csv", comparisons(group_map))
+    write_table(args.out / "summary.csv", aggregate(group_map))
+    write_table(args.out / "paired.csv", comparisons(group_map))
     print(f"{len(group_map)} groups | {len(processes)} fresh processes")
 
 

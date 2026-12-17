@@ -5,6 +5,7 @@ use super::heap::Finalize;
 use super::heap::{Gc, GcCell, Trace};
 use std::hint::black_box;
 mod hub;
+mod inline;
 pub use hub::{Shared, Transfers};
 #[cfg(feature = "shared")]
 mod once;
@@ -222,6 +223,7 @@ fn ast_step(root: &Ast, i: u32, sum: u32) -> u32 {
 enum Work {
     Vm(Vm),
     Graph(Graph),
+    Compact(inline::Compact),
     Ast(Gc<Ast>),
     Hub(Shared),
     #[cfg(feature = "shared")]
@@ -246,6 +248,10 @@ impl Lane {
             "vm-once" | "vm-borrow-once" => {
                 Work::Single(once::Single::new(name == "vm-borrow-once", seed))
             }
+            "graph-inline" | "graph-hot-inline" => Work::Compact(inline::Compact::new(
+                n,
+                if name == "graph-inline" { 7 } else { 0 },
+            )),
             "graph" | "graph-hot" | "graph-cold" => Work::Graph(Graph::new(
                 n,
                 match name {
@@ -297,6 +303,12 @@ impl Lane {
                     sum = vm.step(i, r, sum);
                 }
             }
+            Work::Compact(g) => {
+                for i in start..end {
+                    r = next(r);
+                    sum = g.step(i, r, sum);
+                }
+            }
             Work::Graph(g) => {
                 for i in start..end {
                     r = next(r);
@@ -314,6 +326,7 @@ impl Lane {
     pub fn borrow_value(&self) -> &u32 {
         match &self.work {
             Work::Vm(vm) => &vm.slots[vm.first].as_ref().unwrap().binding,
+            Work::Compact(g) => g.borrow_value(self.r),
             Work::Graph(g) => &g.table[(self.r as usize) & g.mask].id,
             Work::Ast(ast) => &ast.id,
             Work::Hub(shared) => match shared {
@@ -335,6 +348,7 @@ impl Lane {
                     sum ^= env.binding;
                 }
             }
+            Work::Compact(g) => sum = g.finish(sum),
             Work::Graph(g) => {
                 for node in &g.table {
                     sum ^= node.edges.borrow()[3].id;

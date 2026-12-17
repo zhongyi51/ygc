@@ -83,7 +83,7 @@ pub(super) fn measure(p: &Params) {
     assert!(p.tasks as usize % p.threads == 0 && p.no_probe);
     assert!(matches!(
         p.case.as_str(),
-        "vm" | "vm-borrow" | "graph" | "graph-hot"
+        "vm" | "vm-borrow" | "graph" | "graph-hot" | "graph-inline" | "graph-hot-inline"
     ));
     let ready = Arc::new(Barrier::new(p.threads + p.tasks as usize));
     let gates = Gate::new(p.threads + 1);
