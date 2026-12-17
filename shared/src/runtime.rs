@@ -1,10 +1,12 @@
-//! Publication and scheduling. Allocation takes one short shard lock.
+//! Publication and scheduling. Fast allocation publishes an initialized prefix.
 //! One serialized marker per cohort, no rendezvous of mutators and no scan
 //! of native stacks, thread locals, async frames or runtime queues.
 use crate::collector::{Generation, Heap, Report, Slicing};
 use crate::pool;
-use crate::raw::{Gc, Owner};
-use crate::Trace;
+use crate::raw::Owner;
+mod publish;
+pub(crate) use publish::publish;
+use publish::Shard;
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -110,20 +112,6 @@ struct Metrics {
 }
 
 #[derive(Default)]
-struct Buffer {
-    cache: pool::Cache,
-    entries: Vec<Owner>,
-    bytes: usize,
-}
-
-#[derive(Default)]
-#[repr(align(128))]
-struct Shard {
-    buffer: Mutex<Buffer>,
-    pending: AtomicUsize,
-}
-
-#[derive(Default)]
 struct State {
     heap: Heap,
     spare: Vec<Owner>,
@@ -158,7 +146,7 @@ impl Batch {
 
 struct Runtime {
     config: Config,
-    shards: [Shard; SHARDS],
+    shards: [Shard; SHARDS + 1],
     heap: Mutex<State>,
     metrics: Mutex<Metrics>,
     batch: Mutex<Batch>,
@@ -167,10 +155,10 @@ struct Runtime {
 }
 
 static GLOBAL: OnceLock<Runtime> = OnceLock::new();
-static NEXT: AtomicUsize = AtomicUsize::new(0);
+
 static PACED: AtomicUsize = AtomicUsize::new(0);
 thread_local! {
-    static SHARD:usize = NEXT.fetch_add(1,Relaxed)%SHARDS;
+
     #[cfg(feature="tokio")]
     static ACTIVITY:Cell<u64>=const{Cell::new(0)};
     static COLLECTING:Cell<bool> = const { Cell::new(false) };
@@ -213,8 +201,8 @@ impl Runtime {
     fn pending(&self) -> usize {
         self.shards
             .iter()
-            .map(|shard| shard.pending.load(Relaxed))
-            .sum::<usize>()
+            .map(Shard::pending)
+            .fold(0usize, usize::saturating_add)
             .saturating_add(self.in_flight.load(Relaxed))
     }
 
@@ -356,16 +344,9 @@ impl Runtime {
         // Each remaining handle in staged is an outside root for this pass.
         if staged.is_empty() || !bounded {
             for shard in &self.shards {
-                let mut buffer = shard.buffer.lock().unwrap();
-                if buffer.entries.is_empty() {
+                if !shard.drain(spare, staged_bytes, &self.in_flight) {
                     continue;
                 }
-                std::mem::swap(spare, &mut buffer.entries);
-                *staged_bytes += std::mem::take(&mut buffer.bytes);
-                // Transfer pressure before clearing this shard's debt.
-                self.in_flight.store(*staged_bytes, Relaxed);
-                shard.pending.store(0, Relaxed);
-                drop(buffer);
                 if staged.is_empty() {
                     std::mem::swap(staged, spare);
                 } else {
@@ -421,7 +402,7 @@ impl Runtime {
                 || self
                     .shards
                     .iter()
-                    .any(|s| s.pending.load(Relaxed) >= self.config.nursery_bytes))
+                    .any(|s| s.pending() >= self.config.nursery_bytes))
         {
             self.batch.lock().unwrap().pending = true;
         }
@@ -537,28 +518,6 @@ pub fn configure(config: Config) -> Result<(), Config> {
         return Err(config);
     }
     GLOBAL.set(Runtime::new(config)).map_err(|_| config)
-}
-
-#[inline]
-pub(crate) fn publish<T: Trace>(value: T) -> Gc<T> {
-    let runtime = Runtime::global();
-    let shard = &runtime.shards[SHARD.with(|index| *index)];
-    let mut buffer = shard.buffer.lock().unwrap();
-    let (gc, owner) = Gc::allocate(value, &mut buffer.cache);
-    #[cfg(feature = "tokio")]
-    ACTIVITY.set(ACTIVITY.get().wrapping_add(1));
-    let old = buffer.bytes;
-    let new = old + owner.bytes();
-    buffer.entries.push(owner);
-    buffer.bytes = new;
-    shard.pending.store(new, Relaxed);
-    drop(buffer);
-    if new >= runtime.config.nursery_bytes
-        && (old < runtime.config.nursery_bytes || runtime.config.schedule == Schedule::Inline)
-    {
-        runtime.automatic();
-    }
-    gc
 }
 
 /// Collect the entire current cohort synchronously. Concurrent writes may
