@@ -179,7 +179,7 @@ fn walk(node: &Node, state: u32, hops: u32) -> u32 {
     walk(next, value, hops - 1)
 }
 
-fn graph(run: &mut Run, write_mask: u32) -> u32 {
+fn graph<const SHIFT: bool>(run: &mut Run, write_mask: u32) -> u32 {
     let table: Vec<_> = (0..N).map(|i| node(i as u32, Edges::default())).collect();
     for (i, v) in table.iter().enumerate() {
         *v.edges.borrow_mut() = edges([
@@ -201,7 +201,12 @@ fn graph(run: &mut Run, write_mask: u32) -> u32 {
             edges([left.clone(), b.clone(), a.clone(), b.clone()]),
         );
         link(&left, 2, &right);
-        if i & write_mask == 0 {
+        let retain = if SHIFT {
+            i & 32768 == 0
+        } else {
+            i & write_mask == 0
+        };
+        if retain {
             link(a, 3, &left);
         }
         if i & 63 == 0 {
@@ -221,6 +226,46 @@ fn graph(run: &mut Run, write_mask: u32) -> u32 {
         {
             sum ^= edges[3].id;
         }
+    }
+    sum
+}
+
+// Retain the latest 512 escaping values. Every survivor of a full
+// allocation window will be displaced before the next such window.
+fn cache(run: &mut Run) -> u32 {
+    let mut slots = vec![None::<Gc<u64>>; 512];
+    let mut sum = INITIAL;
+    run.batches(|i| {
+        let item = Gc::new(u64::from(next(i)));
+        if let Some(old) = slots[i as usize & 511].replace(item) {
+            sum = sum.rotate_left(7) ^ *old as u32;
+        }
+    });
+    for v in slots.into_iter().flatten() {
+        sum = sum.wrapping_add(*v as u32);
+    }
+    sum
+}
+
+// Many writes into long adjacency lists, but all inserted targets are
+// drawn from a fixed pool. Transient allocations keep the nursery active.
+#[cfg(feature = "new")]
+fn old_edges(run: &mut Run) -> u32 {
+    let targets: Vec<_> = (0..256u64).map(Gc::new).collect();
+    let lists: Vec<_> = (0..64)
+        .map(|i| Gc::new(GcCell::new(vec![targets[i].clone(); 2048])))
+        .collect();
+    let mut sum = INITIAL;
+    run.batches(|i| {
+        let value = black_box(Gc::new(u64::from(next(i))));
+        let target = &targets[(*value >> 16) as usize & 255];
+        let list = &lists[i as usize & 63];
+        let index = (i >> 6) as usize & 2047;
+        sum = sum.rotate_left(3) ^ *list.borrow()[index] as u32;
+        list.set_edge(index, target);
+    });
+    for list in &lists {
+        sum = sum.wrapping_add(*list.borrow()[199] as u32);
     }
     sum
 }
@@ -304,9 +349,13 @@ impl Run {
         match name {
             "vm" => vm(self, false),
             "vm-borrow" => vm(self, true),
-            "graph" => graph(self, 7),
-            "graph-hot" => graph(self, 0),
-            "graph-cold" => graph(self, u32::MAX),
+            "graph" => graph::<false>(self, 7),
+            "graph-hot" => graph::<false>(self, 0),
+            "graph-cold" => graph::<false>(self, u32::MAX),
+            "graph-shift" => graph::<true>(self, 0),
+            "cache" => cache(self),
+            #[cfg(feature = "new")]
+            "old-edges" => old_edges(self),
             name => micro(self, name),
         }
     }

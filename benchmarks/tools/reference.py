@@ -43,7 +43,7 @@ def graph(n, period):
         index = len(links)
         links.append([a, b, index+1, b])
         links.append([index, b, a, b])
-        if i % period == 0:
+        if (i % period == 0 if period else i % 65536 < 32768):
             links[a][3] = index
         if i % 64 == 0:
             links[b][1] = a
@@ -61,6 +61,26 @@ def graph(n, period):
 def expected(case, count):
     if case.startswith("vm"):
         return vm(count)
+    if case == "graph-shift":
+        return graph(count, 0)
+    if case == "cache":
+        total = 0x243F6A88
+        for i in range(count):
+            val = (1664525 * i + 1013904223) & WORD
+            if i + 512 < count:
+                total = rotate(total, 7) ^ val
+            else:
+                total = (total + val) & WORD
+        return total
+    if case == "old-edges":
+        total = 0x243F6A88
+        edges = [[i] * 2048 for i in range(64)]
+        for i in range(count):
+            row = edges[i % 64]
+            index = (i // 64) % 2048
+            total = rotate(total, 3) ^ row[index]
+            row[index] = ((1664525 * i + 1013904223) >> 16) % 256
+        return (total + sum(row[199] for row in edges)) & WORD
     if case.startswith("graph"):
         return graph(count, {"graph": 8, "graph-hot": 1, "graph-cold": 1 << 32}[case])
     if case == "retain":
