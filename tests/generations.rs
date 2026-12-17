@@ -239,3 +239,61 @@ fn automatic_minor_major_and_independent_threads() {
     assert_eq!(DROPPED.get(), 0);
     assert_eq!(ygc::metrics().live_objects, 0);
 }
+
+#[test]
+fn cached_temporary_roots_are_exact_when_the_collector_observes_them() {
+    let list = Gc::new(GcCell::new(vec![Gc::new(Item(41)), Gc::new(Item(42))]));
+    for _ in 0..5 {
+        list.borrow_mut().swap(0, 1);
+    }
+    // Root 41 moves to the stack. Root 42 returns to the managed list.
+    let escaped = list.borrow_mut().pop().unwrap();
+    drop(list);
+    collect_young();
+    assert_eq!(DROPPED.get(), 1);
+    assert_eq!(escaped.0, 41);
+    drop(escaped);
+    force_collect();
+    assert_eq!(DROPPED.get(), 2);
+}
+
+#[test]
+fn cached_edge_cannot_keep_a_dead_cycle_alive() {
+    #[derive(Trace, Finalize)]
+    struct Ring(GcCell<Vec<Gc<Ring>>>, Item);
+    let a = Gc::new(Ring(GcCell::new(Vec::new()), Item(1)));
+    let b = Gc::new(Ring(GcCell::new(vec![a.clone()]), Item(2)));
+    a.0.push(b);
+    force_collect();
+    for _ in 0..4 {
+        drop(a.0.borrow_mut());
+    }
+    drop(a);
+    force_collect();
+    assert_eq!(DROPPED.get(), 2);
+}
+
+#[test]
+fn dedicated_pages_can_be_removed_in_any_order() {
+    let keep = Gc::new([1u64; 3000]);
+    let mut pool = vec![];
+    for i in 1..8 {
+        let v = Gc::new([i as u64; 3000]);
+        if i % 2 == 0 {
+            pool.push(v);
+        }
+        let _small = Gc::new(i);
+    }
+    collect_young();
+    force_collect();
+    for _ in 0..3 {
+        let _garbage = Gc::new([4u16; 12288]);
+    }
+    collect_young();
+    assert_eq!(keep[2999], 1);
+    assert_eq!(pool[1][111], 4);
+    drop((keep, pool));
+    force_collect();
+    #[cfg(feature = "unstable-stats")]
+    assert_eq!(ygc::metrics().reserved_bytes, 0);
+}

@@ -108,7 +108,7 @@ function run(name, count, batch, times) {
 
 const name = process.argv[2];
 const [count, batch, warm] = process.argv.slice(3, 6).map(Number);
-if (warm) {
+for (let j = 0; warm && j < 3; j++) {
   globalThis.sink = run(name, warm, batch, new Float64Array(warm / batch));
   global.gc();
 }

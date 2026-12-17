@@ -69,6 +69,7 @@ impl Heap {
         debug_assert!(!active() && GRAY.get().is_none());
         debug_assert!(self.nursery.is_empty());
         for &p in &self.pages {
+            p.prune_roots(u64::MAX);
             let roots = p.roots.get();
             p.white.set(p.occupied.get() & !roots);
             if roots != 0 {

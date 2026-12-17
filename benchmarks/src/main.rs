@@ -304,7 +304,7 @@ fn main() {
     if let Ok(bytes) = std::env::var("BENCH_THRESHOLD") {
         heap::configure(|c| c.threshold = bytes.parse().unwrap());
     }
-    if warm > 0 {
+    for _ in 0..if warm > 0 { 3 } else { 0 } {
         black_box(Run::new(warm, batch, mode).execute(name));
         heap::force_collect();
     }

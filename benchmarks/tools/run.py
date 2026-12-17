@@ -114,7 +114,7 @@ def run(job, suite, cpu, sample, quick):
     checksum, elapsed, drain, cycles, heap = parts["RESULT"]
     assert len(parts["BATCH"]) == n // batch
     row = dict(suite=suite, sample=sample, engine=engine, case=case, policy=policy,
-               threshold=threshold, count=n, batch_size=batch, warm=warm, cpu=cpu,
+               threshold=threshold, count=n, batch_size=batch, warm=warm, warm_rounds=3, cpu=cpu,
                checksum=checksum, ns=elapsed, drain_ns=drain, cycles=cycles, heap_bytes=heap,
                peak_rss_kib=rss, batch_ns=parts["BATCH"], pause_ns=parts.get("PAUSE", []))
     if engine == "go":

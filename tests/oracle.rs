@@ -233,3 +233,45 @@ fn incremental_mutation_keeps_every_retained_subgraph_closed() {
         world.collect(true, seed, steps);
     }
 }
+
+#[test]
+#[cfg_attr(miri, ignore = "large automatic scheduling stress")]
+fn automatic_collections_interleaved_with_random_edits() {
+    configure(|c| c.threshold = 32 * 1024);
+    let mut world = World::default();
+    let seed = 0x4567fedc19b8;
+    let mut random = Random(seed);
+    // Keep a large strongly-connected old subgraph alive by one edge.
+    // Most of it has no external roots when a snapshot starts.
+    for i in 0..12000 {
+        let prev = world.roots.last().cloned();
+        world
+            .graph
+            .push(Some(prev.iter().map(|node| node.id).collect()));
+        world.roots.push(Gc::new(Node {
+            id: i,
+            edges: GcCell::new(prev.into_iter().collect()),
+        }));
+    }
+    let end = world.roots.pop().unwrap();
+    world.roots[0].edges.push(end.clone());
+    world.graph[0].as_mut().unwrap().push(end.id);
+    world.roots.clear();
+    world.roots.push(end.clone());
+    force_collect();
+    // A separate root in Rust protects the loop while random external
+    // handles are replaced. Retained closure is checked after each batch.
+    for i in 0..80000 {
+        world.mutate(&mut random);
+        if i % 137 == 0 {
+            world.roots.push(end.clone());
+            world.check_after_slice(seed, i);
+        }
+    }
+    assert!(metrics().incremental_collections > 0);
+    world.check_after_slice(seed, 80000);
+    drop(end);
+    world.roots.clear();
+    world.collect(true, seed, 80001);
+    assert_eq!(metrics().live_objects, 0);
+}

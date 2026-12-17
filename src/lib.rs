@@ -277,7 +277,7 @@ unsafe impl<T: ?Sized> Trace for Gc<T> {
         // Try to get inner before modifying our state. Inner may be
         // inaccessible due to this method being invoked during the sweeping
         // phase, and we don't want to modify our state before panicking.
-        self.slot().add_root();
+        self.slot().add_root(true);
 
         self.set_root();
     }
@@ -303,7 +303,7 @@ unsafe impl<T: ?Sized> Trace for Gc<T> {
 impl<T: ?Sized> Clone for Gc<T> {
     #[inline]
     fn clone(&self) -> Self {
-        self.slot().add_root();
+        self.slot().add_root(false);
         let gc = Gc {
             ptr_root: Cell::new(self.ptr_root.get()),
             marker: PhantomData,

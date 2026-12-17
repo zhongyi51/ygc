@@ -219,6 +219,7 @@ struct Pool {
 #[derive(Default)]
 struct Heap {
     pools: Vec<Pool>,
+    by_type: std::collections::BTreeMap<TypeId, usize>,
     recent: usize,
     pages: Vec<Block>,
     nursery: Vec<Block>,
@@ -236,7 +237,12 @@ struct Heap {
 impl Drop for Heap {
     fn drop(&mut self) {
         if !self.config.leak_on_drop && !std::thread::panicking() {
-            self.collect(true);
+            // TLS destructors must not unwind. A finalizer might itself
+            // touch an already destroyed TLS key. Leave the affected
+            // allocations intact on failure, including any panic payload.
+            if let Err(payload) = catch_unwind(AssertUnwindSafe(|| self.collect(true))) {
+                mem::forget(payload);
+            }
         }
         // Other TLS destructors may hold roots. Leave their pages valid
         // until thread exit. Block is a non-owning pointer.
@@ -249,17 +255,13 @@ impl Heap {
         if self.pools.get(self.recent).is_some_and(|p| p.ty == ty) {
             return self.recent;
         }
-        self.recent = self
-            .pools
-            .iter()
-            .position(|p| p.ty == ty)
-            .unwrap_or_else(|| {
-                self.pools.push(Pool {
-                    ty,
-                    available: Vec::new(),
-                });
-                self.pools.len() - 1
+        self.recent = *self.by_type.entry(ty).or_insert_with(|| {
+            self.pools.push(Pool {
+                ty,
+                available: Vec::new(),
             });
+            self.pools.len() - 1
+        });
         self.recent
     }
 
@@ -276,13 +278,17 @@ impl Heap {
         {
             self.auto_collect();
         }
-        let pool = ty.map_or(DEDICATED, |id| self.pool(id));
+        let pool = if layout.size() > page::MAX_PAYLOAD / 2 {
+            DEDICATED
+        } else {
+            ty.map_or(DEDICATED, |id| self.pool(id))
+        };
         let page = match self.pools.get(pool).and_then(|p| p.available.last()) {
             Some(&p) => p,
             None => {
                 // SAFETY: the caller supplies the layout and matching
                 // vtable, and all members of this pool have the same type.
-                let p = unsafe { Block::new(pool, layout, needs_drop, erase) };
+                let p = unsafe { Block::new(pool, self.pages.len(), layout, needs_drop, erase) };
                 self.pages.push(p);
                 self.metrics.reserved_bytes += p.reserved();
                 self.metrics.page_allocations += 1;
@@ -310,6 +316,8 @@ impl Heap {
 
     #[cold]
     fn auto_collect(&mut self) {
+        #[cfg(feature = "profile")]
+        let started = Instant::now();
         let budget = self.config.threshold.max(1);
         let old = self.stats.bytes_allocated - self.nursery_bytes;
         let growth_limit = (self.last_live as f64 / self.config.used_space_ratio) as usize;
@@ -320,12 +328,21 @@ impl Heap {
                     .max(self.last_live.saturating_mul(2));
         // On small heaps the extra nursery scan and incremental barriers
         // cost more than a single pass. Larger heaps get scheduled slices.
-        if incremental::active() || (full && !self.synchronous && self.metrics.live_objects >= 8192)
+        if incremental::active()
+            || (full && !self.synchronous && old >= 128 * 1024 && self.metrics.live_objects >= 8192)
         {
             self.step(1024);
         } else {
             self.collect(full);
         }
+        #[cfg(feature = "profile")]
+        self.record_pause(started.elapsed());
+    }
+
+    #[cfg(feature = "profile")]
+    fn record_pause(&mut self, elapsed: std::time::Duration) {
+        self.metrics.last_pause = elapsed;
+        self.metrics.max_pause = self.metrics.max_pause.max(elapsed);
     }
 
     fn mark_from_roots(&self, full: bool, remark: bool) -> (usize, usize) {
@@ -341,6 +358,7 @@ impl Heap {
             } else {
                 p.occupied.get() & !p.young.get()
             };
+            p.prune_roots(!old);
             let kept = if remark { p.marks.get() } else { old };
             p.marks.set(kept | p.roots.get());
         }
@@ -451,8 +469,7 @@ impl Heap {
             self.metrics.mark_time += marked - start;
             self.metrics.finalize_time += finalized - marked;
             self.metrics.sweep_time += end - finalized;
-            self.metrics.last_pause = elapsed;
-            self.metrics.max_pause = self.metrics.max_pause.max(elapsed);
+            self.record_pause(elapsed);
         }
         if let Some(payload) = panic {
             resume_unwind(payload);
@@ -462,7 +479,7 @@ impl Heap {
     fn sweep(&mut self, full: bool) -> Option<Box<dyn std::any::Any + Send>> {
         let _guard = Reset::enter(&DROPPING, true);
         let mut panic = None;
-        let mut trim = full;
+        let mut large_garbage = false;
         let pages = if full { &self.pages } else { &self.nursery };
         for &p in pages {
             let occupied = p.occupied.get();
@@ -497,21 +514,23 @@ impl Heap {
                     }
                 }
             }
-            if p.pool == DEDICATED || p.capacity == 1 {
-                trim = true;
+            if p.pool == DEDICATED {
+                large_garbage = true;
             } else if !full && p.is_full() {
                 self.pools[p.pool].available.push(p);
             }
+            debug_assert_eq!(p.roots.get() & !live, 0);
             p.occupied.set(live);
         }
-        self.nursery.clear();
         // Drops may mutate other still-live cells. Every survivor is now
         // old, so none of those writes can target a remaining young slot.
         Self::forget_dirty();
-        if trim {
+        if full {
+            self.nursery.clear();
             for pool in &mut self.pools {
                 pool.available.clear();
             }
+            let mut index = 0;
             self.pages.retain(|&p| {
                 if p.occupied.get() == 0 {
                     self.metrics.reserved_bytes -= p.reserved();
@@ -519,12 +538,33 @@ impl Heap {
                     unsafe { p.free() };
                     false
                 } else {
+                    p.index.set(index);
+                    index += 1;
                     if p.pool != DEDICATED && !p.is_full() {
                         self.pools[p.pool].available.push(p);
                     }
                     true
                 }
             });
+        } else if large_garbage {
+            // Large and dynamically sized objects have dedicated pages.
+            // Removing one must not turn a nursery cycle into a heap scan.
+            for p in self.nursery.drain(..) {
+                if p.pool == DEDICATED && p.occupied.get() == 0 {
+                    let index = p.index.get();
+                    let removed = self.pages.swap_remove(index);
+                    debug_assert_eq!(p, removed);
+                    if let Some(moved) = self.pages.get(index) {
+                        moved.index.set(index);
+                    }
+                    self.metrics.reserved_bytes -= p.reserved();
+                    // SAFETY: no pools refer to dedicated pages. All work
+                    // and dirty queues are empty for this dead young slot.
+                    unsafe { p.free() };
+                }
+            }
+        } else {
+            self.nursery.clear();
         }
         panic
     }
@@ -559,7 +599,15 @@ pub fn collect_young() {
 /// Panics for zero budget or reentry during collection or configuration.
 pub fn collect_step(budget: usize) -> bool {
     assert!(budget != 0, "zero mark budget");
-    HEAP.with(|heap| heap.borrow_mut().step(budget))
+    HEAP.with(|heap| {
+        let mut heap = heap.borrow_mut();
+        #[cfg(feature = "profile")]
+        let started = Instant::now();
+        let complete = heap.step(budget);
+        #[cfg(feature = "profile")]
+        heap.record_pause(started.elapsed());
+        complete
+    })
 }
 
 /// Enable or disable auto-scheduled incremental marking for this thread.
@@ -605,7 +653,9 @@ pub fn configure(configurer: impl FnOnce(&mut GcConfig)) {
 /// Current allocation accounting for this thread.
 #[derive(Clone, Default, Debug)]
 pub struct GcStats {
+    /// Bytes in occupied slots, including headers and padding.
     pub bytes_allocated: usize,
+    /// Completed nursery and major cycles, excluding individual mark slices.
     pub collections_performed: usize,
 }
 
@@ -620,28 +670,45 @@ pub fn stats() -> GcStats {
 /// current gauges. Bytes do not include external buffers (e.g., Vec data).
 #[derive(Default, Clone, Debug)]
 pub struct GcMetrics {
+    /// Occupied slots, including garbage not yet reclaimed.
     pub live_objects: usize,
+    /// Bytes of allocated pages, including vacant slots and page metadata.
     pub reserved_bytes: usize,
+    /// Cumulative page allocations, including dedicated large objects.
     pub page_allocations: usize,
+    /// Incremental old-generation marking slices executed.
     pub mark_slices: usize,
+    /// Major collections completed via incremental marking.
     pub incremental_collections: usize,
+    /// Completed young-generation collections.
     pub minor_collections: usize,
+    /// Completed major collections, including incremental cycles.
     pub major_collections: usize,
+    /// Trace invocations on managed objects, including repeated visits.
     pub traced_objects: usize,
+    /// Dirty old sources visited by nursery scans.
     pub remembered_objects: usize,
+    /// Slots reclaimed by completed collections.
     pub reclaimed_objects: usize,
+    /// Additional traversals because finalizers may have changed reachability.
     pub remarks: usize,
     #[cfg(feature = "profile")]
+    /// Cumulative marking time, including incremental work and snapshots.
     pub mark_time: std::time::Duration,
     #[cfg(feature = "profile")]
+    /// Cumulative finalizer and resurrection remark time.
     pub finalize_time: std::time::Duration,
     #[cfg(feature = "profile")]
+    /// Cumulative reclamation time, including Rust destructors.
     pub sweep_time: std::time::Duration,
     #[cfg(feature = "profile")]
+    /// Wall time in the last collection call or automatic trigger.
     pub last_pause: std::time::Duration,
     #[cfg(feature = "profile")]
+    /// Longest collection call or automatic trigger, including nested phases.
     pub max_pause: std::time::Duration,
     #[cfg(feature = "profile")]
+    /// Longest incremental marking slice, excluding nursery and final cleanup.
     pub max_mark_slice: std::time::Duration,
 }
 

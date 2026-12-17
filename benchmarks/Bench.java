@@ -115,7 +115,7 @@ public final class Bench {
         int warm = Integer.parseInt(args[3]);
         var beans = ManagementFactory.getGarbageCollectorMXBeans();
         boolean probes = System.getenv("PROBES") != null;
-        if (warm > 0) {
+        for (int j = 0; warm > 0 && j < 3; j++) {
             sink = run(name, warm, batch, new long[warm / batch]);
             System.gc();
         }

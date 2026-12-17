@@ -155,7 +155,7 @@ func arg(i int) int {
 
 func main() {
 	name, count, batch, warm := os.Args[1], arg(2), arg(3), arg(4)
-	if warm > 0 {
+	for j := 0; warm > 0 && j < 3; j++ {
 		run(name, warm, batch, make([]int64, warm/batch))
 		runtime.GC()
 	}

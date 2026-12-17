@@ -13,11 +13,15 @@ use std::cell::Cell;
 use std::ops::Deref;
 use std::ptr::{self, NonNull};
 
-const MAX_PAYLOAD: usize = 32 * 1024;
+pub(super) const MAX_PAYLOAD: usize = 32 * 1024;
 const INDEX_BITS: u32 = 6;
+// Set only for a newly rooted heap edge (Trace::root). Its root index
+// entry can stay present through repeated detach/reattach pairs.
+const TRANSIENT: u32 = 1 << 31;
 
 #[repr(C, align(8))]
 pub(crate) struct GcBoxHeader {
+    // High bit = transient root index entry, low bits = exact root count.
     roots: Cell<u32>,
     // (distance to the page, in 8-byte units, minus one) and slot index.
     // The maximum supported repr(align) is 2^29. Over-aligned objects
@@ -36,11 +40,13 @@ pub(super) struct Page {
     // All slots have the same vtable, acquired by an ordinary coercion.
     // Only the address changes when visiting a different slot.
     first: *mut GcBox<dyn Trace>,
+    pub index: Cell<usize>,
     pub stride: usize,
     pub pool: usize,
     pub capacity: u64,
     pub occupied: Cell<u64>,
     pub roots: Cell<u64>,
+    transient: Cell<u64>,
     pub young: Cell<u64>,
     pub marks: Cell<u64>,
     pub white: Cell<u64>,
@@ -67,6 +73,7 @@ impl Block {
     /// Every slot will be initialized with that type and padded layout.
     pub unsafe fn new(
         pool: usize,
+        index: usize,
         slot: Layout,
         needs_drop: bool,
         erase: impl FnOnce(*mut u8) -> *mut GcBox<dyn Trace>,
@@ -93,11 +100,13 @@ impl Block {
         let page = Page {
             layout,
             first,
+            index: Cell::new(index),
             stride,
             pool,
             capacity,
             occupied: Cell::new(0),
             roots: Cell::new(0),
+            transient: Cell::new(0),
             young: Cell::new(0),
             marks: Cell::new(0),
             white: Cell::new(0),
@@ -122,6 +131,8 @@ impl Block {
         debug_assert_eq!(self.occupied.get(), 0);
         debug_assert_eq!(self.dirty.get(), 0);
         debug_assert_eq!(self.gray.get(), 0);
+        debug_assert_eq!(self.roots.get(), 0);
+        debug_assert_eq!(self.transient.get(), 0);
         let layout = self.layout;
         unsafe { dealloc(self.0.as_ptr().cast(), layout) };
     }
@@ -177,6 +188,33 @@ impl Block {
         }
     }
 
+    // Entries in the root bitmap can outlive the last external root.
+    // This avoids two random page writes per edge on every write borrow.
+    // A minor only needs exact root information for young slots.
+    #[inline]
+    pub fn prune_roots(self, scope: u64) {
+        let mut pending = self.transient.get() & scope;
+        if pending == 0 {
+            return;
+        }
+        self.transient.set(self.transient.get() & !pending);
+        let mut roots = self.roots.get();
+        while pending != 0 {
+            let index = pending.trailing_zeros();
+            // SAFETY: transient slots are occupied until after pruning.
+            let slot = unsafe { self.at(index) };
+            let count = &slot.header().roots;
+            debug_assert_ne!(count.get() & TRANSIENT, 0);
+            let actual = count.get() & !TRANSIENT;
+            count.set(actual);
+            if actual == 0 {
+                roots &= !(1 << index);
+            }
+            pending &= pending - 1;
+        }
+        self.roots.set(roots);
+    }
+
     /// SAFETY: index is occupied and no live reference reaches its value.
     /// The owner keeps the underlying block until every drop has completed.
     #[inline]
@@ -219,32 +257,39 @@ impl Slot {
     }
 
     #[inline]
-    pub(crate) fn add_root(self) {
+    pub(crate) fn add_root(self, temporary: bool) {
         let count = &self.header().roots;
-        let old = count.get();
-        // A panic midway through recursively rooting a container could
-        // leave a mixture of external and internal edges. As in Rc, fail
-        // closed on pathological overflow (e.g. repeated mem::forget).
-        let Some(new) = old.checked_add(1) else {
-            std::process::abort()
-        };
-        count.set(new);
+        let mut old = count.get();
+        // A cached entry already ran the barrier this epoch. A nursery
+        // scan prunes every young entry and a full snapshot prunes all.
         if old == 0 {
             let page = self.block();
-            page.roots.set(page.roots.get() | self.bit());
+            let bit = self.bit();
+            page.roots.set(page.roots.get() | bit);
+            if temporary {
+                page.transient.set(page.transient.get() | bit);
+                old = TRANSIENT;
+            }
             super::ROOT_ADDED.set(true);
             if super::incremental::active() {
                 super::incremental::shade(self);
             }
         }
+        // A panic midway through rooting a container could leave a
+        // mixture of external and internal edges. Fail closed, like Rc.
+        if old & !TRANSIENT == TRANSIENT - 1 {
+            std::process::abort();
+        }
+        count.set(old + 1);
     }
 
     #[inline]
     pub(crate) fn remove_root(self) {
         let count = &self.header().roots;
-        let new = count.get().checked_sub(1).expect("Gc root count underflow");
-        count.set(new);
-        if new == 0 {
+        let old = count.get();
+        debug_assert_ne!(old & !TRANSIENT, 0);
+        count.set(old - 1);
+        if old == 1 {
             let page = self.block();
             page.roots.set(page.roots.get() & !self.bit());
         }
