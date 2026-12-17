@@ -43,6 +43,9 @@ pub(super) struct Page {
     pub roots: Cell<u64>,
     pub young: Cell<u64>,
     pub marks: Cell<u64>,
+    pub white: Cell<u64>,
+    pub gray: Cell<u64>,
+    pub next_gray: Cell<Option<Block>>,
     pub dirty: Cell<u64>,
     pub next_dirty: Cell<Option<Block>>,
     pub needs_drop: bool,
@@ -97,6 +100,9 @@ impl Block {
             roots: Cell::new(0),
             young: Cell::new(0),
             marks: Cell::new(0),
+            white: Cell::new(0),
+            gray: Cell::new(0),
+            next_gray: Cell::new(None),
             dirty: Cell::new(0),
             next_dirty: Cell::new(None),
             needs_drop,
@@ -115,6 +121,7 @@ impl Block {
     pub unsafe fn free(self) {
         debug_assert_eq!(self.occupied.get(), 0);
         debug_assert_eq!(self.dirty.get(), 0);
+        debug_assert_eq!(self.gray.get(), 0);
         let layout = self.layout;
         unsafe { dealloc(self.0.as_ptr().cast(), layout) };
     }
@@ -220,6 +227,9 @@ impl Slot {
             let page = self.block();
             page.roots.set(page.roots.get() | self.bit());
             super::ROOT_ADDED.set(true);
+            if super::incremental::active() {
+                super::incremental::shade(self);
+            }
         }
     }
 

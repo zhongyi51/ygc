@@ -1,0 +1,135 @@
+use std::cell::Cell;
+use std::panic::catch_unwind;
+use ygc::{collect_step, collect_young, force_collect, Finalize, Gc, GcCell, Trace};
+
+thread_local! {
+    static DONE: Cell<usize> = const { Cell::new(0) };
+}
+
+#[derive(Trace)]
+struct Watch(u32);
+impl Finalize for Watch {
+    fn finalize(&self) {
+        DONE.set(DONE.get() + 1);
+    }
+}
+
+#[test]
+fn transfer_from_unscanned_object_to_scanned_object() {
+    // The page queue is LIFO. Sink and source have different page types.
+    let src = Gc::new(GcCell::new(vec![Gc::new(Watch(7))]));
+    let dst = Gc::new(GcCell::new(None));
+    force_collect();
+    assert!(!collect_step(1));
+    *dst.borrow_mut() = src.pop();
+    drop(src);
+    collect_young();
+    while !collect_step(1) {}
+    assert_eq!(DONE.get(), 0);
+    assert_eq!(dst.borrow().as_ref().unwrap().0, 7);
+    drop(dst);
+    force_collect();
+    assert_eq!(DONE.get(), 1);
+}
+
+#[test]
+fn new_objects_and_several_minors_between_mark_slices() {
+    let src = Gc::new(GcCell::new(vec![Gc::new(Watch(18))]));
+    let roots = (0..130).map(Gc::new).collect::<Vec<Gc<u32>>>();
+    force_collect();
+    assert!(!collect_step(1));
+    let promoted = Gc::new(GcCell::new(vec![src.pop().unwrap()]));
+    for i in 0..4 {
+        promoted.push(Gc::new(Watch(i)));
+        drop(Gc::new(Watch(i + 20)));
+        collect_young();
+    }
+    assert_eq!(DONE.get(), 4);
+    while !collect_step(1) {}
+    assert_eq!(DONE.get(), 4);
+    assert_eq!(promoted.borrow()[0].0, 18);
+    assert_eq!(*roots[120], 120);
+    drop(promoted);
+    force_collect();
+    assert_eq!(DONE.get(), 9);
+}
+
+#[test]
+fn force_collect_overrides_in_flight_snapshot() {
+    let live = (0..130).map(|i| Gc::new(Watch(i))).collect::<Vec<_>>();
+    force_collect();
+    assert!(!collect_step(1));
+    drop(live);
+    force_collect();
+    assert_eq!(DONE.get(), 130);
+    assert!(collect_step(1));
+}
+
+#[test]
+fn snapshot_does_not_need_stack_maps() {
+    let src = Gc::new(GcCell::new(vec![Gc::new(Watch(12))]));
+    let guards = (0..75).map(Gc::new).collect::<Vec<Gc<u32>>>();
+    let borrowed = src.borrow();
+    let item: &Watch = &borrowed[0];
+    assert!(!collect_step(1));
+    // No owning clone of 'item' exists here.
+    while !collect_step(1) {}
+    assert_eq!(item.0, 12);
+    assert_eq!(*guards[11], 11);
+}
+
+#[test]
+fn snapshot_preserves_references_across_open_writes() {
+    let owner = Gc::new(GcCell::new(vec![Gc::new(Watch(33))]));
+    let mut active = owner.borrow_mut();
+    force_collect();
+    assert!(!collect_step(1));
+    active.push(Gc::new(Watch(34)));
+    collect_young();
+    drop(active);
+    while !collect_step(1) {}
+    assert_eq!(DONE.get(), 0);
+    assert_eq!(owner.borrow()[1].0, 34);
+}
+
+thread_local!(static FAIL: Cell<bool> = const { Cell::new(false) });
+struct BrokenTrace;
+impl Finalize for BrokenTrace {}
+unsafe impl Trace for BrokenTrace {
+    unsafe fn root(&self) {}
+    unsafe fn unroot(&self) {}
+    unsafe fn trace(&self) {
+        if FAIL.replace(false) {
+            panic!("interrupted mark")
+        }
+    }
+    fn finalize_glue(&self) {}
+}
+
+#[test]
+fn aborted_incremental_trace_falls_back_to_full() {
+    let alive = Gc::new(Watch(9));
+    let err = Gc::new(BrokenTrace);
+    force_collect();
+    FAIL.set(true);
+    assert!(catch_unwind(|| collect_step(1)).is_err());
+    drop(err);
+    assert!(collect_step(1));
+    assert_eq!(alive.0, 9);
+}
+
+#[cfg(all(feature = "unstable-config", feature = "unstable-stats"))]
+#[test]
+#[cfg_attr(miri, ignore = "large automatic scheduling stress")]
+fn automatic_incremental_cycles_make_progress() {
+    ygc::configure(|c| c.threshold = 16 * 1024);
+    let roots = (0..20000).map(|i| Gc::new(Watch(i))).collect::<Vec<_>>();
+    for _ in 0..60000 {
+        drop(Gc::new(Watch(1)))
+    }
+    assert!(ygc::metrics().incremental_collections > 0);
+    assert!(ygc::metrics().mark_slices > ygc::metrics().incremental_collections);
+    assert_eq!(roots[19999].0, 19999);
+    force_collect();
+    assert_eq!(DONE.get(), 60000);
+}

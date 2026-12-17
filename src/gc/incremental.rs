@@ -1,0 +1,128 @@
+//! Incremental marking of a snapshot of the old generation.
+//!
+//! Snapshot roots start gray. Every safe way to take an existing managed
+//! edge out of its owner first roots it (including GcCell write borrows).
+//! A zero-to-one root transition therefore makes the target gray before it
+//! could be hidden from the marker. Already-rooted targets were either in
+//! the snapshot or passed that same barrier. New allocations are excluded
+//! from the snapshot and may be collected by intervening nursery cycles.
+//!
+//! The two bitmaps and page queue here are independent of nursery marks
+//! and dirty sources. No raw pointer to a young object survives a slice.
+
+use super::{Block, Heap, Reset, Slot, EDITING, FULL_REQUIRED};
+use std::cell::Cell;
+#[cfg(feature = "profile")]
+use std::time::Instant;
+
+thread_local! {
+    static ACTIVE: Cell<bool> = const { Cell::new(false) };
+    static SCANNING: Cell<bool> = const { Cell::new(false) };
+    static GRAY: Cell<Option<Block>> = const { Cell::new(None) };
+}
+
+#[inline]
+pub(super) fn active() -> bool {
+    ACTIVE.get()
+}
+
+#[inline]
+pub(super) fn scanning() -> bool {
+    SCANNING.get()
+}
+
+#[inline]
+fn enqueue(page: Block, bits: u64) {
+    let pending = page.gray.get();
+    if pending == 0 {
+        page.next_gray.set(GRAY.replace(Some(page)));
+    }
+    page.gray.set(pending | bits);
+}
+
+#[inline]
+pub(super) fn shade(slot: Slot) {
+    let page = slot.block();
+    let bit = slot.bit();
+    let white = page.white.get();
+    if white & bit != 0 {
+        page.white.set(white & !bit);
+        enqueue(page, bit);
+    }
+}
+
+fn pop() -> Option<(Block, u64)> {
+    let page = GRAY.get()?;
+    GRAY.set(page.next_gray.take());
+    Some((page, page.gray.take()))
+}
+
+// A synchronous full collection supersedes even an interrupted slice.
+// White bits are read only while active and overwritten by the next start.
+pub(super) fn cancel() {
+    ACTIVE.set(false);
+    while pop().is_some() {}
+}
+
+impl Heap {
+    fn start_marking(&self) {
+        debug_assert!(!active() && GRAY.get().is_none());
+        debug_assert!(self.nursery.is_empty());
+        for &p in &self.pages {
+            let roots = p.roots.get();
+            p.white.set(p.occupied.get() & !roots);
+            if roots != 0 {
+                enqueue(p, roots);
+            }
+        }
+        ACTIVE.set(true);
+    }
+
+    /// A slice is measured in objects, rounded up to the end of a page's
+    /// current gray set. No page contributes more than 64 objects at a time.
+    pub(super) fn step(&mut self, budget: usize) -> bool {
+        assert!(!EDITING.get(), "collection during an edge edit");
+        if FULL_REQUIRED.get() {
+            self.collect(true);
+            return true;
+        }
+        if !active() || self.nursery_bytes >= self.config.threshold {
+            self.collect(false);
+        }
+        FULL_REQUIRED.set(true);
+        #[cfg(feature = "profile")]
+        let start = Instant::now();
+        if !active() {
+            self.start_marking();
+        }
+        let mut visited = 0;
+        {
+            let _reset = Reset::enter(&SCANNING, true);
+            while visited < budget {
+                let Some((page, bits)) = pop() else { break };
+                visited += bits.count_ones() as usize;
+                page.visit(bits, Slot::trace);
+            }
+        }
+        self.metrics.traced_objects += visited;
+        self.metrics.mark_slices += 1;
+        #[cfg(feature = "profile")]
+        {
+            let elapsed = start.elapsed();
+            self.metrics.mark_time += elapsed;
+            self.metrics.max_mark_slice = self.metrics.max_mark_slice.max(elapsed);
+        }
+        FULL_REQUIRED.set(false);
+        if GRAY.get().is_none() {
+            ACTIVE.set(false);
+            // No mutator runs between exhaustion of gray and the last
+            // nursery scan. Keep all post-snapshot promotions.
+            self.finish_major();
+            true
+        } else {
+            let distance = (self.config.threshold / 16).clamp(1, 8192);
+            self.next_slice = self.nursery_bytes.saturating_add(distance);
+            false
+        }
+    }
+}

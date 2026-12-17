@@ -176,3 +176,60 @@ fn compare_each_collection_to_reachability() {
         assert_eq!(metrics().reserved_bytes, 0);
     }
 }
+
+// Floating garbage is permitted during incremental marking. Every retained
+// object (including unreachable garbage) must still have valid outgoing
+// edges, because a future finalizer may read them.
+impl World {
+    fn check_after_slice(&mut self, seed: u64, step: usize) {
+        let dead = FINALIZED.with(|f| f.take());
+        for id in dead {
+            assert!(
+                self.graph[id].take().is_some(),
+                "double drop, seed={seed} step={step}"
+            );
+        }
+        assert_eq!(metrics().live_objects, self.graph.iter().flatten().count());
+        for root in &self.roots {
+            assert!(
+                self.graph[root.id].is_some(),
+                "lost root seed={seed} step={step}"
+            );
+        }
+        for edges in self.graph.iter().flatten() {
+            for &id in edges {
+                assert!(
+                    self.graph[id].is_some(),
+                    "dangling edge {id} seed={seed} step={step}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn incremental_mutation_keeps_every_retained_subgraph_closed() {
+    configure(|c| c.threshold = usize::MAX);
+    let seeds = if cfg!(miri) { 1 } else { 16 };
+    let steps = if cfg!(miri) { 150 } else { 4000 };
+    for seed in 1..=seeds {
+        let mut random = Random(0x2d358dccaa6c78a5_u64.wrapping_mul(seed));
+        let mut world = World::default();
+        for i in 0..steps {
+            world.mutate(&mut random);
+            if random.pick(19) != 0 {
+                continue;
+            }
+            match random.pick(20) {
+                0 => world.collect(true, seed, i),
+                1..=4 => collect_young(),
+                _ => {
+                    ygc::collect_step(1 + random.pick(6));
+                }
+            }
+            world.check_after_slice(seed, i);
+        }
+        world.roots.clear();
+        world.collect(true, seed, steps);
+    }
+}

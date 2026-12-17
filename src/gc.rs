@@ -5,6 +5,7 @@
 //! collection visits only nursery pages and remembered old sources.
 //! See docs/design.md for invariants, including panic and TLS handling.
 
+mod incremental;
 mod page;
 
 use crate::trace::Trace;
@@ -100,6 +101,9 @@ pub(crate) fn remember(parent: Option<Slot>) {
 
 #[inline]
 pub(crate) fn mark(slot: Slot) {
+    if incremental::scanning() {
+        return incremental::shade(slot);
+    }
     let page = slot.block();
     let bit = slot.bit();
     let marks = page.marks.get();
@@ -221,6 +225,8 @@ struct Heap {
     work: Work,
     nursery_bytes: usize,
     since_full: usize,
+    next_slice: usize,
+    synchronous: bool,
     last_live: usize,
     stats: GcStats,
     metrics: GcMetrics,
@@ -265,7 +271,9 @@ impl Heap {
         needs_drop: bool,
         erase: impl FnOnce(*mut u8) -> *mut GcBox<dyn Trace>,
     ) -> Slot {
-        if self.nursery_bytes >= self.config.threshold {
+        if self.nursery_bytes >= self.config.threshold
+            || (incremental::active() && self.nursery_bytes >= self.next_slice)
+        {
             self.auto_collect();
         }
         let pool = ty.map_or(DEDICATED, |id| self.pool(id));
@@ -310,7 +318,14 @@ impl Heap {
                 >= budget
                     .saturating_mul(16)
                     .max(self.last_live.saturating_mul(2));
-        self.collect(full);
+        // On small heaps the extra nursery scan and incremental barriers
+        // cost more than a single pass. Larger heaps get scheduled slices.
+        if incremental::active() || (full && !self.synchronous && self.metrics.live_objects >= 8192)
+        {
+            self.step(1024);
+        } else {
+            self.collect(full);
+        }
     }
 
     fn mark_from_roots(&self, full: bool, remark: bool) -> (usize, usize) {
@@ -373,12 +388,29 @@ impl Heap {
     fn collect(&mut self, requested_full: bool) {
         assert!(!EDITING.get(), "collection during an edge edit");
         let full = requested_full || FULL_REQUIRED.get();
+        if full {
+            incremental::cancel();
+        }
+        self.collect_inner(full, false);
+    }
+
+    fn finish_major(&mut self) {
+        self.metrics.incremental_collections += 1;
+        self.collect_inner(true, true);
+    }
+
+    fn collect_inner(&mut self, full: bool, finishing: bool) {
         // An unwind from tracing/finalization cannot leave a partial
         // mark in use by a later minor collection.
         FULL_REQUIRED.set(true);
         #[cfg(feature = "profile")]
         let start = Instant::now();
-        let (traced, remembered) = self.mark_from_roots(full, false);
+        let (traced, remembered) = self.mark_from_roots(full && !finishing, false);
+        if finishing {
+            for &p in &self.pages {
+                p.marks.set(p.marks.get() & !p.white.get());
+            }
+        }
         self.metrics.traced_objects += traced;
         self.metrics.remembered_objects += remembered;
         #[cfg(feature = "profile")]
@@ -515,6 +547,28 @@ pub fn collect_young() {
     HEAP.with(|heap| heap.borrow_mut().collect(false));
 }
 
+/// Start or continue incremental old-generation marking. Returns `true`
+/// when a major cycle finishes. Automatic collection also makes progress.
+///
+/// The positive budget counts traced objects (rounded up by at most 63),
+/// not time. Root snapshotting, nursery collection, finalization, tracing
+/// one large container, and reclamation may all exceed a slice's budget.
+/// Use [`force_collect`] for exact, immediate reachability.
+///
+/// # Panics
+/// Panics for zero budget or reentry during collection or configuration.
+pub fn collect_step(budget: usize) -> bool {
+    assert!(budget != 0, "zero mark budget");
+    HEAP.with(|heap| heap.borrow_mut().step(budget))
+}
+
+/// Enable or disable auto-scheduled incremental marking for this thread.
+/// An in-flight cycle will still finish. Explicit steps remain available.
+#[cfg(feature = "unstable-config")]
+pub fn set_incremental(enabled: bool) {
+    HEAP.with(|heap| heap.borrow_mut().synchronous = !enabled);
+}
+
 /// Per-thread configuration, available with `unstable-config`.
 #[derive(Clone)]
 pub struct GcConfig {
@@ -569,6 +623,8 @@ pub struct GcMetrics {
     pub live_objects: usize,
     pub reserved_bytes: usize,
     pub page_allocations: usize,
+    pub mark_slices: usize,
+    pub incremental_collections: usize,
     pub minor_collections: usize,
     pub major_collections: usize,
     pub traced_objects: usize,
@@ -585,6 +641,8 @@ pub struct GcMetrics {
     pub last_pause: std::time::Duration,
     #[cfg(feature = "profile")]
     pub max_pause: std::time::Duration,
+    #[cfg(feature = "profile")]
+    pub max_mark_slice: std::time::Duration,
 }
 
 /// Collector work counters, plus phase timing when `profile` is enabled.
