@@ -2,7 +2,7 @@
 import random
 import unittest
 
-from evolution import FIELDS, check_probe, probe_summary, quantile, stage_summary
+from evolution import FIELDS, check_probe, clock_summary, probe_summary, quantile, stage_summary
 from paired import compare, pooled, resample
 
 
@@ -55,6 +55,22 @@ class Analysis(unittest.TestCase):
         self.assertEqual(summary["pending_peak"], 8)
         self.assertEqual({s["stage"]: s["tail_count"] for s in stage_summary({}, [row])},
                          {"minor": 1, "sweep": 0, "commit": 0})
+
+    def test_dual_clock_keeps_the_cpu_time_of_the_actual_maximum(self):
+        runs = [dict(events=[event(1, 6000, marks=1), event(2, 9000, sweeps=1)],
+                     event_cpu_ns=[5900, 3000], sweep_phases=[[0]*6]*2),
+                dict(events=[event(1, 6200, marks=1), event(2, 2000, sweeps=1)],
+                     event_cpu_ns=[6100, 2000], sweep_phases=[[0]*6]*2)]
+        summary, top = clock_summary({}, runs)
+        self.assertEqual(summary["cpu_at_max_us"], 3)
+        self.assertEqual(summary["cpu_p99_us"], 6.1)
+        self.assertEqual(summary["tail_cpu_below_half"], 1)
+        self.assertEqual(summary["max_index"], 1)
+        self.assertEqual(summary["slowest_median_us"], 6.1)
+        self.assertEqual([r["stage"] for r in top], ["mark", "sweep"])
+        runs[1]["events"][1] = event(2, 2000, marks=1)
+        with self.assertRaises(AssertionError):
+            clock_summary({}, runs)
 
     def test_no_autocollection_has_no_pause_quantile(self):
         row = dict(cycles=0, batch_ns=[5000])

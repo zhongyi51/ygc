@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>ygc · 回收与应用延迟</title>
+<style>
+:root{color-scheme:light dark;--page:light-dark(#f6f8f7,#101716);--surface:light-dark(#fff,#17201f);--ink:light-dark(#152d30,#f2f7f5);--sub:light-dark(#485f65,#b6c8ca);--line:light-dark(#d9e3e3,#354845);--a:light-dark(#566785,#b2c1df);--b:light-dark(#03695d,#5de4cb);--warn:light-dark(#ac3734,#ffada4);--tint:color-mix(in srgb,var(--b) 7%,var(--surface));font:15px/1.6 system-ui,"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;background:var(--page);color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0}main{width:min(1080px,96%);margin:0 auto;padding:30px 0}
+header{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.brand{font:700 21px ui-monospace,monospace;letter-spacing:-1px;color:var(--b);padding:5px 11px;border:1px solid var(--b);border-radius:8px}
+h1,h2,p{margin:0}h1{font-size:clamp(21px,3.5vw,28px);font-weight:650;letter-spacing:.02em}
+h2{font-size:18px;font-weight:620}
+header small{margin-left:auto}
+section{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:clamp(13px,2vw,23px)}
+small,.sub{font-size:13px;color:var(--sub)}
+form{display:flex;gap:18px;flex-wrap:wrap;align-items:end}
+label{min-width:0;flex:1 1 245px;font-size:13px;color:var(--sub)}
+select{display:block;background:var(--surface);border-radius:7px;border:1px solid var(--line);width:100%;padding:9px;margin-top:5px;font:inherit;font-size:16px;color:var(--ink)}
+#method{margin:13px 0}
+.line,.chartrow{display:grid;grid-template-columns:minmax(115px,1.3fr) 1fr 3.6fr 1fr 1fr 1.7fr;align-items:center;gap:12px;font-variant-numeric:tabular-nums}
+.line{font-size:13px;color:var(--sub);border-bottom:1px solid var(--line);padding:10px 8px}
+.chartrow{font-size:14px;text-align:left;padding:12px 8px;position:relative}
+.chartrow+.chartrow{border-top:1px solid var(--line)}
+.chartrow.selected{background:var(--tint)}
+.chartrow:hover{background:var(--tint)}
+.chartrow button{all:unset;cursor:pointer;font-weight:530;line-height:1.4}
+.chartrow button::after{content:"";position:absolute;inset:0}
+.chartrow button:focus-visible::after{outline:2px solid var(--b);outline-offset:1px;border-radius:4px}
+.chartrow button[aria-pressed=true]{font-weight:690;color:var(--b);text-decoration:underline;text-underline-offset:4px}
+.num{text-align:right}
+.scale,.labels{position:relative;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.scale{height:13px;background:linear-gradient(to bottom,transparent 45%,var(--line) 45% 55%,transparent 55%)}
+.join{position:absolute;top:5px;height:3px;background:var(--a);opacity:.64}
+.point,.dot{border-radius:50%;display:inline-block;vertical-align:middle}
+.point{position:absolute;top:50%;transform:translate(-50%,-50%)}
+.start{width:12px;height:12px;background:var(--surface);border:2px solid var(--a)}
+.end{width:9px;height:9px;background:var(--b)}
+.dot{margin-right:5px}
+.up{color:var(--warn)}.down{color:var(--b)}.muted{color:var(--sub)}
+.chg{font-weight:600}.ci{font-size:13px;color:var(--sub)}
+.foot{border-top:1px solid var(--line);margin-top:5px;padding-top:12px;color:var(--sub);font-size:13px}
+.detail{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--line);font-weight:400}
+th:first-child,td:first-child{text-align:left}thead th{color:var(--sub);font-size:13px}
+caption{text-align:left;font-size:15px;font-weight:600;margin-bottom:4px}
+details{font-size:13px;color:var(--sub);margin:15px 0 0;line-height:1.8}
+summary{cursor:pointer;color:var(--ink)}details p{margin-top:6px}
+code{font-family:ui-monospace,monospace}
+@media(max-width:840px){.line,.chartrow{grid-template-columns:105px 1fr 2.5fr 1fr 1fr 1.65fr;gap:8px;font-size:13px}.detail{grid-template-columns:1fr}}
+@media(max-width:710px){main{width:96%;padding-top:15px}header small{margin-left:0}.line,.chartrow{grid-template-columns:1fr auto auto;gap:6px}.line>:first-child,.line>:nth-child(5),.line>:last-child{display:none}.line .labels{grid-row:1;grid-column:1}.chartrow{padding:10px 6px}.chartrow .who{grid-column:1}.chartrow .old{grid-column:2;grid-row:1}.chartrow .old:after{content:" →"}.chartrow .new{grid-column:3;grid-row:1;font-weight:600}.chartrow .scale{grid-row:2;grid-column:1/-1;margin:2px 5px}.chartrow .chg{grid-column:1;text-align:left}.chartrow .ci{grid-column:2/-1}.ci:before{content:"95% 区间 "}.detail{gap:18px}form{gap:10px}th,td{font-size:13px;padding:7px 2px}}
+@media print{main{width:100%;padding-top:0}section{break-inside:avoid}*{print-color-adjust:exact}details{display:none}}
+</style>
+<main>
+<noscript>此离线报告需要 JavaScript。源码包里的 docs/evolution.zh-CN.md 含主要结果和解读。</noscript>
+<header><span class="brand">ygc</span><h1>回收与应用延迟</h1><small>Linux x86-64 · Rust 1.89.0 · 512 次操作 / 批</small></header>
+<section>
+<form>
+<label>对照组<select id="comparison">
+<option value="main,before,after">上一版 → 本轮默认</option>
+<option value="worker,compiled,concurrent">后台标记关 → 开 · 双核</option>
+<option value="worker,after,concurrent">默认构建 → 后台标记 · 双核</option>
+<option value="single,compiled,concurrent">后台标记关 → 开 · 单核</option>
+<option value="policy,eager,after">立即晋升 → 自适应晋升</option>
+<option value="policy,after,us25">默认切片 → 25 µs 软目标</option>
+<option value="policy,after,us75">默认切片 → 75 µs 软目标</option>
+</select></label>
+<label>指标<select id="metric">
+<option value="gc_p99_us">单次 GC 入口 P99 · µs</option>
+<option value="gc_batch_p99_us">批内 GC 总时间 P99 · µs</option>
+<option value="batch_p99_us">应用批次 P99 · µs</option>
+<option value="ms">应用耗时 · ms</option>
+<option value="ms_with_drain">应用含末次全收 · ms</option>
+<option value="gc_ms">前台自动回收总时间 · ms</option>
+<option value="process_cpu_ms">进程 CPU 时间 · ms</option>
+<option value="peak_rss_mib">峰值 RSS · MiB</option>
+</select></label>
+</form>
+<p class="sub" id="method" aria-live="polite"></p>
+<div class="line"><span>负载</span><span class="num" id="old"></span><span class="labels"><span>0</span><span id="limit"></span></span><span class="num" id="new"></span><span class="num">变化</span><span class="num">95% 区间</span></div>
+<div id="rows"></div>
+<p class="foot">各行共用从零开始的线性刻度。变化按第二组相对第一组计算，负值表示降低。区间跨零的结果用中性色显示。点选负载名可在下方查看回收细节。</p>
+</section>
+<section aria-live="polite">
+<h2 id="title"></h2>
+<div class="detail" id="details"></div>
+<p class="foot" id="explain"></p>
+</section>
+<details><summary>样本、计时范围与限制</summary>
+<p>上一版为 0ffc8f7。本轮默认使用线程本地增量标记和分批析构。并发开关对照用同一个编入 concurrent 的程序，双核表示两个可用逻辑 CPU。工作线程只访问整数快照，高写入时本轮可以留在原线程。</p>
+<p>自动回收入口包括工作负载初始化，不含热身和末次主动清理。一次入口可做多种工作，不能按入口次数推断整轮耗时。应用批次不含建图和末次清理。批内回收时间包括同一批内所有自动入口，没有入口则记为零。每进程先对各批求最近秩 P99，再取进程中位数。</p>
+<p>按执行顺序种子分层，配对重采样整轮进程 5,000 次，展示相对变化的 2.5% 与 97.5% 分位。同一进程中的入口与批次保持在一起。区间仅描述本次共享主机上的波动，未作多重比较校正。软目标不能限制单个回调、根快照、年轻代收集或复活复查的耗时。</p>
+</details>
+</main>
+<script id="measurements" type="application/json">@DATA@</script>
+<script>
+"use strict";
+const get=id=>document.getElementById(id);
+const suites=JSON.parse(get("measurements").textContent);
+const names={"graph-hot":"高频改边图","graph-shift":"冷热切换图",graph:"普通改边图",
+ "graph-cold":"低频改边图",ast:"只读语法树",vm:"闭包解释器","vm-borrow":"局部借用解释器",
+ "old-edges":"老对象间改边",cache:"滑动缓存",leaf:"立即丢弃",retain:"保留全部根"};
+const engines={before:"上一版",after:"默认",compiled:"关闭",concurrent:"开启",eager:"立即",us25:"25 µs",us75:"75 µs"};
+const methods={
+ gc_p99_us:"探针进程合并所有自动回收入口后求 P99，包含建图，不含热身和末次全收。",
+ gc_batch_p99_us:"每批内的自动回收耗时相加，保留零值批次。各进程的批次 P99 再取中位数。",
+ batch_p99_us:"未插桩程序的每批耗时，含应用工作和回收。各进程的批次 P99 再取中位数。",
+ ms:"未插桩应用耗时中位数，含初始化，不含热身和末次全收。",
+ ms_with_drain:"各进程应用耗时与末次全收相加后取中位数，不含热身。",
+ gc_ms:"每个探针进程里，自动回收入口累计占用应用线程的时间，再取中位数。",
+ peak_rss_mib:"整个进程的峰值常驻内存中位数，含热身、运行时和后台线程。",
+ process_cpu_ms:"各线程用户态和内核态 CPU 时间之和的中位数，含热身、清理、输出与进程启动。"
+};
+const descriptions={minor:"年轻代",bulk:"保守晋升",mark:"老代标记",commit:"大回收收尾",sweep:"待析构批次"};
+const value=(x,d=2)=>x==null?"—":x.toLocaleString("zh-CN",{maximumFractionDigits:d});
+const pct=x=>x===0?"0%":(x>0?"+":"")+value(x,2)+"%";
+let current="graph-hot";
+function panel(title,left,right,rows){
+ return '<table><caption>'+title+'</caption><thead><tr><th>项目</th><th>'+left+'</th><th>'+right+
+  '</th></tr></thead><tbody>'+rows.map(([label,a,b])=>'<tr><th scope="row">'+label+'</th><td>'+
+  value(a,3)+'</td><td>'+value(b,3)+'</td></tr>').join("")+'</tbody></table>';
+}
+function selection(){
+ const [id,a,b]=get("comparison").value.split(",");
+ return [suites[id],a,b];
+}
+function detail(){
+ const [data,a,b]=selection();
+ const items=[a,b].map(k=>data.pauses.find(p=>p.case===current&&p.engine===k));
+ const counts=[a,b].map(k=>data.stages.filter(p=>p.case===current&&p.engine===k));
+ const labels=[["自动入口数","events"],["入口 P99 · µs","gc_p99_us"],["入口 P99.9 · µs","gc_p999_us"],
+   ["最长入口 · µs","gc_max_us"],["标记 · ms","mark_ms"],["终结及复标 · ms","finalize_ms"],
+   ["清扫和析构 · ms","sweep_ms"],["脏源访问","remembered"],["灰页出队","gray_pages"],
+   ["待析构峰值","pending_peak"]];
+ if(b==="concurrent") labels.push(["投递次数","jobs"],["后台合并次数","merged"],["主动跳过次数","skipped"],["本地重放次数","fallback"]);
+ const stages=[...new Set(counts.flat().map(p=>p.stage))].map(stage=>{
+   const title=descriptions[stage.split("+")[0]]+(stage.includes("+minor")?"和年轻代":"");
+   return [title,...counts.map(list=>list.find(row=>row.stage===stage)?.tail_count||0)];
+ });
+ stages.sort((x,y)=>(y[1]+y[2])-(x[1]+x[2]));
+ const left=engines[a],right=engines[b];
+ get("title").textContent=names[current]+" · 自动回收细节";
+ get("details").innerHTML=panel("前台开销与工作量",left,right,labels.map(([name,k])=>[name,...items.map(i=>i[k])]))+
+   '<div>'+panel("达到各自 P99 的入口数",left,right,stages)+
+   '<p class="sub" style="margin-top:12px">按单次入口的工作分类，包含并列值。两组入口数和 P99 阈值可能不同。一次收尾可以同时包含最后一片标记。</p></div>';
+ get("explain").textContent="入口数、入口分位数和最长入口合并所有探针进程。其余为每个进程的累计量或峰值取中位数。"+
+   (b==="concurrent"?"主动跳过表示本轮变化过大，本地重放表示后台任务不可用或超过轮询限制。":"");
+ for(const btn of document.querySelectorAll("button[data-name]")){
+   const selected=btn.dataset.name===current;
+   btn.setAttribute("aria-pressed",String(selected));
+   btn.closest(".chartrow").classList.toggle("selected",selected);
+ }
+}
+function update(){
+ const [data,a,b]=selection();
+ const metric=get("metric").value;
+ const rows=data.contrasts.filter(p=>p.reference===a&&p.candidate===b&&p.metric===metric);
+ rows.sort((x,y)=>Object.keys(names).indexOf(x.case)-Object.keys(names).indexOf(y.case));
+ if(!rows.some(p=>p.case===current))current=rows[0].case;
+ const max=Math.max(1,...rows.flatMap(p=>[p.base,p.trial]));
+ const unit=metric.endsWith("_us")?"µs":metric.endsWith("_mib")?"MiB":"ms";
+ get("limit").textContent=value(max,3)+" "+unit;
+ get("method").textContent="每组 "+rows[0].runs+" 个进程。"+methods[metric];
+ get("old").innerHTML='<i class="dot start"></i>'+engines[a];
+ get("new").innerHTML='<i class="dot end"></i>'+engines[b];
+ get("rows").innerHTML=rows.map(p=>{
+   const from=p.base/max*100,to=p.trial/max*100;
+   const sign=p.lo95_pct>0?"down":p.hi95_pct<0?"up":"muted";
+   const diff=p.reduction_pct==null?"—":pct(-p.reduction_pct);
+   const ci=p.lo95_pct==null?"—":pct(-p.hi95_pct)+" ～ "+pct(-p.lo95_pct);
+   return '<div class="chartrow"><span class="who"><button data-name="'+p.case+'" aria-controls="details">'+names[p.case]+
+    '</button></span><span class="num old">'+value(p.base,3)+'</span><span class="scale" aria-hidden="true">'+
+    '<i class="join" style="left:'+Math.min(from,to)+'%;width:'+Math.abs(from-to)+'%"></i>'+
+    '<i class="point start" style="left:'+from+'%"></i><i class="point end" style="left:'+to+'%"></i></span>'+
+    '<span class="num new">'+value(p.trial,3)+'</span><span class="num chg '+sign+'">'+diff+
+    '</span><span class="num ci">'+ci+'</span></div>';
+ }).join("");
+ detail();
+}
+get("rows").addEventListener("click",e=>{
+ const item=e.target.closest("button[data-name]");
+ if(item){current=item.dataset.name;detail()}
+});
+get("comparison").addEventListener("change",update);
+get("metric").addEventListener("change",update);
+update();
+</script>
+</html>

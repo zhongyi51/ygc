@@ -42,6 +42,7 @@ FIELDS = ("batch ns mark_ns finalize_ns sweep_ns minor major marks reclaimed "
 METRICS = ("minor major traced remembered pages remarks mark_ns finalize_ns "
            "sweep_ns reserved marks incremental").split()
 EXTRA = "sweeps bulk bulk_bytes cohorts aged_reclaimed timed_yields pending finalized".split()
+SWEEP_FIELDS = "drop_ns retire_ns available_ns dropped retired_pages pool_growth".split()
 CONCURRENT = "jobs merged visits captured cached fallback skipped".split()
 WORKER_SETTINGS = """
     if std::env::var_os("BENCH_WORKER").is_some() {
@@ -94,7 +95,7 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
-def instrument(base, current, concurrent):
+def instrument(base, current, concurrent, thread_clock=False):
     path = base / "src/gc.rs"
     gc = replace(path.read_text(), "fn auto_collect(&mut self) {", "fn run_auto_collect(&mut self) {")
     gc = replace(gc, "            let mut source = DIRTY.get();",
@@ -122,6 +123,42 @@ def instrument(base, current, concurrent):
                   "            self.metrics.mark_time += elapsed;")
     inc_path.write_text(inc)
     timer = (TOOLS / "profile_entry.rs").read_text()
+    if thread_clock:
+        timer = timer.replace("[u64; 19]", "[u64; 26]")
+        timer = replace(timer, "        let prior = self.metrics.clone();",
+                        "        SWEEP_PHASES.set([0; 6]);\n        let prior = self.metrics.clone();")
+        timer = replace(timer, "        let entry = [",
+                        "        let stages = SWEEP_PHASES.get();\n        let entry = [")
+        timer = replace(timer, "        self.run_auto_collect();",
+                        "        let cpu_start = thread_ns();\n"
+                        "        self.run_auto_collect();\n"
+                        "        let cpu = thread_ns() - cpu_start;")
+        timer = replace(timer, "        ];\n        ENTRIES.with",
+                        "            cpu, stages[0], stages[1], stages[2], stages[3], stages[4], stages[5],\n"
+                        "        ];\n        ENTRIES.with")
+        timer += "\n" + (TOOLS / "thread_clock.rs").read_text()
+        if current:
+            sweep = base / "src/gc/sweep.rs"
+            source = sweep.read_text()
+            at = source.index("    pub(super) fn sweep_step(")
+            body = source[at:]
+            body = replace(body, "            destroy(p, dead, &mut failure);",
+                           "            let start_drop = Instant::now();\n"
+                           "            destroy(p, dead, &mut failure);\n"
+                           "            super::measure_sweep(0, start_drop, count);")
+            body = replace(body, "                self.retire(p);",
+                           "                let start_retire = Instant::now();\n"
+                           "                self.retire(p);\n"
+                           "                super::measure_sweep(1, start_retire, 1);")
+            body = replace(body, "                self.pools[p.pool].available.push(p);",
+                           "                let list = &mut self.pools[p.pool].available;\n"
+                           "                let grew = usize::from(list.len() == list.capacity());\n"
+                           "                let start_push = Instant::now();\n"
+                           "                list.push(p);\n"
+                           "                super::measure_sweep(2, start_push, grew);")
+            sweep.write_text(source[:at] + body)
+        else:
+            timer = replace(timer, "fn measure_sweep(", "#[allow(dead_code)]\nfn measure_sweep(")
     if not current:
         for member in ("sweep_slices", "bulk_promotions"):
             timer = replace(timer, f"(m.{member} - prior.{member}) as u64", "0")
@@ -167,7 +204,7 @@ def inputs(base):
     return h.hexdigest()
 
 
-def build_one(src, label):
+def build_one(src, label, thread_clock=False):
     current = label != "before"
     worker = label == "worker"
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
@@ -180,10 +217,10 @@ def build_one(src, label):
             marker = '    if mode != "auto" {'
             prologue = SETTINGS + (WORKER_SETTINGS if worker else "")
             main.write_text(replace(main.read_text(), marker, prologue + marker))
-        for probe in (False, True):
+        for probe in ([True] if thread_clock else [False, True]):
             if probe:
-                instrument(base, current, worker)
-            name = label + ("-probe" if probe else "")
+                instrument(base, current, worker, thread_clock)
+            name = label + ("-thread" if thread_clock else "-probe" if probe else "")
             target = WORK / "target" / label
             features = "new,profile" if probe else "new"
             if worker:
@@ -194,27 +231,30 @@ def build_one(src, label):
             shutil.copy2(target / "release/ygc-bench", BIN / name)
             record["binaries"][name] = dict(sha256=digest(BIN / name), features=features,
                                               inputs=inputs(base))
-        (WORK / (label + ".json")).write_text(json.dumps(record, indent=2) + "\n")
+        manifest = label + ("-thread" if thread_clock else "")
+        (WORK / (manifest + ".json")).write_text(json.dumps(record, indent=2) + "\n")
 
 
 def build(args):
     BIN.mkdir(exist_ok=True, parents=True)
+    if args.thread_clock:
+        assert (platform.system(), platform.machine()) == ("Linux", "x86_64")
     subprocess.run(["cc", "-O2", "-o", BIN / "rss", TOOLS / "rss.c"], check=True)
     if not (args.current_only or args.worker_only):
         if args.baseline:
-            build_one(args.baseline.resolve(), "before")
+            build_one(args.baseline.resolve(), "before", args.thread_clock)
         else:
             with tempfile.TemporaryDirectory(dir=WORK) as tmp:
                 archive = subprocess.check_output(["git", "archive", BEFORE, "Cargo.toml", "Cargo.lock",
                                                    "src", "ygc_derive", "benches"], cwd=ROOT.parent)
                 subprocess.run(["tar", "-xf", "-", "-C", tmp], input=archive, check=True)
-                build_one(Path(tmp), "before")
+                build_one(Path(tmp), "before", args.thread_clock)
     if not args.worker_only:
-        build_one(ROOT.parent, "after")
+        build_one(ROOT.parent, "after", args.thread_clock)
     if args.worker or args.worker_only:
         build_one(ROOT.parent, "worker")
     for f in sorted(BIN.iterdir()):
-        if f.stem.removesuffix("-probe") in ("before", "after", "worker", "rss"):
+        if f.stem.removesuffix("-probe").removesuffix("-thread") in ("before", "after", "worker", "rss"):
             print(digest(f), f.name)
 
 
@@ -249,12 +289,12 @@ def version(engine):
     return "before" if engine == "before" else "after"
 
 
-def run(cpu, spec, sample, seed, quick):
+def run(cpu, spec, sample, seed, quick, thread_clock=False):
     engine, case, probe = spec
     n, warm = CASES[case]
     if quick:
         n, warm = 65536, 16384
-    program = BIN / (version(engine) + ("-probe" if probe else ""))
+    program = BIN / (version(engine) + ("-thread" if thread_clock else "-probe" if probe else ""))
     env = {k: v for k, v in os.environ.items() if not k.startswith("BENCH_")}
     if engine in ("eager", "two"):
         env["BENCH_POLICY"] = engine
@@ -286,6 +326,11 @@ def run(cpu, spec, sample, seed, quick):
                cycles=cycles, live=live, rss_kib=parts["RSS"][0], batch_ns=parts["BATCH"],
                cpu_user_us=parts["CPU_US"][0], cpu_sys_us=parts["CPU_US"][1])
     if probe:
+        if thread_clock:
+            n = len(FIELDS)
+            row["event_cpu_ns"] = [e[n] for e in events]
+            row["sweep_phases"] = [e[n+1:] for e in events]
+            events = [e[:n] for e in events]
         check_probe(parts, events, row)
     return row
 
@@ -295,7 +340,7 @@ def measure(args):
     rng = random.Random(args.seed)
     builds = {}
     for engine in args.engines:
-        label = version(engine)
+        label = version(engine) + ("-thread" if args.thread_clock else "")
         rec = json.loads((WORK / (label + ".json")).read_text())
         for name, item in rec["binaries"].items():
             assert digest(BIN / name) == item["sha256"], "Rebuild " + name
@@ -304,6 +349,8 @@ def measure(args):
                 python=platform.python_version(), quick=args.quick, cases=args.cases,
                 engines=args.engines, seed=args.seed, reps=args.reps, probes=args.probes,
                 batch=512, warmup_rounds=3, builds=builds, rss_sha256=digest(BIN / "rss"))
+    if args.thread_clock:
+        info["thread_clock"] = True
     (args.out / "manifest.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n")
     jobs = [(engine, case, probe) for case in args.cases for engine in args.engines
             for probe in (False, True) if (args.probes if probe else args.reps) > 0]
@@ -314,7 +361,7 @@ def measure(args):
             rng.shuffle(jobs)
             for job in jobs:
                 if sample < (args.probes if job[2] else args.reps):
-                    row = run(args.cpu, job, sample, args.seed, args.quick)
+                    row = run(args.cpu, job, sample, args.seed, args.quick, args.thread_clock)
                     print(json.dumps(row, separators=(",", ":")), file=out, flush=True)
             print(f"Finished round {sample + 1} of {max(args.reps, args.probes)}", flush=True)
 
@@ -373,6 +420,22 @@ def probe_summary(key, group):
                 **{k: metric(k) for k in CONCURRENT})
 
 
+def classify(e):
+    if e["sweeps"]:
+        label = "sweep"
+    elif e["major"] or (e["marks"] and e["pending"]):
+        label = "commit"
+    elif e["marks"]:
+        label = "mark"
+    elif e["bulk"]:
+        label = "bulk"
+    else:
+        label = "minor"
+    if label not in ("minor", "bulk") and e["minor"]:
+        label += "+minor"
+    return label
+
+
 def stage_summary(key, group):
     kinds = {}
     events = [e[1] for r in group for e in r["events"]]
@@ -382,19 +445,7 @@ def stage_summary(key, group):
     for r in group:
         for event in r["events"]:
             e = dict(zip(FIELDS, event, strict=True))
-            if e["sweeps"]:
-                label = "sweep"
-            elif e["major"] or (e["marks"] and e["pending"]):
-                label = "commit"
-            elif e["marks"]:
-                label = "mark"
-            elif e["bulk"]:
-                label = "bulk"
-            else:
-                label = "minor"
-            if label not in ("minor", "bulk") and e["minor"]:
-                label += "+minor"
-            kinds.setdefault(label, []).append(e)
+            kinds.setdefault(classify(e), []).append(e)
     for stage, sample in sorted(kinds.items()):
         durations = [e["ns"] for e in sample]
         yield dict(**key, stage=stage, n=len(sample), tail_count=sum(t >= p99 for t in durations),
@@ -403,43 +454,119 @@ def stage_summary(key, group):
                        sum(e[1] for r in group for e in r["events"]), 2))
 
 
+def clock_summary(key, group):
+    # Deterministic workloads only. Align by ordinal after verifying the
+    # phase, batch, reclaimed, traced and other counters at every position.
+    counters = [i for i, name in enumerate(FIELDS) if name != "ns" and not name.endswith("_ns")]
+    wall, cpu, positions = [], [], []
+    for row in group:
+        assert len(row["events"]) == len(row["event_cpu_ns"])
+        assert all(v >= 0 for v in row["event_cpu_ns"])
+        for e, phases in zip(row["events"], row["sweep_phases"], strict=True):
+            assert len(phases) == len(SWEEP_FIELDS) and sum(phases[:3]) <= e[4]
+            assert not any(phases) or e[FIELDS.index("sweeps")] == 1
+        wall.extend(e[1] for e in row["events"])
+        cpu.extend(row["event_cpu_ns"])
+    if not wall:
+        return None, []
+    for i, events in enumerate(zip(*(r["events"] for r in group), strict=True)):
+        first = events[0]
+        assert all(e[j] == first[j] for e in events[1:] for j in counters)
+        m = dict(zip(FIELDS, first, strict=True))
+        samples = [r["sweep_phases"][i] for r in group]
+        assert all(v[3:] == samples[0][3:] for v in samples)
+        sub = {k: st.median(v[j] for v in samples) for j, k in enumerate(SWEEP_FIELDS)}
+        positions.append(dict(**key, index=i, batch=m["batch"], stage=classify(m),
+                              traced=m["traced"], remembered=m["remembered"],
+                              reclaimed=m["reclaimed"], wall_us=st.median(e[1] for e in events)/1000,
+                              cpu_us=st.median(r["event_cpu_ns"][i] for r in group)/1000, **sub))
+    positions.sort(key=lambda r: -r["wall_us"])
+    p99 = quantile(wall)
+    tail = [c * 2 < w for w, c in zip(wall, cpu, strict=True) if w >= p99]
+    longest = wall.index(max(wall))
+    summary = dict(**key, events=len(wall), p99_us=p99/1000, cpu_p99_us=quantile(cpu)/1000,
+                   tail=len(tail), tail_cpu_below_half=sum(tail), max_us=wall[longest]/1000,
+                   cpu_at_max_us=cpu[longest]/1000, max_index=longest % len(positions),
+                   slowest_median_us=positions[0]["wall_us"])
+    return summary, positions[:10]
+
+
 def clean_summary(key, group):
-    def med(f):
-        return round(st.median(f(r) for r in group), 3)
-    return dict(**key, ms=med(lambda r: r["ns"]/1e6),
-                ms_with_drain=med(lambda r: (r["ns"] + r["drain_ns"])/1e6),
-                drain_ms=med(lambda r: r["drain_ns"]/1e6),
-                batch_p99_us=med(lambda r: quantile(r["batch_ns"])/1e3),
-                batch_max_us=med(lambda r: max(r["batch_ns"])/1e3),
-                peak_rss_mib=med(lambda r: r["rss_kib"]/1024),
-                process_cpu_ms=med(lambda r: (r["cpu_user_us"]+r["cpu_sys_us"])/1000))
+    # Compute medians before converting units, exactly as in paired.py.
+    # With even sample counts, a rounding boundary can otherwise differ.
+    def med(f, units):
+        return round(st.median(f(r) for r in group) / units, 3)
+    return dict(**key, ms=med(lambda r: r["ns"], 1e6),
+                ms_with_drain=med(lambda r: r["ns"] + r["drain_ns"], 1e6),
+                drain_ms=med(lambda r: r["drain_ns"], 1e6),
+                batch_p99_us=med(lambda r: quantile(r["batch_ns"]), 1e3),
+                batch_max_us=med(lambda r: max(r["batch_ns"]), 1e3),
+                peak_rss_mib=med(lambda r: r["rss_kib"], 1024),
+                process_cpu_ms=med(lambda r: r["cpu_user_us"] + r["cpu_sys_us"], 1000))
+
+
+def check_record(r):
+    assert r["checksum"] == expected(r["case"], r["count"])
+    assert r["ns"] > 0 and r["rss_kib"] > 0
+    assert r["cpu_user_us"] >= 0 and r["cpu_sys_us"] >= 0
+    assert len(r["batch_ns"]) * 512 == r["count"]
+    assert sum(r["batch_ns"]) <= r["ns"]
+    if r["probe"]:
+        counters = {"METRICS": METRICS}
+        if r["engine"] != "before":
+            counters["EXTRA"] = EXTRA
+        if version(r["engine"]) == "worker":
+            counters["WORKER"] = CONCURRENT
+        m = r["metrics"]
+        check_probe({k: [m[field] for field in fields] for k, fields in counters.items()},
+                    r["events"], r)
+        assert m == r["metrics"]
 
 
 def analyze(args):
     groups = {}
     hashes = {}
     for folder in args.combine or [args.out]:
+        todo = None
         if (folder / "manifest.json").exists():
             info = json.loads((folder / "manifest.json").read_text())
+            todo = {(c, e, probe, sample)
+                    for c in info["cases"] for e in info["engines"] for probe in (False, True)
+                    for sample in range(info["probes" if probe else "reps"])}
             for rec in info["builds"].values():
                 for name, value in rec["binaries"].items():
                     assert hashes.setdefault(name, value) == value, "Inconsistent build " + name
         with gzip.open(folder / "runs.jsonl.gz", "rt") as f:
             for line in f:
                 r = json.loads(line)
-                assert r["checksum"] == expected(r["case"], r["count"])
-                groups.setdefault((r["case"], r["engine"], r["probe"]), []).append(r)
+                check_record(r)
+                key = r["case"], r["engine"], r["probe"]
+                if todo is not None:
+                    todo.remove((*key, r["sample"]))
+                    assert r["seed"] == info["seed"] and r["cpu"] == info["cpu"]
+                    size = (65536, 16384) if info["quick"] else CASES[r["case"]]
+                    assert (r["count"], r["warm"]) == size
+                    assert ("event_cpu_ns" in r) == info.get("thread_clock", False)
+                groups.setdefault(key, []).append(r)
+        assert not todo, "Missing measurements"
     args.out.mkdir(exist_ok=True, parents=True)
-    clean, probes, stages = [], [], []
+    clean, probes, stages, clocks, recurring = [], [], [], [], []
     for (case, engine, probe), group in sorted(groups.items()):
         assert len({(r["seed"], r["sample"]) for r in group}) == len(group)
         assert len({r["count"] for r in group}) == 1
         key = dict(case=case, engine=engine, runs=len(group))
         if probe:
+            if "event_cpu_ns" in group[0]:
+                summary, top = clock_summary(key, group)
+                if summary:
+                    clocks.append(summary)
+                    recurring.extend(top)
             probes.append(probe_summary(key, group))
             stages.extend(stage_summary(key, group))
         else:
             clean.append(clean_summary(key, group))
+    write(args.out / "clocks.csv", clocks)
+    write(args.out / "recurring.csv", recurring)
     write(args.out / "app.csv", clean)
     write(args.out / "pauses.csv", probes)
     write(args.out / "stages.csv", stages)
@@ -455,6 +582,8 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["build", "run", "analyze"])
     parser.add_argument("--baseline", type=Path, help="unpacked ygc tree at " + BEFORE)
     parser.add_argument("--current-only", action="store_true")
+    parser.add_argument("--thread-clock", action="store_true",
+                        help="separate Linux x86-64 dual-clock probes for before and after")
     parser.add_argument("--worker", action="store_true")
     parser.add_argument("--worker-only", action="store_true")
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
@@ -471,6 +600,10 @@ if __name__ == "__main__":
     opt = parser.parse_args()
     if not __debug__:
         parser.error("Keep Python assertions on for all benchmark checks")
+    if opt.thread_clock:
+        if opt.worker or opt.worker_only or not set(opt.engines) <= {"before", "after"}:
+            parser.error("Use --thread-clock only with the deterministic before/after builds")
+        opt.reps = 0
     if opt.reps < 0 or opt.probes < 0 or opt.reps + opt.probes == 0 or opt.bootstrap < 1:
         parser.error("Expected positive total run count and bootstrap count")
     if opt.action == "build":

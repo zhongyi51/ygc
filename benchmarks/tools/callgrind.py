@@ -43,7 +43,11 @@ with (out / "events.csv").open("w") as csvfile:
             assert checksum == value == expected(name, count)
             data = Path(raw).read_text()
             events = re.search(r"^events: (.+)$", data, re.M).group(1).split()
-            numbers = list(map(int, re.search(r"^totals: (.+)$", data, re.M).group(1).split()))
+            # The annotation tool reports the global summary. Use that
+            # exact line for revision comparisons. Preserve the original
+            # historical study's per-function totals when reproducing it.
+            field = "summary" if args.revisions else "totals"
+            numbers = list(map(int, re.search(rf"^{field}: (.+)$", data, re.M).group(1).split()))
             assert len(events) == len(numbers)
             row = {"workload": name, "engine": engine, "iterations": count, "checksum": checksum,
                    **dict(zip(events, numbers))}

@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 features='derive serde profile unstable-config'
 cargo fmt --all --check
-rustfmt --edition 2021 --check benchmarks/tools/profile_entry.rs
+rustfmt --edition 2021 --check benchmarks/tools/profile_entry.rs benchmarks/tools/thread_clock.rs
 cargo fmt --manifest-path benchmarks/Cargo.toml --check
 cargo fmt --manifest-path validation/renamed/Cargo.toml --check
 cargo check --locked --lib --no-default-features
