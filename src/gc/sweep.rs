@@ -114,14 +114,22 @@ impl Heap {
         failure
     }
 
-    pub(super) fn sweep_young(&mut self) -> Failure {
+    pub(super) fn sweep_young(&mut self, hold: bool) -> Failure {
         let _guard = Reset::enter(&DROPPING, true);
         let mut failure = None;
+        let mut retained = 0;
         for i in 0..self.nursery.len() {
             let p = self.nursery[i];
             let live = p.marks.get();
             let dead = p.occupied.get() & !live;
-            p.young.set(0);
+            let survivors = if hold { p.young.get() & live } else { 0 };
+            p.young.set(survivors);
+            if survivors != 0 {
+                self.policy.survivors.push(survivors);
+                self.nursery[retained] = p;
+                retained += 1;
+                self.metrics.survivor_bytes += survivors.count_ones() as usize * p.stride;
+            }
             if dead == 0 {
                 continue;
             }
@@ -139,7 +147,10 @@ impl Heap {
                 self.retire(p);
             }
         }
-        self.nursery.clear();
+        self.nursery.truncate(retained);
+        if retained != 0 {
+            self.metrics.survivor_cohorts = self.metrics.survivor_cohorts.saturating_add(1);
+        }
         failure
     }
 

@@ -99,7 +99,7 @@ pub use crate::gc::{collect_step, collect_young, finalizer_safe, force_collect};
 pub use crate::trace::{Finalize, Trace};
 
 #[cfg(feature = "unstable-config")]
-pub use crate::gc::{configure, set_incremental, GcConfig};
+pub use crate::gc::{configure, set_incremental, set_nursery_policy, GcConfig, NurseryPolicy};
 #[cfg(feature = "unstable-stats")]
 pub use crate::gc::{metrics, stats, GcMetrics, GcStats};
 

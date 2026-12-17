@@ -1,13 +1,17 @@
 //! Thread-local, non-moving generational mark/sweep.
 //!
-//! At a mutator boundary all survivors of the last cycle are old and
-//! marked. Each subsequent allocation contributes a young bit. A minor
-//! collection visits only nursery pages and remembered old sources.
+//! At a mutator boundary every old slot is marked. The nursery contains
+//! new allocations and at most one retained cohort. A minor collection
+//! visits only nursery pages and remembered old sources.
 //! See docs/design.md for invariants, including panic and TLS handling.
 
 mod incremental;
+mod nursery;
 mod page;
 mod sweep;
+
+#[cfg(feature = "unstable-config")]
+pub use nursery::NurseryPolicy;
 
 use crate::trace::Trace;
 use page::Block;
@@ -243,6 +247,14 @@ struct Pool {
     available: Vec<Block>,
 }
 
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum Collection {
+    AutoMinor,
+    Minor,
+    Full,
+    FinishMark,
+}
+
 #[derive(Default)]
 struct Heap {
     pools: Vec<Pool>,
@@ -251,6 +263,7 @@ struct Heap {
     pages: Vec<Block>,
     nursery: Vec<Block>,
     pending: sweep::Pending,
+    policy: nursery::Policy,
     work: Work,
     nursery_bytes: usize,
     since_full: usize,
@@ -357,7 +370,7 @@ impl Heap {
         #[cfg(feature = "profile")]
         let started = Instant::now();
         let budget = self.config.threshold.max(1);
-        let old = self.stats.bytes_allocated - self.nursery_bytes;
+        let old = self.stats.bytes_allocated - self.nursery_bytes - self.metrics.survivor_bytes;
         let growth_limit = (self.last_live as f64 / self.config.used_space_ratio) as usize;
         let full = old >= growth_limit.max(self.last_live.saturating_add(budget.saturating_mul(2)))
             || self.since_full
@@ -370,9 +383,11 @@ impl Heap {
             || incremental::active()
             || (full && !self.synchronous && old >= 128 * 1024 && self.metrics.live_objects >= 8192)
         {
-            self.step(1024);
+            self.step(1024, true);
+        } else if full {
+            self.collect(true);
         } else {
-            self.collect(full);
+            self.auto_minor();
         }
         #[cfg(feature = "profile")]
         self.record_pause(started.elapsed());
@@ -455,7 +470,11 @@ impl Heap {
                 self.sweep_step(usize::MAX);
             }
         }
-        self.collect_inner(full, false);
+        self.collect_inner(if full {
+            Collection::Full
+        } else {
+            Collection::Minor
+        });
         if incremental::active() || !self.pending.is_empty() {
             self.schedule_slice();
         }
@@ -471,7 +490,9 @@ impl Heap {
         self.stats.collections_performed = self.stats.collections_performed.saturating_add(1);
     }
 
-    fn collect_inner(&mut self, full: bool, finishing: bool) {
+    fn collect_inner(&mut self, kind: Collection) {
+        let full = matches!(kind, Collection::Full | Collection::FinishMark);
+        let finishing = kind == Collection::FinishMark;
         // An unwind from tracing/finalization cannot leave a partial
         // mark in use by a later minor collection.
         FULL_REQUIRED.set(true);
@@ -489,10 +510,14 @@ impl Heap {
         #[cfg(feature = "profile")]
         let marked = Instant::now();
         ROOT_ADDED.set(false);
+        let mut freed = 0;
         let pages = if full { &self.pages } else { &self.nursery };
         for &page in pages {
+            let dead = page.occupied.get() & !page.marks.get();
+            if kind == Collection::AutoMinor {
+                freed += dead.count_ones() as usize * page.stride;
+            }
             if page.needs_finalize {
-                let dead = page.occupied.get() & !page.marks.get();
                 self.metrics.finalized_objects = self
                     .metrics
                     .finalized_objects
@@ -512,15 +537,44 @@ impl Heap {
         }
         #[cfg(feature = "profile")]
         let finalized = Instant::now();
-        Self::forget_dirty();
+        let hold = if kind == Collection::AutoMinor && !ROOT_ADDED.get() {
+            let bytes = self.nursery_bytes + self.metrics.survivor_bytes;
+            if self.metrics.survivor_bytes != 0 && !self.policy.survivors.is_empty() {
+                let reclaimed: usize = self
+                    .policy
+                    .survivors
+                    .iter()
+                    .zip(&self.nursery)
+                    .map(|(&bits, &p)| (bits & !p.marks.get()).count_ones() as usize * p.stride)
+                    .sum();
+                self.metrics.aged_reclaimed_bytes =
+                    self.metrics.aged_reclaimed_bytes.saturating_add(reclaimed);
+                self.policy.feedback(self.metrics.survivor_bytes, reclaimed);
+            }
+            self.policy.sample(
+                bytes,
+                bytes - freed,
+                remembered,
+                self.metrics.survivor_bytes != 0,
+            )
+        } else {
+            self.policy.reset();
+            false
+        };
+        if !hold {
+            Self::forget_dirty();
+        }
+        self.metrics.survivor_bytes = 0;
         let panic = if full {
             self.sweep_major(finishing)
         } else {
-            self.sweep_young()
+            self.sweep_young(hold)
         };
-        // Any writes in these synchronous destructors targeted survivors
-        // now in the old generation. Deferred drops have a separate path.
-        Self::forget_dirty();
+        // When retaining a cohort we must retain *all* old sources for its
+        // next traversal, including writes since the first nursery scan.
+        if !hold {
+            Self::forget_dirty();
+        }
         self.nursery_bytes = 0;
         if full {
             self.since_full = 0;
@@ -587,7 +641,7 @@ pub fn collect_step(budget: usize) -> bool {
         let mut heap = heap.borrow_mut();
         #[cfg(feature = "profile")]
         let started = Instant::now();
-        let complete = heap.step(budget);
+        let complete = heap.step(budget, false);
         #[cfg(feature = "profile")]
         heap.record_pause(started.elapsed());
         complete
@@ -599,6 +653,17 @@ pub fn collect_step(budget: usize) -> bool {
 #[cfg(feature = "unstable-config")]
 pub fn set_incremental(enabled: bool) {
     HEAP.with(|heap| heap.borrow_mut().synchronous = !enabled);
+}
+
+/// Select a promotion policy for automatic collections on this thread.
+/// A cohort already retained will still be traced at the next collection.
+#[cfg(feature = "unstable-config")]
+pub fn set_nursery_policy(policy: NurseryPolicy) {
+    HEAP.with(|heap| {
+        let mut heap = heap.borrow_mut();
+        heap.policy = nursery::Policy::default();
+        heap.policy.mode = policy;
+    });
 }
 
 /// Per-thread configuration, available with `unstable-config`.
@@ -660,6 +725,16 @@ pub struct GcMetrics {
     pub live_objects: usize,
     /// Bytes of allocated pages, including vacant slots and page metadata.
     pub reserved_bytes: usize,
+    /// Current slot bytes retained for a second nursery traversal.
+    pub survivor_bytes: usize,
+    /// Cohorts retained for a second nursery traversal.
+    pub survivor_cohorts: usize,
+    /// Bytes from retained cohorts reclaimed at the next automatic minor.
+    pub aged_reclaimed_bytes: usize,
+    /// Conservatively promoted high-survival allocation windows.
+    pub bulk_promotions: usize,
+    /// Bytes promoted without tracing in high-survival allocation windows.
+    pub bulk_promoted_bytes: usize,
     /// Cumulative page allocations, including dedicated large objects.
     pub page_allocations: usize,
     /// Incremental old-generation marking slices executed.

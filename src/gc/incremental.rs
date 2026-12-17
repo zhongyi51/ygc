@@ -88,20 +88,24 @@ impl Heap {
 
     /// A slice is measured in objects, rounded up to the end of a page's
     /// current gray set. No page contributes more than 64 objects at a time.
-    pub(super) fn step(&mut self, budget: usize) -> bool {
+    pub(super) fn step(&mut self, budget: usize, automatic: bool) -> bool {
         assert!(!EDITING.get(), "collection during an edge edit");
         if FULL_REQUIRED.get() {
             self.collect(true);
             return true;
         }
-        if !self.pending.is_empty() {
-            if self.nursery_bytes >= self.config.threshold {
+        if !active() && self.pending.is_empty() {
+            // Never include a young cohort in a snapshot.
+            self.collect(false);
+        } else if self.nursery_bytes >= self.config.threshold {
+            if automatic {
+                self.auto_minor();
+            } else {
                 self.collect(false);
             }
-            return self.sweep_step(budget);
         }
-        if !active() || self.nursery_bytes >= self.config.threshold {
-            self.collect(false);
+        if !self.pending.is_empty() {
+            return self.sweep_step(budget);
         }
         FULL_REQUIRED.set(true);
         #[cfg(feature = "profile")]
@@ -131,7 +135,7 @@ impl Heap {
             ACTIVE.set(false);
             // No mutator runs between exhaustion of gray and the last
             // nursery scan. Keep all post-snapshot promotions.
-            self.collect_inner(true, true);
+            self.collect_inner(super::Collection::FinishMark);
             self.pending.is_empty()
         } else {
             self.schedule_slice();
