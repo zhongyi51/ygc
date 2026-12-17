@@ -71,6 +71,8 @@ pub struct Stats {
     pub reclaimed: u64,
     pub reclaimed_bytes: u64,
     pub drop_panics: u64,
+    pub quarantined: u64,
+    pub quarantined_bytes: u64,
     pub examined: u64,
     pub edges: u64,
     pub busy: u64,
@@ -373,14 +375,16 @@ impl Runtime {
         s.reclaimed += report.reclaimed as u64;
         s.reclaimed_bytes += report.reclaimed_bytes as u64;
         s.drop_panics += report.drop_panics as u64;
+        s.quarantined += report.quarantined as u64;
+        s.quarantined_bytes += report.quarantined_bytes as u64;
         s.examined += report.examined as u64;
         s.edges += report.edges as u64;
         s.busy += report.busy as u64;
         s.invalidations += report.invalidations as u64;
         s.added += report.added as u64;
         // Each cohort is charged exactly once before it can be detached.
-        s.live = s.live + drained - report.reclaimed;
-        s.live_bytes = s.live_bytes + bytes - report.reclaimed_bytes;
+        s.live = s.live + drained - report.reclaimed - report.quarantined;
+        s.live_bytes = s.live_bytes + bytes - report.reclaimed_bytes - report.quarantined_bytes;
         s.max_drain_bytes = s.max_drain_bytes.max(bytes);
         s.total += report.total;
         s.max_cycle = s.max_cycle.max(report.total);

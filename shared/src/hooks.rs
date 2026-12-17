@@ -2,6 +2,7 @@
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Phase {
     Sampled,
+    AfterRow(usize),
     Scanned,
     Cut,
 }
@@ -103,6 +104,26 @@ mod interleavings {
         drop(root);
         assert_eq!(force_collect().reclaimed, 2);
 
+        // Actual counterexample from the finite model. Reverse the only
+        // edge by two pure moves after scanning A but before scanning B.
+        // Both samples are 1, both captured incoming counts are 1, and
+        // neither clone stamp changes. The dirty log alone roots B.
+        let a = new(23);
+        a.edge.replace(Some(new(24)));
+        let (pass, b) = during(Phase::AfterRow(0), move || {
+            let b = a.edge.take().unwrap();
+            b.edge.replace(Some(a));
+            b
+        });
+        assert_eq!(
+            (pass.added, pass.roots, pass.invalidations, pass.edges),
+            (0, 1, 1, 2)
+        );
+        assert_eq!(b.value, 24);
+        assert_eq!(b.edge.borrow().as_ref().unwrap().value, 23);
+        drop(b);
+        assert_eq!(force_collect().reclaimed, 2);
+
         // A borrow via a live source can escape as a new handle after
         // the cut. Neither side of this edge may be collected early.
         let source = new(31);
@@ -135,5 +156,62 @@ mod interleavings {
         assert_eq!(b.edge.borrow().as_ref().unwrap().value, 53);
         drop((a, b));
         assert_eq!(force_collect().reclaimed, 3);
+
+        simultaneous_domains();
+    }
+
+    // A bounded version of the two-worker protocol for both Miri borrow
+    // models. Both workers retire slots on the same physical page. Neither
+    // can reclaim the two cross-cohort endpoints until they rejoin.
+    fn simultaneous_domains() {
+        use crate::{collector::Heap, pool::Cache, Report};
+        let mut cache = Cache::default();
+        let mut allocate = |value| {
+            Gc::allocate(
+                Node {
+                    value,
+                    edge: GcCell::new(None),
+                },
+                &mut cache,
+            )
+        };
+        let (a, ra) = allocate(1);
+        let (b, rb) = allocate(2);
+        let (x, rx) = allocate(3);
+        let (y, ry) = allocate(4);
+        let size = ra.bytes();
+        a.edge.set_edge(Some(&b));
+        b.edge.set_edge(Some(&a));
+        x.edge.set_edge(Some(&x));
+        y.edge.set_edge(Some(&y));
+        let mut young = Heap::default();
+        let mut old = Heap::default();
+        young.new.extend([ra, rx]);
+        old.new.extend([rb, ry]);
+        let mut pass = Report::default();
+        old.collect(Some(false), 1, 2 * size, &mut pass);
+        assert_eq!(pass.retained, 2);
+        let cohort = old.detach();
+        drop((a, b, x, y));
+        let barrier = Barrier::new(2);
+        let ready = &barrier;
+        let survivors = std::thread::scope(|scope| {
+            let job = scope.spawn(move || {
+                ready.wait();
+                old.old_pass(cohort)
+            });
+            ready.wait();
+            let mut minor = Report::default();
+            young.collect(Some(false), 1, 2 * size, &mut minor);
+            let (survivors, major) = job.join().unwrap();
+            assert_eq!((minor.reclaimed, major.reclaimed), (1, 1));
+            assert_eq!((minor.edges, major.edges), (1, 1));
+            survivors
+        });
+        young.merge(survivors);
+        let mut merged = Report::default();
+        young.collect(Some(true), 1, 0, &mut merged);
+        assert_eq!((merged.reclaimed, merged.edges), (2, 2));
+        assert_eq!(young.bytes, 0);
     }
 }

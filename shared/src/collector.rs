@@ -53,6 +53,9 @@ pub struct Report {
     pub reclaimed: usize,
     pub reclaimed_bytes: usize,
     pub drop_panics: usize,
+    /// Already-destroyed records whose handles were orphaned by unwinding.
+    pub quarantined: usize,
+    pub quarantined_bytes: usize,
     pub drain: Duration,
     pub scan: Duration,
     pub mark: Duration,
@@ -181,6 +184,8 @@ impl Pass {
                 ticket: (epoch << 32) | ((i | tag) as u64),
             });
             self.trials[i].end = self.edges.len();
+            #[cfg(test)]
+            crate::hooks::at(crate::hooks::Phase::AfterRow(i));
         }
         #[cfg(test)]
         crate::hooks::at(crate::hooks::Phase::Scanned);
@@ -232,6 +237,8 @@ pub(crate) struct Heap {
     recycle: crate::pool::Recycle,
     old: Vec<Owner>,
     dead: Vec<Owner>,
+    // These headers can never be scanned, destroyed again or reused.
+    quarantine: Vec<Owner>,
     pub(crate) new: Vec<Owner>,
     pub(crate) bytes: usize,
     last_full: usize,
@@ -344,7 +351,22 @@ impl Heap {
         for owner in self.dead.drain(..) {
             // SAFETY: all dead objects have completed drop glue. Their
             // headers are no longer needed by any reachable object.
-            unsafe { owner.release(&mut self.recycle) };
+            if let Err(orphan) = unsafe { owner.try_release(&mut self.recycle) } {
+                if report.drop_panics == 0 {
+                    // A nonzero count without any unwinding indicates an
+                    // internal invariant or unsafe Layout violation.
+                    std::process::abort();
+                }
+                // For example, HashMap can abandon the rest of its buckets
+                // after a single panicking resource. Those handles are never
+                // decremented. Leave the corresponding slot unavailable.
+                orphan.set_index(OUT);
+                report.quarantined += 1;
+                report.quarantined_bytes += orphan.bytes();
+                report.reclaimed -= 1;
+                report.reclaimed_bytes -= orphan.bytes();
+                self.quarantine.push(orphan);
+            }
         }
         self.recycle.flush();
         // Avoid retaining a one-off full-heap high-water mark after the

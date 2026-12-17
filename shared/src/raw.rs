@@ -153,13 +153,15 @@ impl Owner {
 
     /// # Safety
     /// All payloads of the dead set must have been destroyed.
-    pub(crate) unsafe fn release(self, pool: &mut Recycle) {
+    #[inline]
+    pub(crate) unsafe fn try_release(self, pool: &mut Recycle) -> Result<(), Self> {
         if self.header().refs.load(SeqCst) & COUNT != 0 {
-            // A leaking destructor or an unsafe Layout violation must never
-            // turn a leftover handle into a dangling allocation.
-            std::process::abort();
+            // Some containers stop dropping elements after one unwinds.
+            // Never recycle a slot with a nonzero count.
+            return Err(self);
         }
-        unsafe { (self.ops.release)(self.head, pool) }
+        unsafe { (self.ops.release)(self.head, pool) };
+        Ok(())
     }
 }
 

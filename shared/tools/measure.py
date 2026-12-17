@@ -20,7 +20,7 @@ GC = ("majors", "examined", "edges", "busy", "invalidated", "added", "reclaimed"
       "reclaimed_bytes", "gc_ns", "publish_ns", "scan_ns", "mark_ns", "sweep_ns")
 TLS = ("minors", "majors", "traced", "finalized", "remarks", "reclaimed")
 APPLICATION = ("checksum", "wall_ns", "drain_ns", "cpu_ns", "active_ns", "moves", "pace_calls")
-PROFILES = ("sync", "one", "tokio", "share", "scale", "pressure")
+PROFILES = ("sync", "one", "tokio", "share", "scale", "pressure", "isolation")
 M = 1 << 20
 
 
@@ -71,6 +71,13 @@ def jobs(suite):
                 for engine in ("bg", "budget"):
                     n = 4*M if case == "vm-send" else M//2
                     yield Job(suite, case, engine, "multi", workers, 16, n, 128, n//8)
+    elif suite == "isolation":
+        for case in ("vm", "vm-borrow", "graph", "graph-hot"):
+            n = 24*128*({"vm": 256, "vm-borrow": 1024}.get(case, 128))
+            for workers in (3, 4):
+                yield Job(suite, case, "tls", "shards", workers, 24, n, 128, n//8)
+                for engine in ("bg", "budget", "dual"):
+                    yield Job(suite, case, engine, "multi", workers, 24, n, 128, n//8)
     elif suite == "pressure":
         for case in ("vm", "graph-hot"):
             n = M if case == "vm" else M//2
@@ -108,6 +115,8 @@ def environment(job):
             "PROBES", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "GOMEMLIMIT",
             "GODEBUG", "NODE_OPTIONS", "RUST_MIN_STACK"):
             del env[key]
+    if job.suite == "isolation":
+        env["YGC_NO_PROBE"] = "1"
     env.update(GOMAXPROCS="1", GOGC="100", YGC_PACE=str(job.limit_kib*1024))
     return env
 
@@ -170,14 +179,14 @@ def verify(row, check_oracle=True):
     if not sync:
         assert len(measurements["round"]) == len(measurements["resume"]) == batches
         assert all(x+y == z for x, y, z in zip(measurements["batch"], measurements["resume"], measurements["round"], strict=True))
-        ticks = row["active_ns"]//200_000
+        ticks = 0 if row["suite"]=="isolation" else row["active_ns"]//200_000
         for field in ("queue", "driver", "deadline"):
             assert len(measurements.get(field, [])) == ticks
         assert all(x+y == z for x, y, z in zip(*(measurements.get(k, []) for k in ("queue", "driver", "deadline")), strict=True))
         assert 0 <= row["moves"] <= batches
         assert row["sent"] == (batches if name == "vm-send" else 0)
         assert 0 <= row["remote"] <= row["sent"]
-        if row["mode"] == "local" or row["workers"] == 1:
+        if row["mode"] in ("local","shards") or row["workers"] == 1:
             assert row["moves"] == row["remote"] == 0
         if family(name) == "hub":
             n = total//tasks
@@ -215,7 +224,8 @@ def main():
     schedule = [j for j in jobs(args.suite) if (not args.cases or j.case in args.cases)
                 and (not args.engines or j.engine in args.engines)]
     if args.quick:
-        schedule = [replace(j, count=32768, warm=8192) for j in schedule]
+        schedule = [replace(j, count=24576, warm=6144) if j.suite == "isolation" else
+                    replace(j, count=32768, warm=8192) for j in schedule]
     assert schedule and len(set(schedule)) == len(schedule)
     out = args.out or ROOT/"tmp"/f"{args.suite}.jsonl.gz"
     out.parent.mkdir(exist_ok=True, parents=True)

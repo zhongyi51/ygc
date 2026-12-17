@@ -1,4 +1,6 @@
 #![allow(non_local_definitions)] // rust-gc 0.5.1's derive
+#[cfg(feature = "local")]
+mod shards;
 mod work;
 
 #[cfg(feature = "upstream")]
@@ -25,6 +27,7 @@ struct Params {
     tasks: u32,
     threads: usize,
     warm: u32,
+    no_probe: bool,
 }
 
 impl Params {
@@ -44,6 +47,7 @@ impl Params {
             tasks: a[6].parse().unwrap(),
             threads: a[7].parse().unwrap(),
             warm: a[8].parse().unwrap(),
+            no_probe: std::env::var_os("YGC_NO_PROBE").is_some(),
         };
         assert_eq!(p.count % (p.tasks * p.batch), 0);
         assert_eq!(p.warm % (p.tasks * p.batch), 0);
@@ -54,7 +58,11 @@ impl Params {
         if p.mode == "local" {
             assert_eq!(p.threads, 1);
         }
-        assert!(matches!(p.mode.as_str(), "sync" | "local" | "multi"));
+        assert!(matches!(
+            p.mode.as_str(),
+            "sync" | "local" | "multi" | "shards"
+        ));
+        assert!(p.mode != "shards" || cfg!(feature = "local"));
         assert!(
             p.mode != "multi" || cfg!(feature = "shared"),
             "multi requires Send"
@@ -314,7 +322,7 @@ async fn asynchronous(p: &Params) -> Output {
     ready.wait().await;
     let done = Arc::new(OnceLock::new());
     let clock = Instant::now();
-    let heartbeat = probe(clock, done.clone());
+    let heartbeat = (!p.no_probe).then(|| probe(clock, done.clone()));
     start.send(true).unwrap();
     let mut out = Output::default();
     for join in joins {
@@ -337,6 +345,9 @@ async fn asynchronous(p: &Params) -> Output {
     let end = Instant::now();
     done.set(end).unwrap();
     out.active = ns(end - clock);
+    let Some(heartbeat) = heartbeat else {
+        return out;
+    };
     let mut hb = heartbeat.await.unwrap();
     // Process every scheduled deadline through the final poll. Exclude
     // a possible extra send racing publication of the stop timestamp.
@@ -377,6 +388,11 @@ fn line(name: &str, items: &[u64]) {
 fn main() {
     let p = Params::read();
     p.configure();
+    #[cfg(feature = "local")]
+    if p.mode == "shards" {
+        shards::measure(&p);
+        return;
+    }
     let rt = p.runtime();
     if p.warm > 0 {
         let warm = Params {
