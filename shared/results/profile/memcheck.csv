@@ -1,0 +1,7 @@
+case,engine,definitely_lost,indirectly_lost,possibly_lost,still_reachable
+vm,inline,0,0,0,549512
+graph-hot,inline,0,0,0,4636968
+hub-frozen,inline,0,0,48,2292520
+vm-send,paced-slice,0,0,0,357480
+graph-hot,paced-slice,0,0,304,5447707
+hub-frozen,paced-slice,0,0,304,5996027

@@ -1,0 +1,1041 @@
+case,engine,instructions,percent,source,function
+vm,inline,4915966,13.9525687,lab/src/work.rs,ygc_lab::work::execute
+vm,inline,1671488,4.7440424,src/raw.rs,ygc_shared::collector::Heap::collect
+vm,inline,1443373,4.096603,src/runtime/publish.rs,std::thread::local::LocalKey<T>::try_with
+vm,inline,1343552,3.8132895,src/runtime/publish.rs,ygc_lab::work::Lane::run
+vm,inline,1179648,3.3480947,std/std/src/thread/local.rs,std::thread::local::LocalKey<T>::try_with
+vm,inline,1084739,3.0787225,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+vm,inline,1028160,2.9181392,src/raw.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,959419,2.7230374,src/collector.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,821296,2.3310147,src/collector.rs,ygc_shared::collector::Heap::collect
+vm,inline,794560,2.2551321,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+vm,inline,786432,2.2320631,std/core/src/ptr/mod.rs,std::thread::local::LocalKey<T>::try_with
+vm,inline,757296,2.1493689,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+vm,inline,743729,2.1108628,lab/src/work.rs,ygc_lab::work::Lane::run
+vm,inline,725381,2.0587873,src/pool.rs,ygc_shared::raw::Record<T>::release
+vm,inline,720896,2.0460579,src/raw.rs,ygc_shared::raw::Record<T>::release
+vm,inline,673864,1.9125709,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+vm,inline,616880,1.7508381,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,542350,1.5393059,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+vm,inline,531208,1.5076825,src/pool.rs,std::thread::local::LocalKey<T>::try_with
+vm,inline,479808,1.3617983,src/cell.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,479808,1.3617983,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,458784,1.3021277,std/core/src/num/uint_macros.rs,std::thread::local::LocalKey<T>::try_with
+vm,inline,458752,1.3020368,std/core/src/mem/mod.rs,std::thread::local::LocalKey<T>::try_with
+vm,inline,445472,1.2643453,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,425984,1.2090342,std/std/src/sys/sync/rwlock/futex.rs,ygc_lab::work::Lane::run
+vm,inline,425233,1.2069027,src/collector.rs,ygc_shared::collector::Pass::roots
+vm,inline,411190,1.1670456,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,397312,1.1276569,std/core/src/ptr/mod.rs,ygc_lab::work::Lane::run
+vm,inline,393216,1.1160316,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::destroy
+vm,inline,385024,1.0927809,src/raw.rs,ygc_lab::work::Lane::run
+vm,inline,360448,1.0230289,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm,inline,342944,0.9733488,std/core/src/ptr/mut_ptr.rs,ygc_shared::collector::Heap::collect
+vm,inline,342720,0.9727131,src/raw.rs,ygc_shared::collector::Pass::roots
+vm,inline,328480,0.9322969,std/alloc/src/vec/mod.rs,ygc_shared::runtime::publish::Shard::pack
+vm,inline,327680,0.9300263,std/core/src/option.rs,std::thread::local::LocalKey<T>::try_with
+vm,inline,274193,0.7782187,std/core/src/ptr/non_null.rs,ygc_shared::collector::Pass::roots
+vm,inline,274176,0.7781704,src/trace.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,274112,0.7779888,std/core/src/slice/index.rs,ygc_shared::raw::Record<T>::visit
+vm,inline,262160,0.7440665,std/core/src/sync/atomic.rs,std::thread::local::LocalKey<T>::try_with
+vm,inline,262144,0.744021,std/core/src/cell.rs,std::thread::local::LocalKey<T>::try_with
+vm,tls,4915966,19.5998103,lab/src/work.rs,ygc_lab::work::execute
+vm,tls,1707357,6.8071816,/workspace/ygc/src/gc.rs,std::thread::local::LocalKey<T>::with
+vm,tls,1376256,5.4870917,/workspace/ygc/src/gc.rs,ygc::gc::Heap::pool
+vm,tls,1170111,4.6651978,lab/src/work.rs,ygc_lab::work::Lane::run
+vm,tls,1136966,4.5330496,/workspace/ygc/src/lib.rs,ygc_lab::work::Lane::run
+vm,tls,1048607,4.1807649,std/std/src/thread/local.rs,std::thread::local::LocalKey<T>::with
+vm,tls,918154,3.6606527,/workspace/ygc/src/gc/page.rs,std::thread::local::LocalKey<T>::with
+vm,tls,819200,3.266126,/workspace/ygc/src/gc.rs,ygc_lab::work::Lane::run
+vm,tls,658092,2.6237932,std/core/src/ptr/mod.rs,std::thread::local::LocalKey<T>::with
+vm,tls,622592,2.4822558,/workspace/ygc/src/lib.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Frame>::unroot
+vm,tls,587387,2.3418945,std/core/src/ptr/mod.rs,ygc::gc::Heap::collect_inner
+vm,tls,487168,1.9423243,/workspace/ygc/src/gc/page.rs,ygc_lab::work::Lane::run
+vm,tls,464640,1.8525059,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+vm,tls,458752,1.8290306,/workspace/ygc/src/lib.rs,ygc::GcCell<T>::try_borrow_mut
+vm,tls,458752,1.8290306,/workspace/ygc/src/gc/page.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm,tls,396468,1.5807061,std/core/src/mem/mod.rs,std::thread::local::LocalKey<T>::with
+vm,tls,393216,1.5677405,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Frame>
+vm,tls,327875,1.3072279,std/core/src/num/uint_macros.rs,std::thread::local::LocalKey<T>::with
+vm,tls,327680,1.3064504,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm,tls,302862,1.2075018,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+vm,tls,262209,1.0454195,std/core/src/cell.rs,std::thread::local::LocalKey<T>::with
+vm,tls,262144,1.0451603,/workspace/ygc/src/trace.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Frame>::unroot
+vm,tls,262144,1.0451603,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm,tls,262144,1.0451603,std/core/src/mem/mod.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm,tls,209803,0.8364783,/workspace/ygc/src/gc/sweep.rs,ygc::gc::Heap::collect_inner
+vm,tls,196608,0.7838702,std/core/src/cell.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm,tls,196608,0.7838702,lab/src/work.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Frame>::unroot
+vm,tls,196608,0.7838702,std/std/src/sys/thread_local/native/mod.rs,std::thread::local::LocalKey<T>::with
+vm,tls,196608,0.7838702,std/core/src/mem/mod.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Frame>::unroot
+vm,tls,196607,0.7838663,std/core/src/slice/index.rs,ygc::gc::Heap::pool
+vm,tls,171520,0.6838451,std/core/src/cell.rs,ygc_lab::work::Lane::run
+vm,tls,165646,0.6604257,std/core/src/option.rs,ygc_lab::work::Lane::run
+vm,tls,163840,0.6532252,/workspace/ygc/src/gc.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm,tls,163840,0.6532252,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm,tls,134684,0.5369811,std/core/src/num/uint_macros.rs,ygc_lab::work::execute
+vm,tls,134194,0.5350275,std/core/src/slice/index.rs,std::thread::local::LocalKey<T>::with
+vm,tls,131072,0.5225802,std/core/src/cell.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Frame>::unroot
+vm,tls,131072,0.5225802,std/std/src/sys/thread_local/native/lazy.rs,std::thread::local::LocalKey<T>::with
+vm,tls,131072,0.5225802,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<ygc_lab::work::Frame>
+vm,tls,131070,0.5225722,std/core/src/cmp.rs,ygc::gc::Heap::pool
+vm,gc,8099357,14.994988,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage::mark
+vm,gc,4915966,9.1013214,lab/src/work.rs,ygc_lab::work::execute
+vm,gc,4003797,7.4125499,./malloc/./malloc/malloc.c,_int_malloc
+vm,gc,3931513,7.2787248,./malloc/./malloc/malloc.c,free
+vm,gc,2948214,5.4582646,./malloc/./malloc/malloc.c,_int_free_chunk
+vm,gc,2770331,5.1289356,std/core/src/cell.rs,gc::gc::collect_garbage::mark
+vm,gc,2728474,5.0514424,./malloc/./malloc/malloc.c,malloc
+vm,gc,1983272,3.6717902,lab/src/work.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm,gc,1174314,2.1741015,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::run
+vm,gc,1064630,1.9710348,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<gc::GcCell<T> as gc::trace::Trace>::trace
+vm,gc,997944,1.8475736,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage
+vm,gc,983040,1.8199807,std/core/src/mem/mod.rs,gc::gc::insert_gcbox
+vm,gc,913896,1.6919688,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm,gc,864256,1.6000663,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::Lane::run
+vm,gc,845254,1.5648864,lab/src/work.rs,ygc_lab::work::Lane::run
+vm,gc,823592,1.5247818,./malloc/./malloc/malloc.c,malloc_consolidate
+vm,gc,803764,1.4880726,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::insert_gcbox
+vm,gc,788902,1.4605574,std/core/src/mem/mod.rs,gc::gc::collect_garbage
+vm,gc,763162,1.4129029,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm,gc,762484,1.4116477,std/core/src/mem/mod.rs,gc::gc::collect_garbage::mark
+vm,gc,720896,1.3346525,std/alloc/src/boxed.rs,ygc_lab::work::Lane::run
+vm,gc,608360,1.1263056,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm,gc,589824,1.0919884,std/core/src/ptr/mod.rs,gc::gc::collect_garbage
+vm,gc,549280,1.016926,std/alloc/src/vec/mod.rs,gc::gc::collect_garbage::mark
+vm,gc,495488,0.9173366,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+vm,gc,458752,0.8493243,std/core/src/cell.rs,gc::gc::insert_gcbox
+vm,gc,456270,0.8447292,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,<core::option::Option<T> as gc::trace::Trace>::trace
+vm,gc,393216,0.7279923,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Frame>
+vm,gc,393216,0.7279923,std/core/src/ptr/mod.rs,gc::gc::collect_garbage::mark
+vm,gc,327680,0.6066602,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,ygc_lab::work::Lane::run
+vm,gc,327680,0.6066602,std/core/src/ptr/non_null.rs,gc::gc::collect_garbage
+vm,gc,322326,0.5967479,./malloc/./malloc/malloc.c,_int_realloc
+vm,gc,320755,0.5938394,./malloc/./malloc/malloc.c,realloc
+vm,gc,304180,0.5631528,std/core/src/cell.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm,gc,304180,0.5631528,std/core/src/cell.rs,<gc::GcCell<T> as gc::trace::Trace>::trace
+vm,gc,304180,0.5631528,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,<gc::GcCell<T> as gc::trace::Trace>::trace
+vm,gc,304180,0.5631528,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,<gc::GcCell<T> as gc::trace::Trace>::trace
+vm,gc,264738,0.4901307,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+vm,gc,262144,0.4853282,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm,gc,262144,0.4853282,std/core/src/ptr/mut_ptr.rs,gc::gc::collect_garbage::mark
+vm,prototype,4915966,10.9699334,lab/src/work.rs,ygc_lab::work::execute
+vm,prototype,3868540,8.6326118,./malloc/./malloc/malloc.c,free
+vm,prototype,3853468,8.5989787,./malloc/./malloc/malloc.c,_int_malloc
+vm,prototype,3075530,6.8630172,./malloc/./malloc/malloc.c,_int_free_chunk
+vm,prototype,2688332,5.9989884,./malloc/./malloc/malloc.c,malloc
+vm,prototype,2228262,4.9723464,src/runtime.rs,ygc_shared::runtime::publish
+vm,prototype,1497094,3.3407516,std/core/src/ptr/non_null.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,1477888,3.2978936,src/raw.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,1218655,2.7194175,src/collector.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,1173152,2.617878,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+vm,prototype,1069530,2.3866465,std/alloc/src/vec/mod.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,963832,2.1507823,std/core/src/ptr/mod.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,959616,2.1413744,src/raw.rs,ygc_shared::raw::Record<T>::visit
+vm,prototype,897240,2.0021829,std/core/src/sync/atomic.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,835554,1.8645311,./malloc/./malloc/malloc.c,malloc_consolidate
+vm,prototype,827184,1.8458536,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+vm,prototype,743862,1.6599213,std/core/src/slice/iter/macros.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,720899,1.6086796,std/core/src/sync/atomic.rs,ygc_shared::runtime::publish
+vm,prototype,616880,1.3765621,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+vm,prototype,611768,1.3651547,lab/src/work.rs,ygc_lab::work::Lane::run
+vm,prototype,557056,1.2430654,std/alloc/src/boxed.rs,ygc_lab::work::Lane::run
+vm,prototype,480299,1.0717828,std/core/src/ptr/mut_ptr.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,479808,1.0706872,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+vm,prototype,479734,1.0705221,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+vm,prototype,458752,1.0237009,std/std/src/panicking.rs,ygc_shared::runtime::publish
+vm,prototype,444416,0.9917103,src/raw.rs,ygc_lab::work::Lane::run
+vm,prototype,425984,0.9505794,std/std/src/sys/sync/rwlock/futex.rs,ygc_lab::work::Lane::run
+vm,prototype,393216,0.8774579,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::destroy
+vm,prototype,352142,0.7858017,std/alloc/src/raw_vec/mod.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,342720,0.7647766,src/trace.rs,ygc_shared::raw::Record<T>::visit
+vm,prototype,342651,0.7646226,src/collector.rs,ygc_shared::raw::Record<T>::visit
+vm,prototype,336973,0.7519522,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+vm,prototype,327724,0.7313131,std/alloc/src/vec/mod.rs,ygc_shared::runtime::publish
+vm,prototype,327680,0.7312149,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm,prototype,301200,0.6721251,std/core/src/slice/index.rs,ygc_shared::runtime::Runtime::collect
+vm,prototype,294912,0.6580934,std/alloc/src/alloc.rs,ygc_lab::work::Lane::run
+vm,prototype,264853,0.5910171,std/core/src/option.rs,ygc_lab::work::Lane::run
+vm,prototype,262144,0.5849719,std/std/src/sync/poison.rs,ygc_shared::runtime::publish
+vm,prototype,262144,0.5849719,std/std/src/sys/sync/mutex/futex.rs,ygc_shared::runtime::publish
+vm,prototype,205632,0.4588659,std/core/src/iter/adapters/enumerate.rs,ygc_shared::runtime::Runtime::collect
+vm-borrow,inline,4915966,55.4089158,lab/src/work.rs,ygc_lab::work::execute
+vm-borrow,inline,651569,7.3439751,lab/src/work.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,360448,4.0626873,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,163584,1.8437906,std/core/src/iter/range.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,134684,1.5180525,std/core/src/num/uint_macros.rs,ygc_lab::work::execute
+vm-borrow,inline,108054,1.2179,src/raw.rs,ygc_shared::collector::Heap::collect
+vm-borrow,inline,90208,1.0167539,src/runtime/publish.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow,inline,87088,0.9815877,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+vm-borrow,inline,83972,0.9464666,src/runtime/publish.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,73728,0.8310042,std/std/src/thread/local.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow,inline,71711,0.8082702,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+vm-borrow,inline,69150,0.7794046,src/raw.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow,inline,65664,0.7401131,std/core/src/cmp.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,64538,0.7274218,src/collector.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow,inline,63806,0.7191712,./elf/./elf/dl-lookup.c,do_lookup_x
+vm-borrow,inline,57220,0.644939,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,55007,0.6199958,src/collector.rs,ygc_shared::collector::Heap::collect
+vm-borrow,inline,54757,0.617178,./stdio-common/./stdio-common/vfscanf-internal.c,__vfscanf_internal
+vm-borrow,inline,51327,0.5785177,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+vm-borrow,inline,49152,0.5540028,std/core/src/ptr/mod.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow,inline,47104,0.5309194,src/raw.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,45343,0.5110708,src/pool.rs,ygc_shared::raw::Record<T>::release
+vm-borrow,inline,45056,0.5078359,src/raw.rs,ygc_shared::raw::Record<T>::release
+vm-borrow,inline,44095,0.4970043,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+vm-borrow,inline,41489,0.4676315,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow,inline,35866,0.4042534,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+vm-borrow,inline,33088,0.372942,src/pool.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow,inline,32270,0.3637221,src/cell.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow,inline,32270,0.3637221,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow,inline,30016,0.3383168,src/collector.rs,ygc_shared::collector::Pass::roots
+vm-borrow,inline,29961,0.3376969,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow,inline,28674,0.3231909,std/core/src/num/uint_macros.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow,inline,28672,0.3231683,std/core/src/mem/mod.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow,inline,28672,0.3231683,std/core/src/ptr/mod.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,27676,0.3119422,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow,inline,27654,0.3116942,./stdlib/../stdlib/strtol_l.c,____strtoul_l_internal
+vm-borrow,inline,26624,0.3000849,std/std/src/sys/sync/rwlock/futex.rs,ygc_lab::work::Lane::run
+vm-borrow,inline,24576,0.2770014,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::destroy
+vm-borrow,inline,23079,0.2601284,std/core/src/ptr/mut_ptr.rs,ygc_shared::collector::Heap::collect
+vm-borrow,inline,23050,0.2598015,src/raw.rs,ygc_shared::collector::Pass::roots
+vm-borrow,tls,4915966,63.4976521,lab/src/work.rs,ygc_lab::work::execute
+vm-borrow,tls,709311,9.1618988,lab/src/work.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,134684,1.7396617,std/core/src/num/uint_macros.rs,ygc_lab::work::execute
+vm-borrow,tls,133120,1.7194601,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,106924,1.3810964,/workspace/ygc/src/gc.rs,std::thread::local::LocalKey<T>::with
+vm-borrow,tls,92486,1.1946063,/workspace/ygc/src/lib.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,86016,1.1110358,/workspace/ygc/src/gc.rs,ygc::gc::Heap::pool
+vm-borrow,tls,65537,0.8465164,std/std/src/thread/local.rs,std::thread::local::LocalKey<T>::with
+vm-borrow,tls,63481,0.8199598,./elf/./elf/dl-lookup.c,do_lookup_x
+vm-borrow,tls,57744,0.7458572,/workspace/ygc/src/gc/page.rs,std::thread::local::LocalKey<T>::with
+vm-borrow,tls,57088,0.7373839,/workspace/ygc/src/gc/page.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,53752,0.694294,./stdio-common/./stdio-common/vfscanf-internal.c,__vfscanf_internal
+vm-borrow,tls,51200,0.6613308,/workspace/ygc/src/gc.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,41762,0.5394238,std/core/src/ptr/mod.rs,std::thread::local::LocalKey<T>::with
+vm-borrow,tls,38912,0.5026114,/workspace/ygc/src/lib.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Frame>::unroot
+vm-borrow,tls,34560,0.4463983,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,32896,0.424905,std/core/src/cmp.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,31000,0.4004151,std/core/src/ptr/mod.rs,"alloc::vec::Vec<T,A>::retain::{{closure}}"
+vm-borrow,tls,28672,0.3703453,/workspace/ygc/src/lib.rs,ygc::GcCell<T>::try_borrow_mut
+vm-borrow,tls,28672,0.3703453,/workspace/ygc/src/gc/page.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm-borrow,tls,27148,0.3506603,./stdlib/../stdlib/strtol_l.c,____strtoul_l_internal
+vm-borrow,tls,26382,0.3407662,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,24880,0.3213654,std/core/src/mem/mod.rs,std::thread::local::LocalKey<T>::with
+vm-borrow,tls,24576,0.3174388,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Frame>
+vm-borrow,tls,21430,0.2768031,./elf/./elf/dl-reloc.c,_dl_relocate_object_no_relro
+vm-borrow,tls,20706,0.2674515,./elf/../sysdeps/x86_64/dl-machine.h,_dl_relocate_object_no_relro
+vm-borrow,tls,20600,0.2660823,std/core/src/num/uint_macros.rs,std::thread::local::LocalKey<T>::with
+vm-borrow,tls,20483,0.2645711,./elf/./elf/dl-tunables.c,__GI___tunables_init
+vm-borrow,tls,20480,0.2645323,/workspace/ygc/src/gc/page.rs,ygc::gc::page::Slot::first_root
+vm-borrow,tls,20480,0.2645323,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm-borrow,tls,20288,0.2620523,./string/../sysdeps/x86_64/multiarch/../multiarch/strcmp-sse2.S,strcmp
+vm-borrow,tls,19112,0.2468624,./elf/./elf/dl-lookup.c,_dl_lookup_symbol_x
+vm-borrow,tls,18388,0.2375108,./elf/./elf/do-rel.h,_dl_relocate_object_no_relro
+vm-borrow,tls,17920,0.2314658,std/core/src/cell.rs,ygc_lab::work::Lane::run
+vm-borrow,tls,16960,0.2190658,./elf/../sysdeps/generic/dl-new-hash.h,_dl_lookup_symbol_x
+vm-borrow,tls,16424,0.2121425,std/core/src/cell.rs,std::thread::local::LocalKey<T>::with
+vm-borrow,tls,16384,0.2116259,/workspace/ygc/src/trace.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Frame>::unroot
+vm-borrow,tls,16384,0.2116259,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm-borrow,tls,16384,0.2116259,std/core/src/mem/mod.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<core::option::Option<ygc::Gc<ygc_lab::work::Frame>>>>
+vm-borrow,tls,15456,0.1996392,std/core/src/ptr/mod.rs,ygc::gc::Heap::collect_inner
+vm-borrow,gc,4915966,51.6486009,lab/src/work.rs,ygc_lab::work::execute
+vm-borrow,gc,507334,5.3302019,lab/src/work.rs,ygc_lab::work::Lane::run
+vm-borrow,gc,507245,5.3292668,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage::mark
+vm-borrow,gc,333570,3.5045856,./malloc/./malloc/malloc.c,_int_malloc
+vm-borrow,gc,262144,2.7541628,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm-borrow,gc,246730,2.5922188,./malloc/./malloc/malloc.c,free
+vm-borrow,gc,185574,1.9496956,./malloc/./malloc/malloc.c,_int_free_chunk
+vm-borrow,gc,173479,1.822622,std/core/src/cell.rs,gc::gc::collect_garbage::mark
+vm-borrow,gc,171146,1.7981108,./malloc/./malloc/malloc.c,malloc
+vm-borrow,gc,134684,1.4150302,std/core/src/num/uint_macros.rs,ygc_lab::work::execute
+vm-borrow,gc,124280,1.3057226,lab/src/work.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm-borrow,gc,99114,1.0413212,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::run
+vm-borrow,gc,80075,0.8412918,./malloc/./malloc/malloc.c,malloc_consolidate
+vm-borrow,gc,66731,0.7010957,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<gc::GcCell<T> as gc::trace::Trace>::trace
+vm-borrow,gc,65536,0.6885407,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::Lane::run
+vm-borrow,gc,63481,0.6669503,./elf/./elf/dl-lookup.c,do_lookup_x
+vm-borrow,gc,62439,0.6560027,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage
+vm-borrow,gc,61440,0.6455069,std/core/src/mem/mod.rs,gc::gc::insert_gcbox
+vm-borrow,gc,57276,0.6017587,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm-borrow,gc,53752,0.5647345,./stdio-common/./stdio-common/vfscanf-internal.c,__vfscanf_internal
+vm-borrow,gc,50410,0.5296225,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::insert_gcbox
+vm-borrow,gc,49287,0.5178239,std/core/src/mem/mod.rs,gc::gc::collect_garbage
+vm-borrow,gc,47821,0.5024216,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm-borrow,gc,47782,0.5020119,std/core/src/mem/mod.rs,gc::gc::collect_garbage::mark
+vm-borrow,gc,45056,0.4733717,std/alloc/src/boxed.rs,ygc_lab::work::Lane::run
+vm-borrow,gc,38132,0.4006261,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::_DERIVE_gc_Trace_FOR_Frame::<impl gc::trace::Trace for ygc_lab::work::Frame>::trace
+vm-borrow,gc,36864,0.3873041,std/core/src/ptr/mod.rs,gc::gc::collect_garbage
+vm-borrow,gc,34688,0.3644424,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+vm-borrow,gc,34197,0.3592839,std/alloc/src/vec/mod.rs,gc::gc::collect_garbage::mark
+vm-borrow,gc,32896,0.3456152,std/core/src/cmp.rs,ygc_lab::work::Lane::run
+vm-borrow,gc,30443,0.3198432,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+vm-borrow,gc,28672,0.3012366,std/core/src/cell.rs,gc::gc::insert_gcbox
+vm-borrow,gc,28599,0.3004696,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,<core::option::Option<T> as gc::trace::Trace>::trace
+vm-borrow,gc,27160,0.285351,./stdlib/../stdlib/strtol_l.c,____strtoul_l_internal
+vm-borrow,gc,24576,0.2582028,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Frame>
+vm-borrow,gc,24576,0.2582028,std/core/src/ptr/mod.rs,gc::gc::collect_garbage::mark
+vm-borrow,gc,23189,0.2436305,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+vm-borrow,gc,21430,0.22515,./elf/./elf/dl-reloc.c,_dl_relocate_object_no_relro
+vm-borrow,gc,20483,0.2152005,./elf/./elf/dl-tunables.c,__GI___tunables_init
+vm-borrow,gc,20480,0.215169,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,ygc_lab::work::Lane::run
+vm-once,inline,4915966,14.4888074,lab/src/work.rs,ygc_lab::work::execute
+vm-once,inline,1666912,4.9128832,src/raw.rs,ygc_shared::collector::Heap::collect
+vm-once,inline,1377822,4.0608494,src/runtime/publish.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,1212530,3.5736849,std/std/src/sys/sync/once/futex.rs,std::sys::sync::once::futex::Once::call
+vm-once,inline,1114112,3.2836179,std/std/src/thread/local.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,1079726,3.1822722,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+vm-once,inline,885533,2.609928,src/collector.rs,ygc_shared::raw::Record<T>::visit
+vm-once,inline,851968,2.511002,src/raw.rs,ygc_shared::raw::Record<T>::release
+vm-once,inline,851589,2.5098849,src/raw.rs,ygc_shared::raw::Record<T>::visit
+vm-once,inline,819266,2.4146195,src/runtime/publish.rs,ygc_lab::work::Lane::run
+vm-once,inline,816197,2.4055742,src/collector.rs,ygc_shared::collector::Heap::collect
+vm-once,inline,790260,2.3291302,src/pool.rs,ygc_shared::raw::Record<T>::release
+vm-once,inline,752244,2.2170858,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+vm-once,inline,671230,1.9783136,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+vm-once,inline,655360,1.93154,std/core/src/mem/mod.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,589824,1.738386,std/core/src/ptr/mod.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,539843,1.5910772,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+vm-once,inline,524288,1.545232,std/std/src/sync/once_lock.rs,ygc_lab::work::Lane::run
+vm-once,inline,509226,1.5008398,lab/src/work/once.rs,ygc_lab::work::Lane::run
+vm-once,inline,478031,1.4088989,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+vm-once,inline,465122,1.3708523,src/pool.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,458774,1.3521428,std/core/src/num/uint_macros.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,450560,1.3279337,src/raw.rs,ygc_lab::work::Lane::run
+vm-once,inline,420735,1.2400306,src/collector.rs,ygc_shared::collector::Pass::roots
+vm-once,inline,408726,1.2046365,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+vm-once,inline,393246,1.1590124,std/std/src/sync/poison/once.rs,std::sync::once_lock::OnceLock<T>::initialize
+vm-once,inline,340799,1.0044356,std/core/src/ptr/mut_ptr.rs,ygc_shared::collector::Heap::collect
+vm-once,inline,340640,1.0039669,src/raw.rs,ygc_shared::collector::Pass::roots
+vm-once,inline,335744,0.989537,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+vm-once,inline,328395,0.9678773,std/alloc/src/vec/mod.rs,ygc_shared::runtime::publish::Shard::pack
+vm-once,inline,327680,0.96577,std/core/src/option.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,327680,0.96577,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm-once,inline,294937,0.8692667,std/core/src/sync/atomic.rs,std::sys::sync::once::futex::Once::call
+vm-once,inline,272524,0.8032089,std/core/src/ptr/non_null.rs,ygc_shared::collector::Pass::roots
+vm-once,inline,272512,0.8031736,src/trace.rs,ygc_shared::raw::Record<T>::visit
+vm-once,inline,272468,0.8030439,std/core/src/slice/index.rs,ygc_shared::raw::Record<T>::visit
+vm-once,inline,262155,0.7726484,std/core/src/sync/atomic.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,262144,0.772616,std/core/src/cell.rs,std::thread::local::LocalKey<T>::try_with
+vm-once,inline,262144,0.772616,std/core/src/result.rs,ygc_lab::work::Lane::run
+vm-once,inline,206998,0.6100844,std/core/src/slice/index.rs,ygc_shared::collector::Pass::roots
+vm-borrow-once,inline,4915966,57.8808788,lab/src/work.rs,ygc_lab::work::execute
+vm-borrow-once,inline,509226,5.9956575,lab/src/work/once.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,327680,3.858124,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,134684,1.5857775,std/core/src/num/uint_macros.rs,ygc_lab::work::execute
+vm-borrow-once,inline,102400,1.2056637,lab/src/work.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,102400,1.2056637,src/raw.rs,ygc_shared::collector::Heap::collect
+vm-borrow-once,inline,86109,1.0138525,src/runtime/publish.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow-once,inline,85602,1.0078831,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+vm-borrow-once,inline,75890,0.8935334,std/std/src/sys/sync/once/futex.rs,std::sys::sync::once::futex::Once::call
+vm-borrow-once,inline,69632,0.8198513,std/std/src/thread/local.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow-once,inline,66304,0.7806673,std/core/src/iter/range.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,65664,0.7731319,std/core/src/cmp.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,65539,0.7716601,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+vm-borrow-once,inline,63806,0.7512557,./elf/./elf/dl-lookup.c,do_lookup_x
+vm-borrow-once,inline,54757,0.6447122,./stdio-common/./stdio-common/vfscanf-internal.c,__vfscanf_internal
+vm-borrow-once,inline,53259,0.6270747,src/collector.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow-once,inline,53248,0.6269451,src/raw.rs,ygc_shared::raw::Record<T>::release
+vm-borrow-once,inline,51200,0.6028319,src/raw.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow-once,inline,51200,0.6028319,src/runtime/publish.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,51200,0.6028319,src/raw.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,49349,0.5810381,src/pool.rs,ygc_shared::raw::Record<T>::release
+vm-borrow-once,inline,49256,0.5799431,src/collector.rs,ygc_shared::collector::Heap::collect
+vm-borrow-once,inline,45119,0.5312338,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+vm-borrow-once,inline,40984,0.4825481,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+vm-borrow-once,inline,40960,0.4822655,std/core/src/mem/mod.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow-once,inline,36864,0.4340389,std/core/src/ptr/mod.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow-once,inline,32771,0.3858477,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+vm-borrow-once,inline,32768,0.3858124,std/std/src/sync/once_lock.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,28992,0.3413535,src/pool.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow-once,inline,28672,0.3375858,std/core/src/num/uint_macros.rs,std::thread::local::LocalKey<T>::try_with
+vm-borrow-once,inline,28544,0.3360788,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+vm-borrow-once,inline,27654,0.3255999,./stdlib/../stdlib/strtol_l.c,____strtoul_l_internal
+vm-borrow-once,inline,24606,0.2897125,std/std/src/sync/poison/once.rs,std::sync::once_lock::OnceLock<T>::initialize
+vm-borrow-once,inline,24598,0.2896183,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+vm-borrow-once,inline,24593,0.2895595,src/collector.rs,ygc_shared::collector::Pass::roots
+vm-borrow-once,inline,22588,0.2659525,./string/../sysdeps/x86_64/multiarch/../multiarch/strcmp-sse2.S,strcmp
+vm-borrow-once,inline,21884,0.2576635,./malloc/./malloc/malloc.c,_int_malloc
+vm-borrow-once,inline,21604,0.2543668,./elf/../sysdeps/x86_64/dl-machine.h,_dl_relocate_object_no_relro
+vm-borrow-once,inline,21482,0.2529304,./elf/./elf/dl-reloc.c,_dl_relocate_object_no_relro
+vm-borrow-once,inline,20528,0.2416979,std/alloc/src/vec/mod.rs,ygc_shared::runtime::publish::Shard::pack
+graph,inline,7352049,7.9927694,./malloc/./malloc/malloc.c,_int_malloc
+graph,inline,4857430,5.280748,./malloc/./malloc/malloc.c,free
+graph,inline,4096000,4.4529604,lab/src/work.rs,ygc_lab::work::walk'2
+graph,inline,3856000,4.1920448,./malloc/./malloc/malloc.c,_int_free_chunk
+graph,inline,3664896,3.9842864,src/raw.rs,ygc_lab::work::Lane::run
+graph,inline,3360997,3.653903,./malloc/./malloc/malloc.c,malloc
+graph,inline,3197039,3.4756563,src/runtime/publish.rs,ygc_lab::work::node
+graph,inline,2826160,3.0724557,src/collector.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,2539520,2.7608355,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::destroy
+graph,inline,2315652,2.5174577,src/raw.rs,ygc_shared::collector::Heap::collect
+graph,inline,2066784,2.2469012,src/raw.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,2057864,2.2372039,./malloc/./malloc/malloc.c,malloc_consolidate
+graph,inline,1966080,2.137421,lab/src/work.rs,ygc_lab::work::node
+graph,inline,1602794,1.7424752,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+graph,inline,1484775,1.614171,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+graph,inline,1474560,1.6030658,std/std/src/sys/sync/rwlock/futex.rs,ygc_lab::work::walk'2
+graph,inline,1253100,1.3623058,src/collector.rs,ygc_shared::collector::Heap::collect
+graph,inline,1216768,1.3228076,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,1193508,1.2975205,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+graph,inline,1161472,1.2626926,lab/src/work.rs,ygc_lab::work::Lane::run
+graph,inline,1146880,1.2468289,std/core/src/ptr/mod.rs,ygc_lab::work::walk'2
+graph,inline,1110516,1.2072959,src/cell.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,1064960,1.1577697,src/raw.rs,ygc_shared::raw::Record<T>::release
+graph,inline,1064960,1.1577697,std/core/src/ptr/mod.rs,ygc_lab::work::node
+graph,inline,1046392,1.1375835,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,1020161,1.1090665,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+graph,inline,990422,1.0767358,src/pool.rs,ygc_shared::raw::Record<T>::release
+graph,inline,965779,1.0499452,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+graph,inline,879330,0.9559623,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+graph,inline,874460,0.9506679,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,839756,0.9129395,std/core/src/ptr/non_null.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,821134,0.8926946,src/collector.rs,ygc_shared::collector::Pass::roots
+graph,inline,802816,0.8727802,src/raw.rs,ygc_lab::work::Lane::new
+graph,inline,801366,0.8712039,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+graph,inline,748068,0.813261,std/core/src/slice/iter/macros.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,743764,0.808582,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,720896,0.783721,lab/src/work.rs,ygc_lab::work::walk
+graph,inline,697552,0.7583426,std/core/src/slice/index.rs,ygc_shared::raw::Record<T>::visit
+graph,inline,667359,0.7255184,src/pool.rs,ygc_lab::work::node
+graph,inline,655360,0.7124737,std/core/src/sync/atomic.rs,ygc_lab::work::walk'2
+graph,tls,5628861,6.9237191,./malloc/./malloc/malloc.c,_int_malloc
+graph,tls,4857066,5.9743811,./malloc/./malloc/malloc.c,free
+graph,tls,4440265,5.4616995,/workspace/ygc/src/gc.rs,ygc::gc::mark
+graph,tls,3851098,4.7370011,./malloc/./malloc/malloc.c,_int_free_chunk
+graph,tls,3375498,4.1519945,./malloc/./malloc/malloc.c,malloc
+graph,tls,2629922,3.2349069,/workspace/ygc/src/gc.rs,ygc_lab::work::node
+graph,tls,2555904,3.1438618,lab/src/work.rs,ygc_lab::work::walk'2
+graph,tls,2129920,2.6198849,/workspace/ygc/src/lib.rs,ygc_lab::work::walk'2
+graph,tls,2063872,2.5386432,/workspace/ygc/src/gc/page.rs,ygc_lab::work::Lane::run
+graph,tls,1994752,2.4536229,/workspace/ygc/src/lib.rs,ygc_lab::work::Lane::run
+graph,tls,1884160,2.3175905,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+graph,tls,1776128,2.1847069,/workspace/ygc/src/lib.rs,ygc::GcCell<T>::try_borrow_mut
+graph,tls,1720320,2.1160609,/workspace/ygc/src/gc.rs,ygc::gc::Heap::pool
+graph,tls,1576320,1.9389352,lab/src/work.rs,ygc_lab::work::Lane::run
+graph,tls,1310821,1.6123611,lab/src/work.rs,ygc_lab::work::node
+graph,tls,1299492,1.598426,/workspace/ygc/src/lib.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::trace
+graph,tls,1294336,1.5920839,/workspace/ygc/src/lib.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::unroot
+graph,tls,1150960,1.4157258,/workspace/ygc/src/gc/page.rs,ygc_lab::work::node
+graph,tls,983040,1.2091776,std/std/src/thread/local.rs,ygc_lab::work::node
+graph,tls,930281,1.144282,lab/src/work.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::trace
+graph,tls,913920,1.1241573,/workspace/ygc/src/gc/page.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph,tls,867437,1.0669814,./malloc/./malloc/malloc.c,malloc_consolidate
+graph,tls,824832,1.0145756,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+graph,tls,786432,0.9673421,/workspace/ygc/src/gc/page.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::unroot
+graph,tls,767232,0.9437254,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+graph,tls,752640,0.9257766,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph,tls,750711,0.9234039,std/core/src/mem/mod.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph,tls,747954,0.9200127,std/core/src/ptr/mod.rs,ygc_lab::work::node
+graph,tls,744768,0.9160938,std/core/src/mem/mod.rs,ygc_lab::work::node
+graph,tls,697856,0.8583902,std/core/src/cell.rs,ygc_lab::work::Lane::run
+graph,tls,688128,0.8464243,std/core/src/mem/mod.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::unroot
+graph,tls,655360,0.8061184,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+graph,tls,612021,0.7528098,std/core/src/cell.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph,tls,606208,0.7456595,std/core/src/cell.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::unroot
+graph,tls,606208,0.7456595,std/core/src/slice/iter/macros.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::unroot
+graph,tls,606208,0.7456595,std/core/src/ptr/non_null.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::unroot
+graph,tls,599048,0.7368525,/workspace/ygc/src/gc/page.rs,ygc::GcCell<T>::try_borrow_mut
+graph,tls,555372,0.6831293,std/core/src/ptr/mod.rs,ygc::gc::Heap::collect_inner
+graph,tls,533504,0.6562308,std/std/src/thread/local.rs,ygc_lab::work::Lane::run
+graph,tls,524341,0.6449599,lab/src/work.rs,ygc_lab::work::Lane::new
+graph,gc,21513045,14.6495036,./malloc/./malloc/malloc.c,_int_malloc
+graph,gc,14441208,9.8338719,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph,gc,9669320,6.5844114,./malloc/./malloc/malloc.c,free
+graph,gc,8151260,5.5506746,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage::mark
+graph,gc,7800151,5.3115838,./malloc/./malloc/malloc.c,malloc_consolidate
+graph,gc,7696181,5.2407844,./malloc/./malloc/malloc.c,_int_free_chunk
+graph,gc,6719168,4.5754786,./malloc/./malloc/malloc.c,malloc
+graph,gc,3453292,2.3515506,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph,gc,3142047,2.1396055,std/core/src/cell.rs,gc::gc::collect_garbage::mark
+graph,gc,3103098,2.1130828,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+graph,gc,2906112,1.9789434,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::run
+graph,gc,2825316,1.9239246,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph,gc,2825316,1.9239246,std/core/src/ptr/non_null.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph,gc,2555904,1.7404661,lab/src/work.rs,ygc_lab::work::walk'2
+graph,gc,2511520,1.7102424,std/core/src/cell.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph,gc,2511520,1.7102424,std/core/src/ptr/mut_ptr.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph,gc,1993728,1.3576472,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::Lane::run
+graph,gc,1966080,1.3388201,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::walk'2
+graph,gc,1883544,1.2826164,std/core/src/slice/iter/macros.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph,gc,1675776,1.1411349,lab/src/work.rs,ygc_lab::work::Lane::run
+graph,gc,1359872,0.9260172,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::node
+graph,gc,1310720,0.8925467,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+graph,gc,1283632,0.8741009,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+graph,gc,1229595,0.8373039,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage
+graph,gc,1228800,0.8367625,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+graph,gc,1228800,0.8367625,std/core/src/mem/mod.rs,gc::gc::insert_gcbox
+graph,gc,1161216,0.7907406,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+graph,gc,1002496,0.6826588,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,gc::GcCell<T>::borrow_mut
+graph,gc,984224,0.6702163,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::insert_gcbox
+graph,gc,983085,0.6694407,std/core/src/mem/mod.rs,gc::gc::collect_garbage
+graph,gc,976512,0.6649647,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+graph,gc,950784,0.647445,std/core/src/cell.rs,ygc_lab::work::Lane::run
+graph,gc,901120,0.6136259,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::node
+graph,gc,747520,0.5090305,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::GcCell<T>::borrow_mut
+graph,gc,745858,0.5078988,std/core/src/mem/mod.rs,gc::gc::collect_garbage::mark
+graph,gc,737280,0.5020575,std/alloc/src/boxed.rs,ygc_lab::work::node
+graph,gc,737280,0.5020575,std/core/src/ptr/mod.rs,gc::gc::collect_garbage
+graph,gc,720896,0.4909007,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::new
+graph,gc,656345,0.4469441,std/alloc/src/vec/mod.rs,gc::gc::collect_garbage::mark
+graph,gc,606208,0.4128029,std/core/src/mem/mod.rs,ygc_lab::work::node
+graph,prototype,13052849,13.0903354,./malloc/./malloc/malloc.c,_int_malloc
+graph,prototype,9668929,9.6966971,./malloc/./malloc/malloc.c,free
+graph,prototype,7688526,7.7106066,./malloc/./malloc/malloc.c,_int_free_chunk
+graph,prototype,6718834,6.7381298,./malloc/./malloc/malloc.c,malloc
+graph,prototype,3626664,3.6370794,./malloc/./malloc/malloc.c,malloc_consolidate
+graph,prototype,3112960,3.1219001,lab/src/work.rs,ygc_lab::work::walk'2
+graph,prototype,2939392,2.9478336,src/raw.rs,ygc_lab::work::Lane::run
+graph,prototype,2785324,2.7933232,src/runtime.rs,ygc_shared::runtime::publish
+graph,prototype,2539520,2.5468132,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::destroy
+graph,prototype,2367240,2.3740385,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+graph,prototype,2241778,2.2482161,std/core/src/ptr/non_null.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,2212775,2.2191299,src/collector.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,2094224,2.1002384,src/raw.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,2066784,2.0727196,src/raw.rs,ygc_shared::raw::Record<T>::visit
+graph,prototype,1926150,1.9316817,std/alloc/src/vec/mod.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,1549159,1.553608,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+graph,prototype,1513511,1.5178576,std/core/src/ptr/mod.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,1505221,1.5095438,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+graph,prototype,1474560,1.4787948,std/std/src/sys/sync/rwlock/futex.rs,ygc_lab::work::walk'2
+graph,prototype,1409886,1.413935,std/core/src/sync/atomic.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,1323020,1.3268196,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+graph,prototype,1256668,1.260277,src/collector.rs,ygc_shared::raw::Record<T>::visit
+graph,prototype,1092330,1.0954671,std/core/src/slice/iter/macros.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,1046392,1.0493971,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+graph,prototype,1030784,1.0337443,lab/src/work.rs,ygc_lab::work::Lane::run
+graph,prototype,901123,0.9037109,std/core/src/sync/atomic.rs,ygc_shared::runtime::publish
+graph,prototype,839756,0.8421677,std/core/src/ptr/non_null.rs,ygc_shared::raw::Record<T>::visit
+graph,prototype,791760,0.7940339,src/cell.rs,ygc_shared::raw::Record<T>::visit
+graph,prototype,748068,0.7502164,std/core/src/slice/iter/macros.rs,ygc_shared::raw::Record<T>::visit
+graph,prototype,744434,0.7465719,std/core/src/ptr/mut_ptr.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,743764,0.7459,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+graph,prototype,720896,0.7229663,std/alloc/src/boxed.rs,ygc_lab::work::Lane::run
+graph,prototype,655360,0.6572421,std/core/src/sync/atomic.rs,ygc_lab::work::walk'2
+graph,prototype,616967,0.6187389,std/core/src/slice/index.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,606208,0.607949,src/raw.rs,ygc_lab::work::Lane::new
+graph,prototype,599485,0.6012067,std/alloc/src/raw_vec/mod.rs,ygc_shared::runtime::Runtime::collect
+graph,prototype,573440,0.5750869,std/std/src/panicking.rs,ygc_shared::runtime::publish
+graph,prototype,557056,0.5586558,lab/src/work.rs,ygc_lab::work::walk
+graph,prototype,491595,0.4930068,./malloc/./malloc/arena.c,free
+graph,prototype,491520,0.4929316,std/alloc/src/alloc.rs,ygc_lab::work::Lane::run
+graph-hot,inline,11794715,8.6906015,./malloc/./malloc/malloc.c,_int_malloc
+graph-hot,inline,8056004,5.9358383,src/collector.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,4886615,3.6005638,./malloc/./malloc/malloc.c,free
+graph-hot,inline,4096000,3.0180215,lab/src/work.rs,ygc_lab::work::walk'2
+graph-hot,inline,4037632,2.9750147,src/raw.rs,ygc_lab::work::Lane::run
+graph-hot,inline,3887764,2.8645887,src/raw.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,3870020,2.8515146,./malloc/./malloc/malloc.c,_int_free_chunk
+graph-hot,inline,3841798,2.83072,./malloc/./malloc/malloc.c,malloc_consolidate
+graph-hot,inline,3361044,2.47649,./malloc/./malloc/malloc.c,malloc
+graph-hot,inline,3334528,2.4569525,src/collector.rs,ygc_shared::collector::Pass::propagate
+graph-hot,inline,3317191,2.4441782,src/raw.rs,ygc_shared::collector::Heap::collect
+graph-hot,inline,3297122,2.4293909,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,3197039,2.3556476,src/runtime/publish.rs,ygc_lab::work::node
+graph-hot,inline,2695382,1.9860158,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+graph-hot,inline,2539520,1.8711733,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::destroy
+graph-hot,inline,2309356,1.7015835,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,2286120,1.6844627,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+graph-hot,inline,2254643,1.6612698,src/collector.rs,ygc_shared::collector::Heap::collect
+graph-hot,inline,2198036,1.6195605,std/core/src/slice/index.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,2112055,1.5562079,src/cell.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,2096519,1.5447606,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+graph-hot,inline,1966080,1.4486503,lab/src/work.rs,ygc_lab::work::node
+graph-hot,inline,1966030,1.4486135,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+graph-hot,inline,1886924,1.3903265,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,1734808,1.2782441,src/collector.rs,ygc_shared::collector::Pass::roots
+graph-hot,inline,1719182,1.2667305,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+graph-hot,inline,1659197,1.2225323,std/core/src/ptr/non_null.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,1512073,1.1141281,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+graph-hot,inline,1476460,1.0878877,std/core/src/slice/iter/macros.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,1474560,1.0864878,std/std/src/sys/sync/rwlock/futex.rs,ygc_lab::work::walk'2
+graph-hot,inline,1385824,1.0211051,std/core/src/slice/index.rs,ygc_shared::collector::Pass::propagate
+graph-hot,inline,1381107,1.0176296,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,1347674,0.9929954,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+graph-hot,inline,1218816,0.89805,lab/src/work.rs,ygc_lab::work::Lane::run
+graph-hot,inline,1146880,0.845046,std/core/src/ptr/mod.rs,ygc_lab::work::walk'2
+graph-hot,inline,1140589,0.8404107,std/alloc/src/vec/mod.rs,ygc_shared::collector::Pass::propagate
+graph-hot,inline,1099018,0.8097803,std/alloc/src/raw_vec/mod.rs,ygc_shared::raw::Record<T>::visit
+graph-hot,inline,1064960,0.7846856,src/raw.rs,ygc_shared::raw::Record<T>::release
+graph-hot,inline,1064960,0.7846856,std/core/src/ptr/mod.rs,ygc_lab::work::node
+graph-hot,inline,1009656,0.7439364,std/core/src/iter/range.rs,ygc_shared::collector::Pass::propagate
+graph-hot,tls,14285945,12.4301346,/workspace/ygc/src/gc.rs,ygc::gc::mark
+graph-hot,tls,10299213,8.9612975,./malloc/./malloc/malloc.c,_int_malloc
+graph-hot,tls,4890727,4.2553989,./malloc/./malloc/malloc.c,free
+graph-hot,tls,4023444,3.50078,/workspace/ygc/src/lib.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::trace
+graph-hot,tls,3867007,3.3646649,./malloc/./malloc/malloc.c,_int_free_chunk
+graph-hot,tls,3400087,2.9584,./malloc/./malloc/malloc.c,malloc
+graph-hot,tls,2836992,2.4684536,/workspace/ygc/src/lib.rs,ygc::GcCell<T>::try_borrow_mut
+graph-hot,tls,2632711,2.2907097,/workspace/ygc/src/gc.rs,ygc_lab::work::node
+graph-hot,tls,2555904,2.2238802,lab/src/work.rs,ygc_lab::work::walk'2
+graph-hot,tls,2367488,2.0599403,/workspace/ygc/src/lib.rs,ygc_lab::work::Lane::run
+graph-hot,tls,2264576,1.9703971,/workspace/ygc/src/gc/page.rs,ygc_lab::work::Lane::run
+graph-hot,tls,2178759,1.8957281,lab/src/work.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::trace
+graph-hot,tls,2129920,1.8532335,/workspace/ygc/src/lib.rs,ygc_lab::work::walk'2
+graph-hot,tls,1884160,1.6393989,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+graph-hot,tls,1777024,1.5461804,lab/src/work.rs,ygc_lab::work::Lane::run
+graph-hot,tls,1720320,1.4968425,/workspace/ygc/src/gc.rs,ygc::gc::Heap::pool
+graph-hot,tls,1504445,1.3090106,std/core/src/slice/iter/macros.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::trace
+graph-hot,tls,1504445,1.3090106,std/core/src/ptr/non_null.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::trace
+graph-hot,tls,1469522,1.2786243,./malloc/./malloc/malloc.c,malloc_consolidate
+graph-hot,tls,1401344,1.2193029,/workspace/ygc/src/gc/page.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph-hot,tls,1311024,1.1407159,lab/src/work.rs,ygc_lab::work::node
+graph-hot,tls,1294336,1.1261958,/workspace/ygc/src/lib.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::unroot
+graph-hot,tls,1192550,1.0376322,std/core/src/mem/mod.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph-hot,tls,1157440,1.0070832,/workspace/ygc/src/gc/page.rs,ygc_lab::work::node
+graph-hot,tls,1154048,1.0041318,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph-hot,tls,1094294,0.9521401,/workspace/ygc/src/gc/page.rs,ygc::GcCell<T>::try_borrow_mut
+graph-hot,tls,1046256,0.9103425,/workspace/ygc/src/gc/incremental.rs,ygc::gc::mark
+graph-hot,tls,983040,0.8553386,std/std/src/thread/local.rs,ygc_lab::work::node
+graph-hot,tls,956065,0.8318677,std/core/src/cell.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph-hot,tls,885921,0.7708358,/workspace/ygc/src/gc/page.rs,ygc::gc::Heap::auto_collect
+graph-hot,tls,875008,0.7613404,std/core/src/ptr/non_null.rs,ygc::GcCell<T>::try_borrow_mut
+graph-hot,tls,853504,0.7426299,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+graph-hot,tls,853248,0.7424071,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+graph-hot,tls,786432,0.6842708,/workspace/ygc/src/gc/page.rs,ygc_lab::work::_::<impl ygc::trace::Trace for ygc_lab::work::Node>::unroot
+graph-hot,tls,765522,0.6660771,std/core/src/cell.rs,ygc::gc::mark
+graph-hot,tls,759491,0.6608296,std/core/src/ptr/mod.rs,ygc_lab::work::node
+graph-hot,tls,755200,0.657096,std/core/src/cell.rs,ygc_lab::work::Lane::run
+graph-hot,tls,745648,0.6487849,std/core/src/mem/mod.rs,ygc_lab::work::node
+graph-hot,tls,741888,0.6455133,std/core/src/slice/iter/macros.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph-hot,tls,741888,0.6455133,std/core/src/ptr/non_null.rs,core::ptr::drop_in_place<ygc::GcCellRefMut<alloc::vec::Vec<ygc::Gc<ygc_lab::work::Node>>>>
+graph-hot,gc,24169427,14.5868025,./malloc/./malloc/malloc.c,_int_malloc
+graph-hot,gc,17730396,10.7006999,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph-hot,gc,9669087,5.8355153,./malloc/./malloc/malloc.c,free
+graph-hot,gc,9223588,5.5666465,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage::mark
+graph-hot,gc,8672270,5.2339135,./malloc/./malloc/malloc.c,malloc_consolidate
+graph-hot,gc,7697433,4.645577,./malloc/./malloc/malloc.c,_int_free_chunk
+graph-hot,gc,6719010,4.0550763,./malloc/./malloc/malloc.c,malloc
+graph-hot,gc,4239842,2.5588417,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph-hot,gc,3651584,2.2038145,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::run
+graph-hot,gc,3571035,2.1552014,std/core/src/cell.rs,gc::gc::collect_garbage::mark
+graph-hot,gc,3468870,2.0935425,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph-hot,gc,3468870,2.0935425,std/core/src/ptr/non_null.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph-hot,gc,3437221,2.0744416,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+graph-hot,gc,3083552,1.8609942,std/core/src/cell.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph-hot,gc,3083552,1.8609942,std/core/src/ptr/mut_ptr.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph-hot,gc,2857242,1.724411,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+graph-hot,gc,2555904,1.5425466,lab/src/work.rs,ygc_lab::work::walk'2
+graph-hot,gc,2312580,1.395695,std/core/src/slice/iter/macros.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+graph-hot,gc,2165760,1.3070857,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::Lane::run
+graph-hot,gc,1966080,1.1865743,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::walk'2
+graph-hot,gc,1876480,1.1324986,lab/src/work.rs,ygc_lab::work::Lane::run
+graph-hot,gc,1633280,0.9857219,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,gc::GcCell<T>::borrow_mut
+graph-hot,gc,1359872,0.8207139,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::node
+graph-hot,gc,1349248,0.8143021,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+graph-hot,gc,1320960,0.7972296,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::GcCell<T>::borrow_mut
+graph-hot,gc,1310720,0.7910495,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+graph-hot,gc,1247232,0.7527331,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+graph-hot,gc,1229535,0.7420525,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage
+graph-hot,gc,1228800,0.7416089,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+graph-hot,gc,1228800,0.7416089,std/core/src/mem/mod.rs,gc::gc::insert_gcbox
+graph-hot,gc,1151488,0.6949494,std/core/src/cell.rs,ygc_lab::work::Lane::run
+graph-hot,gc,984150,0.5939571,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::insert_gcbox
+graph-hot,gc,983075,0.5933083,std/core/src/mem/mod.rs,gc::gc::collect_garbage
+graph-hot,gc,901120,0.5438465,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::node
+graph-hot,gc,888854,0.5364437,std/core/src/mem/mod.rs,gc::gc::collect_garbage::mark
+graph-hot,gc,737280,0.4449654,std/alloc/src/boxed.rs,ygc_lab::work::node
+graph-hot,gc,737280,0.4449654,std/core/src/ptr/mod.rs,gc::gc::collect_garbage
+graph-hot,gc,720896,0.4350772,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::new
+graph-hot,gc,693248,0.418391,std/core/src/cell.rs,gc::GcCell<T>::borrow_mut
+graph-hot,gc,656069,0.3959527,std/alloc/src/vec/mod.rs,gc::gc::collect_garbage::mark
+graph-hot-inline,inline,7346997,7.7030233,src/collector.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,4103168,4.3020024,src/raw.rs,ygc_lab::work::Lane::run
+graph-hot-inline,inline,3768320,3.9509281,lab/src/work/inline.rs,ygc_lab::work::inline::walk'2
+graph-hot-inline,inline,3664061,3.8416168,src/raw.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,3290945,3.4504201,src/raw.rs,ygc_shared::collector::Heap::collect
+graph-hot-inline,inline,3281157,3.4401578,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,3272020,3.430578,src/collector.rs,ygc_shared::collector::Pass::propagate
+graph-hot-inline,inline,2666757,2.7959847,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+graph-hot-inline,inline,2286548,2.3973513,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,2257515,2.3669114,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+graph-hot-inline,inline,2228609,2.3366046,src/collector.rs,ygc_shared::collector::Heap::collect
+graph-hot-inline,inline,2187404,2.2934029,std/core/src/slice/index.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,2007336,2.104609,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+graph-hot-inline,inline,1911256,2.0038731,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,1722645,1.8061222,src/runtime/publish.rs,ygc_lab::work::inline::make
+graph-hot-inline,inline,1717583,1.8008149,src/collector.rs,ygc_shared::collector::Pass::roots
+graph-hot-inline,inline,1497801,1.5703826,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+graph-hot-inline,inline,1474560,1.5460153,std/core/src/ptr/mod.rs,ygc_lab::work::inline::make
+graph-hot-inline,inline,1474560,1.5460153,std/std/src/sys/sync/rwlock/futex.rs,ygc_lab::work::inline::walk'2
+graph-hot-inline,inline,1392640,1.4601256,lab/src/work/inline.rs,ygc_lab::work::inline::make
+graph-hot-inline,inline,1364405,1.4305224,src/cell.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,1364405,1.4305224,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,1362984,1.4290325,std/core/src/slice/index.rs,ygc_shared::collector::Pass::propagate
+graph-hot-inline,inline,1345536,1.410739,lab/src/work/inline.rs,ygc_lab::work::Lane::run
+graph-hot-inline,inline,1333358,1.3979709,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+graph-hot-inline,inline,1146880,1.2024564,std/core/src/ptr/mod.rs,ygc_lab::work::inline::walk'2
+graph-hot-inline,inline,1130166,1.1849324,src/trace.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,1116169,1.1702572,std/alloc/src/vec/mod.rs,ygc_shared::collector::Pass::propagate
+graph-hot-inline,inline,1093702,1.1467014,std/alloc/src/raw_vec/mod.rs,ygc_shared::raw::Record<T>::visit
+graph-hot-inline,inline,1064960,1.1165666,src/raw.rs,ygc_shared::raw::Record<T>::release
+graph-hot-inline,inline,992546,1.0406435,std/core/src/iter/range.rs,ygc_shared::collector::Pass::propagate
+graph-hot-inline,inline,990207,1.0381912,src/pool.rs,ygc_shared::raw::Record<T>::release
+graph-hot-inline,inline,974906,1.0221487,std/core/src/ptr/mut_ptr.rs,ygc_shared::collector::Heap::collect
+graph-hot-inline,inline,974575,1.0218017,src/raw.rs,ygc_shared::collector::Pass::roots
+graph-hot-inline,inline,948791,0.9947682,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+graph-hot-inline,inline,786432,0.8245415,src/raw.rs,ygc_lab::work::Lane::new
+graph-hot-inline,inline,779685,0.8174676,std/core/src/ptr/non_null.rs,ygc_shared::collector::Pass::roots
+graph-hot-inline,inline,706449,0.7406826,std/core/src/slice/index.rs,ygc_shared::collector::Pass::roots
+graph-hot-inline,inline,655360,0.6871179,std/core/src/sync/atomic.rs,ygc_lab::work::inline::walk'2
+graph-hot-inline,inline,655360,0.6871179,lab/src/work/inline.rs,ygc_lab::work::inline::walk
+graph-hot-inline,tls,14571251,17.6166571,/workspace/ygc/src/gc.rs,ygc::gc::mark
+graph-hot-inline,tls,4421923,5.3461094,/workspace/ygc/src/lib.rs,ygc_lab::work::hub::_::<impl ygc::trace::Trace for ygc_lab::work::hub::Inline>::trace
+graph-hot-inline,tls,4143104,5.0090169,/workspace/ygc/src/lib.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+graph-hot-inline,tls,2796544,3.3810245,/workspace/ygc/src/lib.rs,ygc_lab::work::Lane::run
+graph-hot-inline,tls,2795350,3.379581,/workspace/ygc/src/gc.rs,ygc_lab::work::inline::make
+graph-hot-inline,tls,2562048,3.0975186,/workspace/ygc/src/gc/page.rs,ygc_lab::work::Lane::run
+graph-hot-inline,tls,2555904,3.0900905,lab/src/work/inline.rs,ygc_lab::work::inline::walk'2
+graph-hot-inline,tls,2129920,2.5750754,/workspace/ygc/src/lib.rs,ygc_lab::work::inline::walk'2
+graph-hot-inline,tls,1775616,2.1467215,/workspace/ygc/src/gc/page.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+graph-hot-inline,tls,1720320,2.0798686,/workspace/ygc/src/gc.rs,ygc::gc::Heap::pool
+graph-hot-inline,tls,1573638,1.9025299,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+graph-hot-inline,tls,1478272,1.7872323,lab/src/work/inline.rs,ygc_lab::work::Lane::run
+graph-hot-inline,tls,1311011,1.5850136,lab/src/work/inline.rs,ygc_lab::work::inline::make
+graph-hot-inline,tls,1226684,1.4830622,/workspace/ygc/src/trace.rs,ygc_lab::work::hub::_::<impl ygc::trace::Trace for ygc_lab::work::hub::Inline>::trace
+graph-hot-inline,tls,1183744,1.4311477,std/core/src/cell.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+graph-hot-inline,tls,1183744,1.4311477,std/core/src/mem/mod.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+graph-hot-inline,tls,1157300,1.3991769,/workspace/ygc/src/gc/page.rs,ygc_lab::work::inline::make
+graph-hot-inline,tls,1146880,1.3865791,std/std/src/thread/local.rs,ygc_lab::work::inline::make
+graph-hot-inline,tls,1118716,1.3525288,std/core/src/cell.rs,ygc_lab::work::Lane::run
+graph-hot-inline,tls,1094274,1.3229784,/workspace/ygc/src/gc/page.rs,<core::option::Option<T> as ygc::trace::Trace>::root
+graph-hot-inline,tls,1063299,1.2855296,/workspace/ygc/src/gc/incremental.rs,ygc::gc::mark
+graph-hot-inline,tls,920064,1.1123583,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+graph-hot-inline,tls,909430,1.0995018,std/core/src/mem/mod.rs,ygc_lab::work::inline::make
+graph-hot-inline,tls,905635,1.0949136,/workspace/ygc/src/gc/page.rs,ygc::gc::Heap::auto_collect
+graph-hot-inline,tls,841141,1.0169403,std/core/src/ptr/mod.rs,ygc_lab::work::inline::make
+graph-hot-inline,tls,821760,0.9935087,/workspace/ygc/src/trace.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+graph-hot-inline,tls,821248,0.9928897,std/std/src/thread/local.rs,ygc_lab::work::Lane::run
+graph-hot-inline,tls,808422,0.977383,std/core/src/ptr/mod.rs,"alloc::vec::Vec<T,A>::retain::{{closure}}"
+graph-hot-inline,tls,807936,0.9767954,/workspace/ygc/src/trace.rs,<core::option::Option<T> as ygc::trace::Trace>::root
+graph-hot-inline,tls,779481,0.9423933,std/core/src/cell.rs,ygc::gc::mark
+graph-hot-inline,tls,712053,0.8608728,lab/src/work/hub.rs,ygc_lab::work::hub::_::<impl ygc::trace::Trace for ygc_lab::work::hub::Inline>::trace
+graph-hot-inline,tls,698757,0.8447979,std/std/src/sys/thread_local/native/mod.rs,ygc::gc::mark
+graph-hot-inline,tls,676931,0.8184103,/workspace/ygc/src/gc/page.rs,ygc::gc::Heap::mark_from_roots
+graph-hot-inline,tls,671754,0.8121513,/workspace/ygc/src/lib.rs,ygc_lab::work::Lane::new
+graph-hot-inline,tls,666296,0.8055525,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::hub::_::<impl ygc::trace::Trace for ygc_lab::work::hub::Inline>::trace
+graph-hot-inline,tls,655360,0.7923309,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<core::option::Option<[ygc::Gc<ygc_lab::work::hub::Inline>; 4]>>
+graph-hot-inline,tls,622592,0.7527144,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<core::option::Option<[ygc::Gc<ygc_lab::work::hub::Inline>; 4]>>
+graph-hot-inline,tls,591872,0.7155738,std/core/src/ptr/mut_ptr.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+graph-hot-inline,tls,578650,0.6995884,/workspace/ygc/src/lib.rs,ygc_lab::work::inline::make
+graph-hot-inline,tls,570698,0.6899745,/workspace/ygc/src/gc.rs,ygc_lab::work::Lane::run
+graph-hot-inline,gc,12436296,11.2696943,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::GcBox<T>::trace_inner'2
+graph-hot-inline,gc,10130861,9.1805234,./malloc/./malloc/malloc.c,_int_malloc
+graph-hot-inline,gc,9223588,8.3583583,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage::mark
+graph-hot-inline,gc,8093904,7.3346456,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,gc::gc::GcBox<T>::trace_inner'2
+graph-hot-inline,gc,4835639,4.3820261,./malloc/./malloc/malloc.c,free
+graph-hot-inline,gc,3914752,3.547524,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::run
+graph-hot-inline,gc,3848869,3.4878212,./malloc/./malloc/malloc.c,_int_free_chunk
+graph-hot-inline,gc,3571035,3.2360498,std/core/src/cell.rs,gc::gc::collect_garbage::mark
+graph-hot-inline,gc,3360290,3.045074,./malloc/./malloc/malloc.c,malloc
+graph-hot-inline,gc,3083452,2.7942051,std/core/src/cell.rs,gc::gc::GcBox<T>::trace_inner'2
+graph-hot-inline,gc,3054593,2.7680532,./malloc/./malloc/malloc.c,malloc_consolidate
+graph-hot-inline,gc,2555904,2.3161444,lab/src/work/inline.rs,ygc_lab::work::inline::walk'2
+graph-hot-inline,gc,2067456,1.8735158,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::Lane::run
+graph-hot-inline,gc,1966080,1.7816495,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::inline::walk'2
+graph-hot-inline,gc,1541696,1.3970754,std/core/src/ptr/mut_ptr.rs,gc::gc::GcBox<T>::trace_inner'2
+graph-hot-inline,gc,1387008,1.256898,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,<core::option::Option<T> as gc::trace::Trace>::root
+graph-hot-inline,gc,1382455,1.2527721,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+graph-hot-inline,gc,1349632,1.2230281,std/core/src/cell.rs,ygc_lab::work::Lane::run
+graph-hot-inline,gc,1284224,1.1637558,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+graph-hot-inline,gc,1246848,1.1298859,lab/src/work/inline.rs,ygc_lab::work::Lane::run
+graph-hot-inline,gc,1229535,1.114197,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage
+graph-hot-inline,gc,1228800,1.1135309,std/core/src/mem/mod.rs,gc::gc::insert_gcbox
+graph-hot-inline,gc,1172692,1.0626862,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+graph-hot-inline,gc,1064960,0.9650601,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::inline::make
+graph-hot-inline,gc,1015808,0.9205189,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::inline::make
+graph-hot-inline,gc,985088,0.8926806,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+graph-hot-inline,gc,984150,0.8918306,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::insert_gcbox
+graph-hot-inline,gc,983075,0.8908565,std/core/src/mem/mod.rs,gc::gc::collect_garbage
+graph-hot-inline,gc,901120,0.8165894,std/alloc/src/boxed.rs,ygc_lab::work::inline::make
+graph-hot-inline,gc,888854,0.805474,std/core/src/mem/mod.rs,gc::gc::collect_garbage::mark
+graph-hot-inline,gc,786432,0.7126598,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::new
+graph-hot-inline,gc,770848,0.6985377,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,gc::gc::GcBox<T>::trace_inner'2
+graph-hot-inline,gc,737280,0.6681186,std/core/src/ptr/mod.rs,gc::gc::collect_garbage
+graph-hot-inline,gc,726528,0.6583752,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<core::option::Option<T> as gc::trace::Trace>::root
+graph-hot-inline,gc,656069,0.5945257,std/alloc/src/vec/mod.rs,gc::gc::collect_garbage::mark
+graph-hot-inline,gc,655360,0.5938832,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,core::ptr::drop_in_place<ygc_lab::work::hub::Inline>
+graph-hot-inline,gc,606208,0.5493419,std/core/src/mem/mod.rs,ygc_lab::work::inline::make
+graph-hot-inline,gc,573440,0.5196478,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::hub::Inline>
+graph-hot-inline,gc,573440,0.5196478,std/core/src/cell.rs,gc::gc::insert_gcbox
+graph-hot-inline,gc,528384,0.4788183,std/core/src/cell.rs,<core::option::Option<T> as gc::trace::Trace>::root
+hub,inline,7300455,7.6589795,./malloc/./malloc/malloc.c,_int_malloc
+hub,inline,4869590,5.108735,./malloc/./malloc/malloc.c,free
+hub,inline,3862537,4.0522257,./malloc/./malloc/malloc.c,_int_free_chunk
+hub,inline,3604480,3.7814956,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk::{{closure}}'2
+hub,inline,3365805,3.5310993,./malloc/./malloc/malloc.c,malloc
+hub,inline,3197039,3.3540452,src/runtime/publish.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,inline,3145664,3.3001472,src/raw.rs,ygc_lab::work::Lane::run
+hub,inline,2778476,2.9149266,src/collector.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,2562394,2.6882329,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::destroy
+hub,inline,2254025,2.3647199,src/raw.rs,ygc_shared::collector::Heap::collect
+hub,inline,2081793,2.1840296,./malloc/./malloc/malloc.c,malloc_consolidate
+hub,inline,1987354,2.0849527,src/raw.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,1720320,1.8048047,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,inline,1670784,1.752836,lab/src/work/hub.rs,ygc_lab::work::Lane::run
+hub,inline,1573184,1.6504429,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+hub,inline,1556480,1.6329186,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,inline,1535541,1.6109512,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+hub,inline,1409024,1.478221,lab/src/work/hub.rs,ygc_lab::work::hub::Transfers::observe
+hub,inline,1191449,1.2499609,src/collector.rs,ygc_shared::collector::Heap::collect
+hub,inline,1183336,1.2414495,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,1179648,1.2375804,std/std/src/sys/sync/rwlock/futex.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk::{{closure}}'2
+hub,inline,1141020,1.1970554,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+hub,inline,1126247,1.1815569,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+hub,inline,1064986,1.1172873,src/raw.rs,ygc_shared::raw::Record<T>::release
+hub,inline,1064960,1.1172601,std/core/src/ptr/mod.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,inline,1049477,1.1010167,src/cell.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,1021301,1.071457,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,988044,1.0365667,src/pool.rs,ygc_shared::raw::Record<T>::release
+hub,inline,957235,1.0042447,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+hub,inline,932154,0.977932,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+hub,inline,854855,0.8968368,std/core/src/ptr/non_null.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,831574,0.8724125,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,786432,0.8250536,src/raw.rs,ygc_lab::work::hub::Shared::new
+hub,inline,767740,0.8054436,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+hub,inline,759910,0.7972291,src/collector.rs,ygc_shared::collector::Pass::roots
+hub,inline,753664,0.7906764,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk::{{closure}}
+hub,inline,736043,0.77219,std/core/src/slice/iter/macros.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,705397,0.740039,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+hub,inline,684542,0.7181598,std/core/src/sync/atomic.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,inline,680824,0.7142592,std/core/src/slice/index.rs,ygc_shared::raw::Record<T>::visit
+hub,tls,5037052,5.6723534,./malloc/./malloc/malloc.c,_int_malloc
+hub,tls,4861653,5.4748321,./malloc/./malloc/malloc.c,free
+hub,tls,4013390,4.5195813,/workspace/ygc/src/gc.rs,ygc::gc::mark
+hub,tls,3854200,4.3403134,./malloc/./malloc/malloc.c,_int_free_chunk
+hub,tls,3377678,3.8036898,./malloc/./malloc/malloc.c,malloc
+hub,tls,2883584,3.2472779,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk'2
+hub,tls,2544763,2.8657228,/workspace/ygc/src/gc.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,tls,2228032,2.5090439,/workspace/ygc/src/lib.rs,ygc_lab::work::Lane::run
+hub,tls,2179072,2.4539088,/workspace/ygc/src/gc/page.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,tls,2129920,2.3985575,/workspace/ygc/src/lib.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk'2
+hub,tls,1884160,2.1218009,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+hub,tls,1802240,2.0295487,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,tls,1801728,2.0289721,lab/src/work/hub.rs,ygc_lab::work::Lane::run
+hub,tls,1736512,1.9555307,/workspace/ygc/src/gc/page.rs,ygc_lab::work::Lane::run
+hub,tls,1720362,1.9373437,/workspace/ygc/src/gc.rs,ygc::gc::Heap::pool
+hub,tls,1706298,1.9215059,/workspace/ygc/src/gc/page.rs,ygc::gc::page::Slot::first_root
+hub,tls,1638400,1.8450442,/workspace/ygc/src/lib.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,tls,1441870,1.6237268,std/core/src/mem/mod.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,tls,1310814,1.4761412,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,tls,1212077,1.364951,std/core/src/cell.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,tls,1150270,1.2953485,/workspace/ygc/src/gc/page.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,tls,1146880,1.291531,std/std/src/thread/local.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,tls,1146752,1.2913868,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+hub,tls,1100203,1.2389668,./malloc/./malloc/malloc.c,malloc_consolidate
+hub,tls,1015808,1.1439274,lab/src/work/hub.rs,ygc_lab::work::hub::Transfers::observe
+hub,tls,983616,1.1076752,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+hub,tls,875058,0.9854252,/workspace/ygc/src/lib.rs,ygc_lab::work::hub::_::<impl ygc::trace::Trace for ygc_lab::work::hub::List>::trace
+hub,tls,819200,0.9225221,std/core/src/slice/iter/macros.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,tls,819200,0.9225221,std/core/src/ptr/non_null.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,tls,785389,0.8844467,lab/src/work/hub.rs,ygc_lab::work::hub::_::<impl ygc::trace::Trace for ygc_lab::work::hub::List>::trace
+hub,tls,753664,0.8487203,/workspace/ygc/src/lib.rs,ygc_lab::work::hub::Transfers::observe
+hub,tls,745169,0.8391539,std/core/src/ptr/mod.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,tls,741694,0.8352406,std/core/src/mem/mod.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,tls,655360,0.7380177,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+hub,tls,634404,0.7144186,std/core/src/ptr/mod.rs,ygc::gc::Heap::collect_inner
+hub,tls,589825,0.6642171,/workspace/ygc/src/lib.rs,ygc_lab::work::hub::Shared::new
+hub,tls,564109,0.6352576,/workspace/ygc/src/gc/page.rs,ygc::gc::Heap::mark_from_roots
+hub,tls,556992,0.627243,std/core/src/cell.rs,ygc_lab::work::Lane::run
+hub,tls,555700,0.625788,/workspace/ygc/src/gc.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,tls,525184,0.5914232,/workspace/ygc/src/lib.rs,ygc::GcCell<T>::try_borrow_mut
+hub,gc,20464356,12.957462,./malloc/./malloc/malloc.c,_int_malloc
+hub,gc,15188300,9.6168098,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+hub,gc,9677942,6.1278041,./malloc/./malloc/malloc.c,free
+hub,gc,8396942,5.3167105,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage::mark
+hub,gc,7698246,4.8743156,./malloc/./malloc/malloc.c,_int_free_chunk
+hub,gc,7590936,4.8063699,./malloc/./malloc/malloc.c,malloc_consolidate
+hub,gc,6724140,4.2575387,./malloc/./malloc/malloc.c,malloc
+hub,gc,4095296,2.5930277,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::run
+hub,gc,3628762,2.2976313,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+hub,gc,3621094,2.2927762,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<gc::Gc<T> as gc::trace::Trace>::trace
+hub,gc,3240149,2.0515724,std/core/src/cell.rs,gc::gc::collect_garbage::mark
+hub,gc,3239256,2.0510069,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+hub,gc,2960622,1.8745836,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+hub,gc,2960622,1.8745836,std/core/src/ptr/non_null.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+hub,gc,2686976,1.7013186,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk::{{closure}}'2
+hub,gc,2641888,1.6727701,std/core/src/cell.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+hub,gc,2641888,1.6727701,std/core/src/ptr/mut_ptr.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+hub,gc,1973748,1.2497224,std/core/src/slice/iter/macros.rs,<gc::Gc<T> as gc::trace::Trace>::trace'2
+hub,gc,1900096,1.203088,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::Lane::run
+hub,gc,1720320,1.0892589,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,gc,1703936,1.078885,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk::{{closure}}'2
+hub,gc,1539648,0.9748624,lab/src/work/hub.rs,ygc_lab::work::Lane::run
+hub,gc,1330366,0.8423508,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+hub,gc,1310720,0.8299115,lab/src/work/hub.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,gc,1310720,0.8299115,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+hub,gc,1229685,0.7786024,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage
+hub,gc,1228830,0.778061,std/core/src/mem/mod.rs,gc::gc::insert_gcbox
+hub,gc,1228800,0.778042,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<ygc_lab::work::Node>
+hub,gc,1179520,0.7468393,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+hub,gc,1015808,0.6431814,lab/src/work/hub.rs,ygc_lab::work::hub::Transfers::observe
+hub,gc,1015744,0.6431409,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+hub,gc,984322,0.6232454,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::insert_gcbox
+hub,gc,983119,0.6224837,std/core/src/mem/mod.rs,gc::gc::collect_garbage
+hub,gc,917376,0.580857,std/core/src/cell.rs,ygc_lab::work::Lane::run
+hub,gc,819200,0.5186947,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub,gc,819200,0.5186947,std/core/src/mem/mod.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,gc,819200,0.5186947,std/core/src/ptr/non_null.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect
+hub,gc,778576,0.4929727,std/core/src/mem/mod.rs,gc::gc::collect_garbage::mark
+hub,gc,737298,0.4668366,std/core/src/ptr/mod.rs,gc::gc::collect_garbage
+hub,gc,737280,0.4668252,std/alloc/src/boxed.rs,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank
+hub-inline,inline,3768320,5.5713774,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,inline,3178432,4.6992411,src/raw.rs,ygc_lab::work::Lane::run
+hub-inline,inline,2722503,4.0251602,src/collector.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,inline,2255455,3.3346401,src/raw.rs,ygc_shared::collector::Heap::collect
+hub-inline,inline,2129920,3.1490394,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,inline,1908137,2.8211382,src/raw.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,inline,1722467,2.5466292,src/runtime/publish.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,inline,1605184,2.3732289,lab/src/work/hub.rs,ygc_lab::work::Lane::run
+hub-inline,inline,1537109,2.2725815,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+hub-inline,inline,1507648,2.2290241,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+hub-inline,inline,1474560,2.1801042,std/std/src/sys/sync/rwlock/futex.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,inline,1310720,1.9378704,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,inline,1212416,1.7925301,lab/src/work/hub.rs,ygc_lab::work::hub::Transfers::observe
+hub-inline,inline,1193089,1.7639556,src/collector.rs,ygc_shared::collector::Heap::collect
+hub-inline,inline,1190652,1.7603525,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,inline,1146880,1.6956366,std/core/src/ptr/mod.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,inline,1127833,1.667476,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+hub-inline,inline,1080674,1.5977525,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,inline,1064986,1.5745581,src/raw.rs,ygc_shared::raw::Record<T>::release
+hub-inline,inline,1060477,1.5678917,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+hub-inline,inline,988080,1.4608543,src/pool.rs,ygc_shared::raw::Record<T>::release
+hub-inline,inline,983040,1.4534028,std/core/src/ptr/mod.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,inline,932981,1.3793917,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+hub-inline,inline,885899,1.309782,std/core/src/ptr/mod.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,inline,786432,1.1627222,src/raw.rs,ygc_lab::work::hub::Shared::new
+hub-inline,inline,768520,1.1362397,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+hub-inline,inline,763552,1.1288947,std/core/src/sync/atomic.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,inline,759068,1.1222652,src/collector.rs,ygc_shared::collector::Pass::roots
+hub-inline,inline,720416,1.0651191,std/core/src/slice/index.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,inline,706307,1.0442592,std/std/src/sys/sync/rwlock/futex.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,inline,706179,1.04407,src/cell.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,inline,655360,0.9689352,std/core/src/sync/atomic.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,inline,655360,0.9689352,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk
+hub-inline,inline,655360,0.9689352,src/raw.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,inline,655360,0.9689352,src/cell/guard.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,inline,589824,0.8720417,std/std/src/sys/sync/rwlock/futex.rs,ygc_lab::work::hub::Transfers::observe
+hub-inline,inline,581780,0.8601488,src/pool.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,inline,573486,0.8478863,std/core/src/num/uint_macros.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,inline,573440,0.8478183,std/std/src/panicking.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,inline,565358,0.8358692,src/trace.rs,ygc_shared::raw::Record<T>::visit
+hub-inline,tls,5875045,8.2788622,/workspace/ygc/src/gc.rs,ygc::gc::mark
+hub-inline,tls,2555904,3.6016706,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,tls,2380956,3.3551414,/workspace/ygc/src/gc.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,tls,2293760,3.2322685,/workspace/ygc/src/lib.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+hub-inline,tls,2228032,3.1396474,/workspace/ygc/src/lib.rs,ygc_lab::work::Lane::run
+hub-inline,tls,2129920,3.0013922,/workspace/ygc/src/lib.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,tls,2048000,2.885954,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,tls,1801728,2.5389181,lab/src/work/hub.rs,ygc_lab::work::Lane::run
+hub-inline,tls,1769472,2.4934643,/workspace/ygc/src/gc/page.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+hub-inline,tls,1736512,2.4470185,/workspace/ygc/src/gc/page.rs,ygc_lab::work::Lane::run
+hub-inline,tls,1725768,2.4318785,/workspace/ygc/src/gc/page.rs,ygc::gc::page::Slot::first_root
+hub-inline,tls,1720362,2.4242606,/workspace/ygc/src/gc.rs,ygc::gc::Heap::pool
+hub-inline,tls,1503847,2.1191569,/workspace/ygc/src/lib.rs,ygc_lab::work::hub::_::<impl ygc::trace::Trace for ygc_lab::work::hub::Inline>::trace
+hub-inline,tls,1310852,1.8471966,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,tls,1310720,1.8470106,std/std/src/thread/local.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,tls,1150280,1.6209254,/workspace/ygc/src/gc/page.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,tls,1146752,1.6159539,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+hub-inline,tls,1064960,1.5006961,/workspace/ygc/src/lib.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,tls,983360,1.3857089,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+hub-inline,tls,983040,1.3852579,lab/src/work/hub.rs,ygc_lab::work::hub::Transfers::observe
+hub-inline,tls,905824,1.2764485,std/core/src/mem/mod.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,tls,827202,1.1656577,std/core/src/ptr/mod.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,tls,819200,1.1543816,std/core/src/ptr/mod.rs,core::ptr::drop_in_place<core::option::Option<[ygc::Gc<ygc_lab::work::hub::Inline>; 4]>>
+hub-inline,tls,819200,1.1543816,/workspace/ygc/src/trace.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+hub-inline,tls,786432,1.1082064,std/core/src/cell.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+hub-inline,tls,786432,1.1082064,std/core/src/mem/mod.rs,<core::option::Option<T> as ygc::trace::Trace>::unroot
+hub-inline,tls,737280,1.0389435,/workspace/ygc/src/trace.rs,<core::option::Option<T> as ygc::trace::Trace>::root
+hub-inline,tls,688128,0.9696806,/workspace/ygc/src/lib.rs,ygc_lab::work::hub::Transfers::observe
+hub-inline,tls,655360,0.9235053,/workspace/ygc/src/lib.rs,core::ptr::drop_in_place<core::option::Option<[ygc::Gc<ygc_lab::work::hub::Inline>; 4]>>
+hub-inline,tls,625438,0.8813405,std/core/src/ptr/mod.rs,ygc::gc::Heap::collect_inner
+hub-inline,tls,589826,0.8311576,/workspace/ygc/src/lib.rs,ygc_lab::work::hub::Shared::new
+hub-inline,tls,575140,0.8104627,/workspace/ygc/src/lib.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,tls,564188,0.7950296,/workspace/ygc/src/gc/page.rs,ygc::gc::Heap::mark_from_roots
+hub-inline,tls,556992,0.7848893,std/core/src/cell.rs,ygc_lab::work::Lane::run
+hub-inline,tls,525184,0.7400668,/workspace/ygc/src/lib.rs,ygc::GcCell<T>::try_borrow_mut
+hub-inline,tls,524288,0.7388042,std/std/src/thread/local.rs,ygc_lab::work::Lane::run
+hub-inline,tls,523881,0.7382307,std/core/src/mem/mod.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,tls,507303,0.7148697,std/core/src/cell.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,tls,500620,0.7054523,std/core/src/ptr/mut_ptr.rs,ygc::gc::page::Slot::first_root
+hub-inline,tls,491860,0.6931081,std/core/src/cell.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,gc,10890000,9.5322084,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::GcBox<T>::trace_inner'2
+hub-inline,gc,10250662,8.9725846,./malloc/./malloc/malloc.c,_int_malloc
+hub-inline,gc,8396932,7.3499822,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage::mark
+hub-inline,gc,6908076,6.0467603,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,gc::gc::GcBox<T>::trace_inner'2
+hub-inline,gc,4844425,4.2404103,./malloc/./malloc/malloc.c,free
+hub-inline,gc,3851646,3.3714134,./malloc/./malloc/malloc.c,_int_free_chunk
+hub-inline,gc,3666597,3.2094368,./malloc/./malloc/malloc.c,malloc_consolidate
+hub-inline,gc,3603840,3.1545045,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::Lane::run
+hub-inline,gc,3365474,2.9458585,./malloc/./malloc/malloc.c,malloc
+hub-inline,gc,3240139,2.8361506,std/core/src/cell.rs,gc::gc::collect_garbage::mark
+hub-inline,gc,2968260,2.5981701,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::GcBox<T>::trace_inner
+hub-inline,gc,2635476,2.3068785,std/core/src/cell.rs,gc::gc::GcBox<T>::trace_inner'2
+hub-inline,gc,2555904,2.2372277,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,gc,1966080,1.7209444,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::walk'2
+hub-inline,gc,1900096,1.6631874,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,ygc_lab::work::Lane::run
+hub-inline,gc,1686204,1.475964,./malloc/./malloc/malloc.c,unlink_chunk.isra.0
+hub-inline,gc,1647460,1.4420507,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<alloc::vec::Vec<T> as gc::trace::Trace>::trace
+hub-inline,gc,1638400,1.4341203,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,gc,1605184,1.4050458,lab/src/work/hub.rs,ygc_lab::work::Lane::run
+hub-inline,gc,1392640,1.2190023,lab/src/work/hub.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,gc,1315824,1.1517639,std/core/src/ptr/mut_ptr.rs,gc::gc::GcBox<T>::trace_inner'2
+hub-inline,gc,1229685,1.0763649,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::collect_garbage
+hub-inline,gc,1228830,1.0756165,std/core/src/mem/mod.rs,gc::gc::insert_gcbox
+hub-inline,gc,1146752,1.0037722,std/core/src/ptr/mut_ptr.rs,ygc_lab::work::Lane::run
+hub-inline,gc,984322,0.8615943,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,gc::gc::insert_gcbox
+hub-inline,gc,983119,0.8605413,std/core/src/mem/mod.rs,gc::gc::collect_garbage
+hub-inline,gc,982976,0.8604162,std/core/src/mem/mod.rs,ygc_lab::work::Lane::run
+hub-inline,gc,937023,0.8201927,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+hub-inline,gc,901120,0.7887662,std/alloc/src/boxed.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-inline,gc,884736,0.774425,lab/src/work/hub.rs,ygc_lab::work::hub::Transfers::observe
+hub-inline,gc,851840,0.7456305,std/core/src/cell.rs,ygc_lab::work::Lane::run
+hub-inline,gc,819200,0.7170602,std/core/src/mem/mod.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,gc,778574,0.6814995,std/core/src/mem/mod.rs,gc::gc::collect_garbage::mark
+hub-inline,gc,737298,0.6453699,std/core/src/ptr/mod.rs,gc::gc::collect_garbage
+hub-inline,gc,737280,0.6453541,std/core/src/cell.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::connect
+hub-inline,gc,688128,0.6023305,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/lib.rs,ygc_lab::work::hub::Transfers::observe
+hub-inline,gc,657960,0.575924,std/core/src/ptr/non_null.rs,<alloc::vec::Vec<T> as gc::trace::Trace>::trace
+hub-inline,gc,657912,0.5758819,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/trace.rs,gc::gc::GcBox<T>::trace_inner'2
+hub-inline,gc,656557,0.5746959,std/alloc/src/vec/mod.rs,gc::gc::collect_garbage::mark
+hub-inline,gc,655360,0.5736481,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/gc-0.5.1/src/gc.rs,<ygc_lab::work::hub::Inline as ygc_lab::work::hub::Vertex>::blank
+hub-frozen,inline,4161472,7.7617566,src/raw.rs,ygc_lab::work::Lane::run
+hub-frozen,inline,3031191,5.6536165,std/std/src/sys/sync/once/futex.rs,std::sys::sync::once::futex::Once::call
+hub-frozen,inline,2433144,4.538171,src/collector.rs,ygc_shared::raw::Record<T>::visit
+hub-frozen,inline,2251165,4.1987534,src/raw.rs,ygc_shared::collector::Heap::collect
+hub-frozen,inline,1874535,3.4962831,src/raw.rs,ygc_shared::raw::Record<T>::visit
+hub-frozen,inline,1640517,3.0598052,src/runtime/publish.rs,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::blank
+hub-frozen,inline,1638656,3.0563342,std/core/src/sync/atomic.rs,ygc_lab::work::Lane::run
+hub-frozen,inline,1636992,3.0532305,lab/src/work/hub.rs,ygc_lab::work::Lane::run
+hub-frozen,inline,1532413,2.8581753,std/core/src/ptr/non_null.rs,ygc_shared::collector::Heap::collect
+hub-frozen,inline,1228800,2.2918925,lab/src/work/hub.rs,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::blank
+hub-frozen,inline,1188379,2.2165014,src/collector.rs,ygc_shared::collector::Heap::collect
+hub-frozen,inline,1123101,2.0947483,std/alloc/src/vec/mod.rs,ygc_shared::collector::Heap::collect
+hub-frozen,inline,983082,1.8335923,std/std/src/sync/poison/once.rs,std::sync::once_lock::OnceLock<T>::initialize
+hub-frozen,inline,934918,1.7437594,std/alloc/src/vec/mod.rs,ygc_shared::raw::Record<T>::visit
+hub-frozen,inline,930540,1.7355938,std/core/src/slice/iter/macros.rs,ygc_shared::collector::Heap::collect
+hub-frozen,inline,906013,1.6898473,src/pool.rs,ygc_shared::raw::Record<T>::release
+hub-frozen,inline,901146,1.6807697,src/raw.rs,ygc_shared::raw::Record<T>::release
+hub-frozen,inline,884736,1.6501626,std/std/src/sync/once_lock.rs,ygc_lab::work::Lane::run
+hub-frozen,inline,770048,1.4362526,src/raw.rs,ygc_lab::work::hub::Shared::new
+hub-frozen,inline,766180,1.4290382,std/core/src/ptr/mod.rs,ygc_shared::collector::Heap::collect
+hub-frozen,inline,759072,1.4157808,src/collector.rs,ygc_shared::collector::Pass::roots
+hub-frozen,inline,737314,1.3751989,std/core/src/sync/atomic.rs,std::sys::sync::once::futex::Once::call
+hub-frozen,inline,720896,1.3445769,std/core/src/num/uint_macros.rs,ygc_lab::work::Lane::run
+hub-frozen,inline,712465,1.3288519,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S,__memcpy_avx_unaligned_erms
+hub-frozen,inline,655382,1.2223837,std/core/src/option.rs,std::sync::poison::once::Once::call_once_force::{{closure}}
+hub-frozen,inline,623232,1.1624192,std/core/src/slice/index.rs,ygc_shared::raw::Record<T>::visit
+hub-frozen,inline,581065,1.0837716,src/pool.rs,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::blank
+hub-frozen,inline,573480,1.0696244,std/core/src/num/uint_macros.rs,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::blank
+hub-frozen,inline,502211,0.9366973,std/core/src/ptr/mut_ptr.rs,ygc_shared::collector::Heap::collect
+hub-frozen,inline,501935,0.9361825,src/raw.rs,ygc_shared::collector::Pass::roots
+hub-frozen,inline,491540,0.9167943,std/core/src/sync/atomic.rs,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::blank
+hub-frozen,inline,470299,0.8771767,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::visit
+hub-frozen,inline,425984,0.7945227,std/core/src/sync/atomic.rs,ygc_shared::raw::Record<T>::destroy
+hub-frozen,inline,410607,0.7658424,std/alloc/src/vec/mod.rs,ygc_shared::runtime::publish::Shard::pack
+hub-frozen,inline,409625,0.7640108,std/core/src/mem/maybe_uninit.rs,std::sync::poison::once::Once::call_once_force::{{closure}}
+hub-frozen,inline,409613,0.7639884,std/core/src/mem/mod.rs,std::sync::poison::once::Once::call_once_force::{{closure}}
+hub-frozen,inline,409613,0.7639884,std/std/src/sync/once_lock.rs,std::sync::once_lock::OnceLock<T>::initialize
+hub-frozen,inline,409600,0.7639642,std/core/src/ptr/mod.rs,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::blank
+hub-frozen,inline,401569,0.7489852,std/core/src/ptr/non_null.rs,ygc_shared::collector::Pass::roots
+hub-frozen,inline,352460,0.6573897,src/trace.rs,ygc_shared::raw::Record<T>::visit

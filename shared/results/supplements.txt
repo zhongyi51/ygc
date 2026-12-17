@@ -1,0 +1,14 @@
+Host and toolchains as in environment.txt. CPU set 1-4, Python driver pinned to CPU 0.
+e7e1c33 (supplementary experiments, broadcast pacing)
+d10d2ec66f37ed77a7801737bba29490a9ee6659a07c4b2e7751662c8eca133c  lab/target/bin/arrivals
+a56da089580b2a61ab98c1e7d221f8937e840df3f8e3ac8342025e82c2be98f3  lab/target/release/examples/large
+35ddc2491827dd51aaa473f4c09f4c2ecc6277531d7779e751288fd7a82ec7c0  lab/target/release/examples/steady
+516e1827716f3647945cdfdc4b1848a9c480d11ae1516a23d2aab06a365a2cef  pc/pc_shared
+large seed 64738; arrivals 18965; steady 128 windows; thread PC periods 4421 5087 6121 4903 5501 us
+cbf3d5c (layout and flow, same collector revision 3797fe9)
+a69b631f8161335b7f081339d0dcd6edacd6d977ce9bec6e7dac0b93dfe339a3  lab/target/bin/flow
+673dcaf643937b4e374138af4d9591d2a202762920b0ca9a0a17c47d89ebfcc9  lab/target/release/examples/large
+layout seed 64738; flow 13909; current 19731 (see current/environment.txt)
+9199ea3 (retention diagnostic after final drain, same collector revision 3797fe9)
+1155f0006bb0ab1bc69a20b632246542b2bf8b6789a42dbf48c68ec5dbcfbaee  lab/target/release/examples/steady
+retention seed 49334; 128 windows; 5 independent processes for each strategy; glibc trim enabled only for this executable

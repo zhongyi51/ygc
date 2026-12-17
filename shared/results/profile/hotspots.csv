@@ -1,0 +1,240 @@
+case,role,category,samples,pct_in_role
+hub,tokio,cell and lock,785,34.2944517
+vm,collector,other collector,682,51.8237082
+graph-hot,collector,cell and lock,672,59.6802842
+vm-once,collector,other collector,660,70.0636943
+hub-frozen,tokio,handle clone/drop,633,32.5784869
+graph,collector,cell and lock,605,55.9149723
+hub,tokio,other application,541,23.634775
+hub-frozen,tokio,once initialization/read,539,27.7406073
+vm,collector,cell and lock,468,35.56231
+vm,tokio,cell and lock,463,31.8431912
+hub,collector,cell and lock,443,57.014157
+hub-frozen,collector,once initialization/read,439,55.7106599
+hub,tokio,handle clone/drop,421,18.3923111
+graph-hot,tokio,other application,408,20.8057114
+graph-hot,tokio,cell and lock,406,20.7037226
+graph-hot-inline,collector,cell and lock,406,55.3888131
+graph-hot-inline,tokio,handle clone/drop,389,31.7033415
+graph-hot,tokio,libc allocator,381,19.4288628
+graph-hot-inline,tokio,cell and lock,375,30.5623472
+graph,tokio,cell and lock,374,20.2490525
+graph,tokio,libc allocator,374,20.2490525
+graph,tokio,other application,369,19.9783433
+graph-hot,tokio,handle clone/drop,369,18.8169301
+hub-frozen,tokio,other application,361,18.5795162
+graph,tokio,handle clone/drop,337,18.245804
+vm-once,tokio,once initialization/read,333,25.1891074
+hub,tokio,libc allocator,313,13.6740935
+hub-frozen,collector,other collector,284,36.0406091
+graph-hot-inline,tokio,other application,264,21.5158924
+vm-borrow,tokio,bytecode,263,33.3333333
+vm,tokio,handle clone/drop,255,17.5378267
+vm-send,tokio,bytecode,255,30.0
+graph-hot-inline,collector,other collector,252,34.3792633
+vm-once,tokio,handle clone/drop,238,18.0030257
+graph,collector,other collector,204,18.8539741
+vm-send,tokio,other application,203,23.8823529
+graph-hot,collector,other collector,195,17.3179396
+vm-once,tokio,publication,171,12.934947
+graph,tokio,handle read,169,9.1499729
+hub-frozen,tokio,cell and lock,168,8.6464231
+vm,tokio,publication,164,11.2792297
+graph-hot,tokio,handle read,157,8.0061193
+hub,collector,libc allocator,157,20.2059202
+vm-borrow,tokio,other application,154,19.5183777
+graph-hot,collector,libc allocator,141,12.5222025
+vm-once,collector,once initialization/read,140,14.8619958
+hub,collector,other collector,135,17.3745174
+vm-send,collector,other collector,129,58.6363636
+graph,collector,libc allocator,129,11.922366
+vm-borrow,collector,other collector,114,52.0547945
+vm-once,tokio,other runtime,105,7.9425113
+vm-once,tokio,page management,103,7.7912254
+vm,tokio,page management,102,7.0151307
+vm,tokio,other application,99,6.8088033
+vm,tokio,other libc,93,6.3961486
+vm-borrow,tokio,cell and lock,93,11.7870722
+hub,tokio,publication,93,4.0629096
+vm-once,tokio,other libc,92,6.9591528
+vm,tokio,other code,86,5.914718
+vm-send,tokio,cell and lock,83,9.7647059
+vm,collector,page management,82,6.231003
+vm,tokio,other runtime,80,5.5020633
+vm-borrow,collector,cell and lock,77,35.1598174
+vm-send,tokio,tokio,73,8.5882353
+vm-once,tokio,other application,73,5.5219365
+graph-hot,tokio,publication,73,3.7225905
+vm-send,collector,cell and lock,69,31.3636364
+vm-send,tokio,handle clone/drop,68,8.0
+graph,tokio,publication,65,3.5192204
+vm-once,tokio,bytecode,64,4.8411498
+graph-hot,tokio,other libc,64,3.263641
+vm-once,tokio,other code,63,4.7655068
+vm-once,collector,page management,63,6.6878981
+vm-borrow,tokio,handle clone/drop,61,7.7313054
+graph,tokio,other libc,59,3.1943692
+vm,tokio,bytecode,57,3.9202201
+hub,tokio,other libc,55,2.402796
+graph,collector,handle clone/drop,53,4.8983364
+vm-borrow,tokio,tokio,52,6.590621
+hub-frozen,tokio,other runtime,50,2.5733402
+graph-hot,collector,handle clone/drop,49,4.3516874
+vm-borrow,tokio,other code,47,5.9569075
+graph-hot-inline,tokio,page management,45,3.6674817
+graph-hot-inline,tokio,other libc,44,3.5859821
+vm,collector,other libc,43,3.2674772
+vm-once,tokio,tokio,40,3.0257186
+vm-borrow,tokio,publication,39,4.9429658
+vm-send,tokio,other code,39,4.5882353
+graph,tokio,page management,39,2.1115322
+graph,collector,libc copies,36,3.3271719
+hub-frozen,tokio,publication,35,1.8013381
+vm-send,tokio,publication,34,4.0
+vm,tokio,tokio,33,2.2696011
+graph,collector,page management,33,3.0499076
+hub-frozen,tokio,other code,33,1.6984045
+vm-once,collector,libc copies,32,3.3970276
+graph-hot,tokio,other runtime,29,1.4788373
+hub-frozen,tokio,other libc,29,1.4925373
+vm-once,collector,other libc,28,2.9723992
+graph-hot,tokio,page management,28,1.4278429
+graph-hot,collector,page management,28,2.4866785
+graph-hot-inline,tokio,publication,28,2.2819886
+graph-hot-inline,collector,page management,28,3.8199181
+vm-borrow,tokio,page management,25,3.1685678
+hub,tokio,other runtime,25,1.09218
+vm,collector,libc copies,23,1.7477204
+vm-send,tokio,other module,23,2.7058824
+vm-once,tokio,other module,22,1.6641452
+graph-hot-inline,collector,other libc,22,3.0013643
+hub-frozen,tokio,tokio,22,1.1322697
+hub-frozen,collector,page management,21,2.6649746
+vm-borrow,tokio,other runtime,20,2.5348542
+graph,tokio,other runtime,20,1.082837
+graph-hot,collector,other libc,20,1.7761989
+graph-hot-inline,tokio,tokio,20,1.6299919
+hub-frozen,tokio,page management,20,1.0293361
+vm-send,tokio,other runtime,19,2.2352941
+graph-hot-inline,tokio,other code,19,1.5484923
+hub-frozen,tokio,libc allocator,19,0.9778693
+vm-send,tokio,other libc,18,2.1176471
+graph,tokio,tokio,18,0.9745533
+graph-hot-inline,tokio,other runtime,18,1.4669927
+hub,collector,other libc,18,2.3166023
+graph-hot,tokio,tokio,17,0.8669046
+hub-frozen,tokio,handle read,17,0.8749357
+vm-borrow,tokio,other module,16,2.0278834
+graph,tokio,other code,16,0.8662696
+graph,collector,other libc,16,1.4787431
+hub,tokio,page management,16,0.6989952
+hub-frozen,collector,other libc,16,2.0304569
+hub-frozen,collector,libc copies,15,1.9035533
+vm-send,tokio,page management,14,1.6470588
+vm-send,collector,page management,14,6.3636364
+graph-hot,collector,libc copies,14,1.2433393
+hub,tokio,tokio,14,0.6116208
+vm,tokio,other module,13,0.8940853
+vm-borrow,collector,libc copies,13,5.9360731
+vm-once,tokio,libc allocator,12,0.9077156
+graph-hot-inline,collector,libc copies,12,1.6371078
+vm-borrow,collector,page management,11,5.0228311
+graph-hot,main,cell and lock,11,47.826087
+graph-hot,tokio,other code,11,0.5609383
+hub,tokio,other module,11,0.4805592
+hub,collector,page management,11,1.4157014
+vm-send,tokio,libc allocator,10,1.1764706
+graph-hot,tokio,other collector,10,0.5099439
+graph-hot-inline,tokio,other collector,10,0.8149959
+graph,main,cell and lock,9,39.1304348
+vm-borrow,main,libc copies,8,66.6666667
+hub,collector,libc copies,8,1.029601
+hub-frozen,tokio,other module,8,0.4117344
+hub-frozen,tokio,libc copies,8,0.4117344
+vm-once,collector,tokio,7,0.7430998
+graph,main,libc allocator,7,30.4347826
+graph-hot-inline,main,other collector,7,58.3333333
+graph-hot-inline,tokio,other module,7,0.5704971
+hub-frozen,collector,libc allocator,7,0.8883249
+vm,tokio,libc allocator,6,0.4126547
+vm,collector,tokio,6,0.4559271
+vm-borrow,tokio,other collector,6,0.7604563
+vm-borrow,tokio,libc allocator,6,0.7604563
+vm-send,tokio,other collector,6,0.7058824
+vm-send,collector,libc copies,6,2.7272727
+vm-once,tokio,other collector,6,0.4538578
+vm-once,collector,other runtime,6,0.6369427
+graph,tokio,other module,6,0.3248511
+graph-hot,main,libc allocator,6,26.0869565
+graph-hot,tokio,other module,6,0.3059663
+hub,tokio,libc copies,6,0.2621232
+vm-borrow,tokio,other libc,5,0.6337136
+vm-send,tokio,libc copies,5,0.5882353
+graph,main,other collector,5,21.7391304
+graph-hot-inline,main,cell and lock,5,41.6666667
+hub,tokio,other code,5,0.218436
+vm,collector,libc allocator,4,0.3039514
+vm,collector,handle clone/drop,4,0.3039514
+graph-hot-inline,tokio,libc allocator,4,0.3259984
+graph-hot-inline,tokio,handle read,4,0.3259984
+vm,main,other libc,3,50.0
+vm-borrow,collector,other libc,3,1.369863
+vm-once,main,other collector,3,60.0
+graph-hot,collector,other runtime,3,0.2664298
+graph-hot,main,other collector,3,13.0434783
+graph-hot,collector,tokio,3,0.2664298
+graph-hot-inline,collector,other runtime,3,0.4092769
+graph-hot-inline,collector,other module,3,0.4092769
+hub,collector,handle clone/drop,3,0.3861004
+hub,tokio,other collector,3,0.1310616
+hub-frozen,collector,tokio,3,0.3807107
+vm,collector,other module,2,0.1519757
+vm,tokio,libc copies,2,0.1375516
+vm,main,libc copies,2,33.3333333
+vm-borrow,main,other collector,2,16.6666667
+vm-borrow,tokio,libc copies,2,0.2534854
+vm-send,main,libc copies,2,40.0
+vm-send,main,other collector,2,40.0
+vm-once,collector,other code,2,0.2123142
+vm-once,collector,libc allocator,2,0.2123142
+graph,collector,tokio,2,0.1848429
+graph,collector,other runtime,2,0.1848429
+graph-hot,main,libc copies,2,8.6956522
+graph-hot-inline,collector,tokio,2,0.2728513
+graph-hot-inline,collector,libc allocator,2,0.2728513
+graph-hot-inline,collector,handle clone/drop,2,0.2728513
+vm,tokio,other collector,1,0.0687758
+vm,main,other collector,1,16.6666667
+vm,collector,other runtime,1,0.0759878
+vm,collector,other code,1,0.0759878
+vm-borrow,main,cell and lock,1,8.3333333
+vm-borrow,main,other libc,1,8.3333333
+vm-borrow,collector,libc allocator,1,0.456621
+vm-send,main,other libc,1,20.0
+vm-send,collector,other code,1,0.4545455
+vm-send,collector,handle clone/drop,1,0.4545455
+vm-once,collector,handle clone/drop,1,0.1061571
+vm-once,main,libc copies,1,20.0
+vm-once,main,page management,1,20.0
+vm-once,collector,other module,1,0.1061571
+graph,tokio,other collector,1,0.0541419
+graph,collector,other module,1,0.0924214
+graph,collector,other code,1,0.0924214
+graph,main,libc copies,1,4.3478261
+graph,main,other libc,1,4.3478261
+graph-hot,tokio,libc copies,1,0.0509944
+graph-hot,tokio,once initialization/read,1,0.0509944
+graph-hot,main,handle clone/drop,1,4.3478261
+graph-hot,collector,other module,1,0.0888099
+graph-hot-inline,collector,other code,1,0.1364256
+hub,main,other collector,1,50.0
+hub,tokio,handle read,1,0.0436872
+hub,collector,other runtime,1,0.1287001
+hub,collector,other module,1,0.1287001
+hub,main,cell and lock,1,50.0
+hub-frozen,main,other collector,1,50.0
+hub-frozen,main,once initialization/read,1,50.0
+hub-frozen,tokio,other collector,1,0.0514668
+hub-frozen,collector,other runtime,1,0.1269036
+hub-frozen,collector,handle clone/drop,1,0.1269036
+hub-frozen,collector,other module,1,0.1269036

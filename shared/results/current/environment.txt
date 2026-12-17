@@ -1,0 +1,5 @@
+CPU 1-4 seed 19731 runs 11
+3d48fd9fe6f2a4f1214dd457ab471bd316ad4d213ddb4cede78167eec8b12a5c  lab/target/bin/shared
+7f77d8ee32e5569f4b53ba114fff630475677221d0540fdf157e1bd8098cc632  lab/target/bin/local
+a50271ea985e2a8ce5f37b5b5c71f736cb763bfd4d44b78c337b1271d0223342  lab/target/bin/upstream
+6514d94b5d561164b7e565a7ad27a42485266608aebd81c6624c2db40c0a5ee7  lab/target/bin/rss

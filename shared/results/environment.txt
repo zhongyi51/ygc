@@ -1,0 +1,41 @@
+Runtime and harness revision
+7abb2293880817b22a23617aee9c734c0e9f311e
+CPU sets 1-4 / 2
+Order seed 20261218, suites tokio share service isolation sync one scale pressure, reps 15 or 11
+2026-12-17 13:50:55 UTC
+6.18.64 x86_64
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      1
+Core(s) per socket:                      5
+Socket(s):                               1
+400000 100000
+17179869184
+rustc 1.89.0 (29483883e 2025-08-04)
+binary: rustc
+commit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2
+commit-date: 2025-08-04
+host: x86_64-unknown-linux-gnu
+release: 1.89.0
+LLVM version: 20.1.7
+cargo 1.89.0 (c24e10642 2025-06-23)
+Python 3.12.14
+cc (Debian 14.2.0-19) 14.2.0
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+go version go1.27.5 linux/amd64
+openjdk version "21.0.13" 2026-10-20
+OpenJDK Runtime Environment (build 21.0.13+9-1-deb13u2-Debian)
+OpenJDK 64-Bit Server VM (build 21.0.13+9-1-deb13u2-Debian, mixed mode, sharing)
+javac 21.0.13
+v24.22.3
+V8 13.6.233.17-node.63
+valgrind-3.24.0
+4f27eecdd7eab33086833a8ade82498710c97f5819f0adfd4d21367ed24420f0  lab/target/bin/Bench$Frame.class
+570121de19e5be2ab14f29c42a8784982e9934578dbf9f48dddd40d520cf0203  lab/target/bin/Bench$Node.class
+ac90fa6744b0d23f3f6afdc13cc3cdb360ae21deb658318fc5dda08583caefff  lab/target/bin/Bench.class
+780c8471dcf372313f7b220a6226c22ff85bb1d01ac13adc8d3391f02e8a0747  lab/target/bin/go
+7f77d8ee32e5569f4b53ba114fff630475677221d0540fdf157e1bd8098cc632  lab/target/bin/local
+6514d94b5d561164b7e565a7ad27a42485266608aebd81c6624c2db40c0a5ee7  lab/target/bin/rss
+f30b7c584fb8ec3e3b22c7e98225c79a512ac9ec0884dd83aaf3508f3796d0f6  lab/target/bin/shared
+a50271ea985e2a8ce5f37b5b5c71f736cb763bfd4d44b78c337b1271d0223342  lab/target/bin/upstream
+aa6ade2e4015a6676fb09e3eed9c6a0aec9b1883e0bd3df6782397ebc5fdaa67  lab/Cargo.lock
+33af142652816d8c9b8dfa56b2c73bb10a021aac5de9a0a053fd4fd8f0e3aec2  Cargo.lock

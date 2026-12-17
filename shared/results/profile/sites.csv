@@ -1,0 +1,1161 @@
+case,role,site,source,samples,pct_in_role
+hub-frozen,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,410,21.1013896
+hub,tokio,ygc_shared::cell::GcCell<T>::borrow,src/cell.rs:64,371,16.2079511
+hub-frozen,tokio,ygc_lab::work::hub::frozen_read,lab/src/work/hub.rs:85,296,15.234174
+graph-hot-inline,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,288,23.4718826
+hub-frozen,collector,core::ptr::drop_in_place<[ygc_shared::raw::Gc<ygc_lab::work::hub::Frozen>; 4]>,std/core/src/ptr/mod.rs:799,269,34.1370558
+graph-hot,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,254,12.9525752
+graph,tokio,ygc_lab::work::walk,lab/src/work.rs:136,252,13.6437466
+graph,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,237,12.8316188
+graph-hot,collector,core::ptr::drop_in_place<[ygc_shared::raw::Gc<ygc_lab::work::hub::List>]>,std/core/src/ptr/mod.rs:799,234,20.7815275
+hub,collector,core::ptr::drop_in_place<[ygc_shared::raw::Gc<ygc_lab::work::hub::List>]>,std/core/src/ptr/mod.rs:799,230,29.6010296
+vm,collector,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,229,17.4012158
+vm,tokio,ygc_shared::cell::GcCell<T>::borrow_mut,src/cell.rs:85,226,15.5433287
+graph,collector,core::ptr::drop_in_place<[ygc_shared::raw::Gc<ygc_lab::work::hub::List>]>,std/core/src/ptr/mod.rs:799,211,19.5009242
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk,lab/src/work/hub.rs:45,208,9.0869375
+hub-frozen,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,std/core/src/sync/atomic.rs:?,188,9.6757591
+vm,collector,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,182,13.8297872
+vm-once,tokio,std::sys::sync::once::futex::Once::call,std/std/src/sys/sync/once/futex.rs:153,182,13.7670197
+graph-hot,tokio,ygc_lab::work::walk,lab/src/work.rs:136,178,9.0770015
+hub,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,178,7.7763215
+hub,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,178,7.7763215
+vm,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,168,11.5543329
+vm-once,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,168,12.7080182
+graph,tokio,ygc_shared::raw::Record<T>::payload,src/raw.rs:86,163,8.8251218
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:4012 (discriminator 2),157,8.0061193
+graph,tokio,ygc_shared::cell::GcCell<T>::borrow,src/cell.rs:64,155,8.391987
+graph-hot,tokio,ygc_shared::raw::Record<T>::payload,src/raw.rs:86,155,7.9041305
+graph-hot,tokio,ygc_shared::cell::GcCell<T>::borrow,src/cell.rs:64,152,7.7511474
+graph-hot-inline,tokio,ygc_shared::cell::GcCell<T>::borrow,src/cell.rs:64,152,12.3879381
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4012 (discriminator 2),140,7.5798592
+hub-frozen,tokio,ygc_lab::work::hub::Hub<V>::step,lab/src/work/hub.rs:160,139,7.1538857
+hub,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:262,135,5.897772
+graph-hot-inline,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,127,10.3504482
+hub,tokio,ygc_shared::cell::GcCell<T>::borrow_mut,src/cell.rs:85,125,5.4609
+graph-hot,collector,ygc_shared::collector::Pass::link,src/collector.rs:138,124,11.0124334
+hub-frozen,collector,ygc_shared::collector::Pass::link,src/collector.rs:138,123,15.6091371
+graph-hot-inline,collector,core::ptr::drop_in_place<[ygc_shared::raw::Gc<ygc_lab::work::hub::Inline>; 4]>,std/core/src/ptr/mod.rs:799,121,16.5075034
+graph-hot,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,115,5.8643549
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk,lab/src/work/hub.rs:44,115,5.024028
+graph,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,112,6.0638874
+graph,collector,ygc_shared::collector::Pass::link,src/collector.rs:138,110,10.1663586
+graph-hot,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:177,110,5.609383
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:36,109,13.8149556
+vm,tokio,ygc_shared::cell::GcCell<T>::borrow,src/cell.rs:64,107,7.3590096
+vm,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,105,7.9787234
+vm-once,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,100,10.6157113
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:36,98,11.5294118
+hub-frozen,tokio,ygc_shared::cell::GcCell<T>::borrow_mut,src/cell.rs:85,96,4.9408132
+graph-hot-inline,tokio,ygc_lab::work::inline::walk,lab/src/work/inline.rs:22,94,7.6609617
+hub-frozen,tokio,ygc_lab::work::hub::Transfers::observe,lab/src/work/hub.rs:117,92,4.734946
+graph-hot,collector,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,90,7.9928952
+vm,tokio,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,88,6.0522696
+hub-frozen,tokio,std::sys::sync::once::futex::Once::call,std/std/src/sys/sync/once/futex.rs:153,88,4.5290787
+vm,collector,core::ptr::drop_in_place<ygc_lab::work::Frame>,std/core/src/ptr/mod.rs:799,87,6.6109422
+graph-hot-inline,collector,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,87,11.8690314
+vm-once,collector,core::ptr::drop_in_place<std::sync::once_lock::OnceLock<ygc_shared::raw::Gc<ygc_lab::work::once::Env>>>,std/core/src/ptr/mod.rs:799,86,9.1295117
+vm-once,tokio,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,85,6.429652
+graph,collector,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,85,7.8558226
+vm,collector,ygc_shared::raw::Record<T>::destroy,src/raw.rs:72,84,6.3829787
+graph-hot,collector,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,84,7.4600355
+graph-hot-inline,tokio,ygc_lab::work::inline::Compact::step,lab/src/work/inline.rs:64,84,6.8459658
+vm-once,collector,ygc_shared::raw::Record<T>::destroy,src/raw.rs:72,83,8.8110403
+vm,tokio,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,82,5.6396149
+graph-hot-inline,collector,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,80,10.9140518
+hub-frozen,tokio,<std::sys::sync::once::futex::CompletionGuard as core::ops::drop::Drop>::drop,std/std/src/sys/sync/once/futex.rs:60,80,4.1173443
+vm,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,79,5.4332875
+hub,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4643,79,10.1673102
+hub,collector,ygc_shared::collector::Pass::link,src/collector.rs:138,78,10.03861
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::back::{{closure}}::{{closure}},lab/src/work/hub.rs:54,77,3.3639144
+hub-frozen,collector,ygc_shared::raw::Record<T>::destroy,src/raw.rs:72,77,9.7715736
+graph,collector,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,75,6.9316081
+hub,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,74,3.2328528
+graph-hot-inline,collector,ygc_shared::collector::Pass::link,src/collector.rs:138,72,9.8226467
+graph-hot,collector,ygc_shared::raw::Gc<T>::index,src/raw.rs:242,69,6.1278863
+vm,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::Frame>>>>,std/core/src/ptr/mod.rs:799,67,4.607978
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:35,65,8.2382763
+graph,collector,ygc_shared::raw::Gc<T>::index,src/raw.rs:242,65,6.0073937
+vm-once,tokio,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,64,4.8411498
+vm-once,tokio,ygc_shared::runtime::publish::publish::{{closure}},src/runtime/publish.rs:208,62,4.6898638
+vm,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,61,4.1953232
+vm,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,61,4.6352584
+vm-once,tokio,<std::sys::sync::once::futex::CompletionGuard as core::ops::drop::Drop>::drop,std/std/src/sys/sync/once/futex.rs:60,61,4.6142209
+hub,tokio,ygc_lab::work::hub::Transfers::observe,lab/src/work/hub.rs:117,61,2.6649192
+hub,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<alloc::vec::Vec<ygc_shared::raw::Gc<ygc_lab::work::hub::List>>>>,std/core/src/ptr/mod.rs:799,61,2.6649192
+hub-frozen,tokio,"core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<core::option::Option<(u32,ygc_shared::raw::Gc<ygc_lab::work::hub::Frozen>)>>>",std/core/src/ptr/mod.rs:799,59,3.0365414
+vm,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,58,3.9889959
+graph-hot,tokio,ygc_shared::cell::GcCell<T>::new,src/cell.rs:44,56,2.8556859
+hub,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3425 (discriminator 2),56,2.4464832
+vm-once,collector,ygc_shared::collector::Heap::collect,src/collector.rs:378,55,5.8386412
+vm,collector,ygc_shared::collector::Heap::collect,src/collector.rs:378,54,4.1033435
+vm-send,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,53,6.2352941
+vm-once,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,53,4.0090772
+graph,collector,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,53,4.8983364
+graph-hot-inline,collector,ygc_shared::raw::Record<T>::destroy,src/raw.rs:72,53,7.2305593
+hub,tokio,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,53,2.3154216
+hub,collector,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,53,6.8211068
+graph,tokio,ygc_shared::cell::GcCell<T>::new,src/cell.rs:44,52,2.8153763
+graph-hot,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4643,52,4.6181172
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:35,51,6.0
+graph-hot,tokio,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,50,2.5497195
+vm-borrow,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:268,49,6.2103929
+graph-hot,collector,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,49,4.3516874
+graph,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,std/core/src/sync/atomic.rs:?,48,2.5988089
+graph,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4643,48,4.4362292
+hub,collector,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,48,6.1776062
+hub-frozen,tokio,ygc_lab::work::hub::Hub<V>::step,std/core/src/sync/atomic.rs:?,48,2.4704066
+vm-once,collector,<core::option::Option<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:159,47,4.9893843
+vm-borrow,tokio,ygc_shared::cell::GcCell<T>::borrow_mut,src/cell.rs:85,46,5.8301648
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:4012 (discriminator 18),46,2.345742
+vm,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,45,3.0949106
+vm,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,45,3.4194529
+graph-hot,tokio,ygc_shared::cell::GcCell<T>::borrow_mut,src/cell.rs:85,45,2.2947476
+graph-hot-inline,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<core::option::Option<[ygc_shared::raw::Gc<ygc_lab::work::inline::Row>; 4]>>>,std/core/src/ptr/mod.rs:799,45,3.6674817
+graph-hot-inline,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,std/core/src/sync/atomic.rs:?,45,3.6674817
+vm-once,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,44,4.670913
+graph-hot,tokio,ygc_lab::work::node,lab/src/work.rs:126,44,2.2437532
+graph-hot-inline,tokio,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,44,3.5859821
+hub-frozen,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,44,5.5837563
+vm-send,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:104,43,5.0588235
+graph-hot,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,std/core/src/sync/atomic.rs:?,43,2.1927588
+graph-hot-inline,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,43,5.8663029
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4012 (discriminator 18),42,2.2739578
+vm-send,tokio,ygc_shared::cell::GcCell<T>::borrow_mut,src/cell.rs:85,41,4.8235294
+graph,tokio,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,41,2.2198159
+vm-borrow,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:104,40,5.0697085
+vm-once,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,40,4.2462845
+graph-hot,tokio,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,40,2.0397756
+vm,collector,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,38,2.887538
+graph,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,38,3.5120148
+graph-hot-inline,tokio,ygc_shared::cell::GcCell<T>::borrow_mut,src/cell.rs:85,38,3.0969845
+vm-borrow,collector,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,37,16.8949772
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:?,36,4.2352941
+graph,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,36,1.9491067
+graph,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,36,3.3271719
+vm,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:104,35,2.4071527
+vm-send,collector,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,35,15.9090909
+vm-once,tokio,ygc_lab::work::once::Single::step,lab/src/work/once.rs:60,35,2.6475038
+hub,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3412 (discriminator 2),35,1.529052
+vm-borrow,collector,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,34,15.5251142
+graph,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,34,3.142329
+graph-hot,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,34,3.0195382
+graph-hot-inline,tokio,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,34,2.7709861
+graph-hot,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3425 (discriminator 2),33,1.6828149
+hub,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,std/core/src/sync/atomic.rs:?,33,1.4416776
+vm-once,tokio,ygc_lab::work::once::Single::step,lab/src/work/once.rs:58,32,2.4205749
+vm-once,collector,ygc_shared::collector::Pass::link,src/collector.rs:143,32,3.3970276
+hub,tokio,"core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<core::option::Option<(u32,ygc_shared::raw::Gc<ygc_lab::work::hub::List>)>>>",std/core/src/ptr/mod.rs:799,32,1.3979904
+vm-send,collector,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,31,14.0909091
+graph,tokio,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,31,1.6783974
+graph-hot,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:200,31,1.5808261
+graph-hot,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<alloc::vec::Vec<ygc_shared::raw::Gc<ygc_lab::work::Node>>>>,std/core/src/ptr/mod.rs:799,31,1.5808261
+vm-once,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,30,3.1847134
+graph,tokio,ygc_lab::work::node,lab/src/work.rs:126,30,1.6242555
+graph-hot,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,30,2.6642984
+graph-hot,collector,ygc_shared::collector::Pass::link,src/collector.rs:143,30,2.6642984
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4906,30,1.310616
+vm-once,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,29,2.193646
+vm-once,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,29,2.193646
+graph,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3412 (discriminator 2),29,1.5701137
+graph-hot-inline,tokio,ygc_lab::work::inline::Compact::step,lab/src/work/inline.rs:69,29,2.3634882
+graph-hot-inline,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,28,3.8199181
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4012 (discriminator 18),28,1.2232416
+vm,collector,<core::option::Option<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:159,27,2.0516717
+vm-send,tokio,ygc_lab::work::Lane::dispatch::{{closure}},lab/src/work.rs:395,27,3.1764706
+graph,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<alloc::vec::Vec<ygc_shared::raw::Gc<ygc_lab::work::Node>>>>,std/core/src/ptr/mod.rs:799,27,1.46183
+graph-hot,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,27,1.3768485
+vm,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:100,26,1.7881706
+vm-borrow,tokio,ygc_lab::work::call,lab/src/work.rs:59,26,3.2953105
+vm-once,collector,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,26,2.7600849
+graph,collector,ygc_shared::collector::Pass::link,src/collector.rs:143,26,2.4029575
+graph-hot,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3412 (discriminator 2),26,1.3258542
+graph-hot,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4623,26,2.3090586
+hub-frozen,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,26,1.3381369
+hub-frozen,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,26,3.2994924
+vm-once,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,25,2.6539278
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:?,24,3.0418251
+vm-once,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:364,24,2.5477707
+graph,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,24,1.2994044
+graph,tokio,ygc_shared::cell::GcCell<T>::borrow_mut,src/cell.rs:85,24,1.2994044
+hub-frozen,tokio,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,24,1.2352033
+vm-borrow,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:88,23,2.9150824
+vm-send,tokio,linux-vdso.so.1,unknown,23,2.7058824
+vm,collector,ygc_shared::raw::Owner::sample,src/raw.rs:122,22,1.6717325
+vm-once,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:100,22,1.6641452
+graph-hot-inline,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,22,1.792991
+hub,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,22,2.8314028
+vm-send,tokio,ygc_lab::work::call,lab/src/work.rs:62,21,2.4705882
+vm-send,tokio,ygc_shared::cell::GcCell<T>::borrow,src/cell.rs:64,21,2.4705882
+vm-send,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,21,9.5454545
+vm-once,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:123,21,1.5885023
+vm-once,collector,ygc_shared::collector::Heap::collect,src/collector.rs:372,21,2.2292994
+graph-hot-inline,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:267,21,1.7114914
+vm,tokio,std::thread::local::LocalKey<T>::try_with,std/std/src/thread/local.rs:316,20,1.3755158
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:56,20,2.5348542
+vm-borrow,tokio,ygc_shared::cell::GcCell<T>::borrow,src/cell.rs:64,20,2.5348542
+vm-once,tokio,ygc_lab::work::execute,lab/src/work.rs:35,20,1.5128593
+graph,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3425 (discriminator 2),20,1.082837
+graph,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:200,20,1.082837
+graph-hot-inline,collector,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,20,2.728513
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:35,19,1.30674
+vm,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,19,1.443769
+vm-send,tokio,ygc_lab::work::call,lab/src/work.rs:59,19,2.2352941
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4012 (discriminator 2),19,0.8300568
+hub,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,19,2.4453024
+hub-frozen,tokio,ygc_lab::work::hub::frozen_set,lab/src/work/hub.rs:81,19,0.9778693
+hub-frozen,collector,ygc_shared::collector::Heap::collect,src/collector.rs:378,19,2.4111675
+vm,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:200,18,1.2379642
+vm,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:208,18,1.3677812
+vm-send,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:88,18,2.1176471
+vm-once,tokio,linux-vdso.so.1,unknown,18,1.3615734
+graph,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4623,18,1.663586
+hub-frozen,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:267,18,0.9264025
+vm,tokio,ygc_lab::work::call,lab/src/work.rs:62,17,1.1691884
+vm-borrow,collector,ygc_shared::raw::Record<T>::destroy,src/raw.rs:72,17,7.7625571
+graph,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:182,17,0.9204115
+graph,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:177,17,0.9204115
+graph-hot,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:182,17,0.8669046
+graph-hot,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,17,0.8669046
+graph-hot-inline,collector,ygc_shared::collector::Pass::link,src/collector.rs:143,17,2.319236
+vm,tokio,std::thread::local::LocalKey<T>::try_with,std/std/src/thread/local.rs:310,16,1.1004127
+vm,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,16,1.2158055
+vm-borrow,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,16,2.0278834
+vm-once,tokio,ygc_lab::work::execute,lab/src/work.rs:36,16,1.2102874
+vm-once,collector,ygc_shared::collector::destroy,src/collector.rs:429,16,1.6985138
+vm-once,collector,ygc_shared::raw::Owner::sample,src/raw.rs:122,16,1.6985138
+graph,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,16,1.4787431
+graph-hot,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,16,1.4209591
+vm-borrow,tokio,linux-vdso.so.1,unknown,15,1.9011407
+vm-send,collector,core::ptr::drop_in_place<ygc_lab::work::Frame>,std/core/src/ptr/mod.rs:799,15,6.8181818
+vm-once,tokio,ygc_lab::work::once::Single::step,lab/src/work/once.rs:57,15,1.1346445
+graph-hot,tokio,unlink_chunk,./malloc/./malloc/malloc.c:1615,15,0.7649159
+graph-hot,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,15,0.7649159
+graph-hot-inline,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,15,2.0463847
+hub,collector,ygc_shared::raw::Gc<T>::index,src/raw.rs:242,15,1.9305019
+hub-frozen,tokio,ygc_lab::work::hub::Hub<V>::step,src/raw.rs:?,15,0.7720021
+hub-frozen,tokio,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::walk,lab/src/work/hub.rs:44,15,0.7720021
+hub-frozen,tokio,std::sys::sync::once::futex::Once::call,std/std/src/sys/sync/once/futex.rs:139,15,0.7720021
+hub-frozen,collector,<std::sync::once_lock::OnceLock<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:230,15,1.9035533
+vm,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:149,14,1.0638298
+vm,collector,ygc_shared::collector::Heap::collect,src/collector.rs:372,14,1.0638298
+vm,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:364,14,1.0638298
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:40,14,1.6470588
+vm-send,tokio,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,14,1.6470588
+vm-once,collector,ygc_shared::collector::Pass::link,src/collector.rs:138,14,1.4861996
+hub,tokio,__GI___lll_lock_wake_private,./nptl/./nptl/lowlevellock.c:58,14,0.6116208
+hub-frozen,tokio,ygc_lab::work::hub::Hub<V>::step,lab/src/work/hub.rs:156,14,0.7205353
+hub-frozen,tokio,ygc_shared::raw::Gc<T>::as_ptr,src/raw.rs:219,14,0.7205353
+hub-frozen,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,14,1.7766497
+hub-frozen,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,14,1.7766497
+vm,collector,ygc_shared::collector::Pass::link,src/collector.rs:138,13,0.9878419
+vm,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:61,13,0.9878419
+vm-borrow,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,13,1.6476553
+vm-borrow,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,13,5.9360731
+vm-borrow,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,13,5.9360731
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:56,13,1.5294118
+vm-send,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:216,13,1.5294118
+vm-once,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:120,13,0.9833585
+vm-once,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:149,13,1.3800425
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4004 (discriminator 1),13,0.7038441
+graph,collector,ygc_shared::collector::Pass::shade,src/collector.rs:160,13,1.2014787
+graph,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4906,13,0.7038441
+graph-hot,collector,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,13,1.1545293
+hub,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4623,13,1.6731017
+hub-frozen,tokio,std::sync::poison::once::Once::call_once_force::{{closure}},std/std/src/sync/poison/once.rs:214,13,0.6690685
+hub-frozen,collector,ygc_shared::collector::Pass::link,src/collector.rs:143,13,1.6497462
+vm-borrow,tokio,ygc_lab::work::call,lab/src/work.rs:62,12,1.5209125
+vm-borrow,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:233,12,1.5209125
+vm-borrow,collector,core::ptr::drop_in_place<ygc_lab::work::Frame>,std/core/src/ptr/mod.rs:799,12,5.4794521
+vm-send,collector,ygc_shared::collector::Heap::collect,src/collector.rs:375,12,5.4545455
+vm-once,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<alloc::vec::Vec<ygc_shared::pool::Page>>>,std/core/src/ptr/mod.rs:799,12,0.9077156
+vm-once,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:124,12,0.9077156
+vm-once,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:171,12,0.9077156
+vm-once,collector,ygc_shared::collector::Heap::collect,src/collector.rs:389,12,1.2738854
+vm-once,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:77,12,1.2738854
+graph,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:267,12,0.6497022
+graph-hot,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,12,1.0657194
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4931,12,0.5242464
+hub,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:267,12,0.5242464
+vm,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,11,0.8358663
+vm,collector,core::ptr::drop_in_place<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::Frame>>>,std/core/src/ptr/mod.rs:799,11,0.8358663
+vm,collector,ygc_shared::collector::Heap::collect,src/collector.rs:389,11,0.8358663
+vm,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:79,11,0.8358663
+vm,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:123,11,0.7565337
+vm-borrow,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::Frame>>>>,std/core/src/ptr/mod.rs:799,11,1.3941698
+vm-borrow,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:216,11,1.3941698
+vm-borrow,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,11,1.3941698
+vm-send,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,11,1.2941176
+vm-send,tokio,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,11,1.2941176
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:45,11,1.2941176
+vm-once,tokio,ygc_shared::runtime::publish::LEASE::{{constant}}::{{closure}},std/std/src/sys/thread_local/native/mod.rs:94,11,0.8320726
+vm-once,tokio,std::sys::sync::once::futex::Once::call,std/std/src/sys/sync/once/futex.rs:203,11,0.8320726
+vm-once,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:79,11,1.1677282
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:3987 (discriminator 2),11,0.5955604
+graph,collector,<alloc::vec::Vec<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:131,11,1.0166359
+graph-hot,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:267,11,0.5609383
+graph-hot,collector,ygc_shared::collector::Pass::link,src/collector.rs:144,11,0.9769094
+graph-hot-inline,tokio,ygc_lab::work::inline::walk,lab/src/work/inline.rs:26,11,0.8964955
+graph-hot-inline,collector,ygc_shared::raw::Gc<T>::index,src/raw.rs:242,11,1.5006821
+graph-hot-inline,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,11,1.5006821
+hub,tokio,unlink_chunk,./malloc/./malloc/malloc.c:1615,11,0.4805592
+hub,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,11,0.4805592
+hub,collector,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,11,1.4157014
+hub-frozen,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:123,11,0.5661348
+hub-frozen,collector,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,11,1.3959391
+hub-frozen,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:149,11,1.3959391
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:?,10,0.6877579
+vm,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:124,10,0.6877579
+vm,collector,ygc_shared::collector::Pass::link,src/collector.rs:142,10,0.7598784
+vm,collector,ygc_shared::collector::destroy,src/collector.rs:429,10,0.7598784
+vm,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:185,10,0.7598784
+vm,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:?,10,0.7598784
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:32,10,1.2674271
+vm-send,tokio,ygc_shared::runtime::Runtime::global,src/runtime.rs:198,10,1.1764706
+vm-send,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:86,10,1.1764706
+vm-once,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:211,10,0.7564297
+vm-once,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:200,10,0.7564297
+vm-once,tokio,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3947,10,0.7564297
+vm-once,tokio,ygc_lab::work::once::Env::eval,lab/src/work/once.rs:17,10,0.7564297
+vm-once,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:365,10,1.0615711
+vm-once,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:204,10,1.0615711
+graph,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4931,10,0.5414185
+graph,tokio,sysmalloc,./malloc/./malloc/malloc.c:2938,10,0.5414185
+graph,collector,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,10,0.9242144
+graph,collector,core::ptr::drop_in_place<alloc::vec::Vec<ygc_shared::raw::Gc<ygc_lab::work::hub::List>>>,std/core/src/ptr/mod.rs:799,10,0.9242144
+graph-hot,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4906,10,0.5099439
+graph-hot,collector,ygc_shared::collector::Heap::collect,src/collector.rs:378,10,0.8880995
+graph-hot-inline,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:364,10,1.3642565
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk::{{closure}},lab/src/work/hub.rs:50,10,0.436872
+hub-frozen,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:261,10,0.514668
+hub-frozen,tokio,ygc_shared::runtime::ACTIVITY::{{constant}}::{{closure}},std/std/src/sys/thread_local/native/mod.rs:73,10,0.514668
+hub-frozen,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:364,10,1.2690355
+hub-frozen,collector,ygc_shared::collector::Pass::link,src/collector.rs:144,10,1.2690355
+vm,tokio,ygc_shared::runtime::publish::publish::{{closure}},src/runtime/publish.rs:208,9,0.6189821
+vm,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<ygc_shared::runtime::publish::Buffer>>,std/core/src/ptr/mod.rs:799,9,0.6189821
+vm,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:171,9,0.6189821
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:36,9,0.6189821
+vm,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:216,9,0.6189821
+vm,tokio,std::sys::sync::mutex::futex::Mutex::spin,std/std/src/sys/sync/mutex/futex.rs:77,9,0.6189821
+vm,tokio,ygc_lab::work::call,lab/src/work.rs:59,9,0.6189821
+vm,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:174,9,0.6189821
+vm,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,9,0.6838906
+vm,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:209,9,0.6838906
+vm-borrow,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:?,9,1.1406844
+vm-send,tokio,core::ptr::drop_in_place<ygc_shared::cell::guard::GcCellRefMut<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::Frame>>>>,std/core/src/ptr/mod.rs:799,9,1.0588235
+vm-send,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,9,4.0909091
+vm-send,collector,ygc_shared::raw::Record<T>::destroy,src/raw.rs:72,9,4.0909091
+vm-once,tokio,std::thread::local::LocalKey<T>::try_with,std/std/src/thread/local.rs:316,9,0.6807867
+vm-once,tokio,ygc_lab::work::once::Env::eval,lab/src/work/once.rs:14,9,0.6807867
+vm-once,tokio,ygc_lab::work::execute,lab/src/work.rs:41,9,0.6807867
+vm-once,collector,ygc_shared::raw::Owner::bytes,src/raw.rs:111,9,0.955414
+vm-once,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:61,9,0.955414
+vm-once,collector,ygc_shared::collector::Heap::collect,src/collector.rs:373,9,0.955414
+vm-once,collector,<std::sync::once_lock::OnceLock<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:230,9,0.955414
+graph,tokio,unlink_chunk,./malloc/./malloc/malloc.c:1615,9,0.4872767
+graph,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:134,9,0.831793
+graph,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,9,0.4872767
+graph,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,9,0.831793
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:3987 (discriminator 2),9,0.4589495
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:4138 (discriminator 1),9,0.4589495
+graph-hot,collector,core::ptr::drop_in_place<alloc::vec::Vec<ygc_shared::raw::Gc<ygc_lab::work::hub::List>>>,std/core/src/ptr/mod.rs:799,9,0.7992895
+graph-hot-inline,collector,ygc_shared::collector::Heap::collect,src/collector.rs:375,9,1.2278308
+graph-hot-inline,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,9,1.2278308
+hub,tokio,unlink_chunk,./malloc/./malloc/malloc.c:1618 (discriminator 1),9,0.3931848
+hub,tokio,syscall,./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38,9,0.3931848
+hub,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:123,9,0.3931848
+hub,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,9,1.1583012
+hub,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:79,9,1.1583012
+hub-frozen,tokio,ygc_shared::runtime::publish::publish::{{closure}},src/runtime/publish.rs:203,9,0.4632012
+vm,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:100,8,0.5502063
+vm,tokio,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3947,8,0.5502063
+vm,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:154,8,0.5502063
+vm,collector,ygc_shared::collector::Pass::link,src/collector.rs:143,8,0.6079027
+vm,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:365,8,0.6079027
+vm,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:204,8,0.6079027
+vm,collector,ygc_shared::raw::Owner::bytes,src/raw.rs:111,8,0.6079027
+vm,collector,ygc_shared::collector::Pass::link,src/collector.rs:144,8,0.6079027
+vm,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:198,8,0.6079027
+vm,collector,ygc_shared::collector::Heap::collect,src/collector.rs:373,8,0.6079027
+vm-borrow,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:108,8,1.0139417
+vm-borrow,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:100,8,1.0139417
+vm-borrow,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:109,8,1.0139417
+vm-borrow,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,8,3.652968
+vm-borrow,main,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,8,66.6666667
+vm-borrow,tokio,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,8,1.0139417
+vm-borrow,collector,ygc_shared::raw::Owner::sample,src/raw.rs:123,8,3.652968
+vm-send,tokio,tokio::runtime::task::state::State::fetch_update_action,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:528,8,0.9411765
+vm-send,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:234,8,0.9411765
+vm-send,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:301,8,0.9411765
+vm-send,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,8,0.9411765
+vm-send,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,8,0.9411765
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:32,8,0.9411765
+vm-once,tokio,ygc_shared::runtime::Runtime::global,src/runtime.rs:198,8,0.6051437
+vm-once,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:216,8,0.6051437
+vm-once,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:151,8,0.6051437
+vm-once,tokio,std::sys::sync::once::futex::Once::call,std/std/src/sys/sync/once/futex.rs:139,8,0.6051437
+vm-once,collector,ygc_shared::raw::Owner::set_index,src/raw.rs:116,8,0.8492569
+vm-once,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,8,0.8492569
+vm-once,collector,ygc_shared::collector::Pass::link,src/collector.rs:139,8,0.8492569
+vm-once,collector,ygc_shared::collector::Pass::link,src/collector.rs:142,8,0.8492569
+vm-once,collector,ygc_shared::collector::Pass::link,src/collector.rs:144,8,0.8492569
+vm-once,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:74,8,0.8492569
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4067,8,0.4331348
+graph,tokio,ygc_lab::work::walk,lab/src/work.rs:140,8,0.4331348
+graph,tokio,tcache_put,./malloc/./malloc/malloc.c:3165,8,0.4331348
+graph,collector,ygc_shared::collector::Heap::collect,src/collector.rs:372,8,0.7393715
+graph,collector,ygc_shared::collector::Pass::shade,src/collector.rs:161,8,0.7393715
+graph,collector,ygc_shared::collector::Heap::collect,src/collector.rs:378,8,0.7393715
+graph,tokio,ygc_lab::work::Graph::step,src/raw.rs:?,8,0.4331348
+graph-hot,tokio,ygc_lab::work::walk,lab/src/work.rs:140,8,0.4079551
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:4004 (discriminator 1),8,0.4079551
+graph-hot,tokio,ygc_lab::work::Graph::step,src/raw.rs:?,8,0.4079551
+graph-hot,collector,malloc_consolidate,./malloc/./malloc/malloc.c:4906,8,0.7104796
+graph-hot,collector,malloc_consolidate,./malloc/./malloc/malloc.c:4931,8,0.7104796
+graph-hot,collector,ygc_shared::raw::Owner::trace,src/raw.rs:139,8,0.7104796
+graph-hot,tokio,tcache_put,./malloc/./malloc/malloc.c:3165,8,0.4079551
+graph-hot-inline,tokio,ygc_lab::work::inline::walk,lab/src/work/inline.rs:28,8,0.6519967
+graph-hot-inline,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:100,8,0.6519967
+graph-hot-inline,tokio,ygc_lab::work::inline::walk,lab/src/work/inline.rs:20,8,0.6519967
+graph-hot-inline,collector,ygc_shared::collector::Pass::shade,src/collector.rs:160,8,1.0914052
+graph-hot-inline,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:134,8,1.0914052
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect,lab/src/work/hub.rs:42,8,0.3494976
+hub,tokio,ygc_shared::cell::guard::GcCellRef<T>::new,src/cell/guard.rs:49,8,0.3494976
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::walk::{{closure}},lab/src/work/hub.rs:48,8,0.3494976
+hub,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,8,1.029601
+hub,collector,_int_free,./malloc/./malloc/malloc.c:4690,8,1.029601
+hub,collector,ygc_shared::collector::Heap::collect,src/collector.rs:378,8,1.029601
+vm,tokio,ygc_shared::runtime::publish::publish::{{closure}},src/runtime/publish.rs:204,7,0.4814305
+vm,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:301,7,0.4814305
+vm,tokio,linux-vdso.so.1,unknown,7,0.4814305
+vm,collector,ygc_shared::raw::Owner::set_index,src/raw.rs:116,7,0.5319149
+vm,collector,ygc_shared::collector::Heap::collect,src/collector.rs:375,7,0.5319149
+vm-borrow,tokio,ygc_shared::runtime::Runtime::global,src/runtime.rs:198,7,0.887199
+vm-borrow,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,7,0.887199
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:40,7,0.887199
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:41,7,0.8235294
+vm-send,tokio,tokio::sync::mpsc::list::Tx<T>::find_block,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/sync/mpsc/list.rs:191,7,0.8235294
+vm-once,tokio,ygc_lab::work::execute,lab/src/work.rs:?,7,0.5295008
+vm-once,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:150,7,0.7430998
+vm-once,tokio,ygc_shared::runtime::publish::Shard::pending,src/runtime/publish.rs:110,7,0.5295008
+vm-once,collector,ygc_shared::collector::Heap::collect,src/collector.rs:375,7,0.7430998
+vm-once,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,7,0.7430998
+graph,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4912,7,0.378993
+graph-hot,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:262,7,0.3569607
+graph-hot,tokio,ygc_lab::work::walk,lab/src/work.rs:141,7,0.3569607
+graph-hot,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4931,7,0.3569607
+graph-hot,tokio,ygc_shared::collector::record_write,src/collector.rs:102,7,0.3569607
+graph-hot,collector,ygc_shared::collector::Heap::collect,src/collector.rs:375,7,0.6216696
+graph-hot,collector,ygc_shared::collector::Pass::shade,src/collector.rs:161,7,0.6216696
+graph-hot-inline,tokio,ygc_shared::cell::GcCell<T>::new,src/cell.rs:44,7,0.5704971
+graph-hot-inline,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<alloc::vec::Vec<ygc_shared::pool::Page>>>,std/core/src/ptr/mod.rs:799,7,0.5704971
+graph-hot-inline,collector,ygc_shared::collector::Pass::shade,src/collector.rs:161,7,0.9549795
+hub,tokio,ygc_lab::work::hub::Hub<V>::step,lab/src/work/hub.rs:156,7,0.3058104
+hub,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:100,7,0.3058104
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4912,7,0.3058104
+hub,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3437,7,0.9009009
+hub,collector,<alloc::vec::Vec<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:131,7,0.9009009
+hub,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,7,0.9009009
+hub-frozen,collector,ygc_shared::collector::Pass::roots,src/collector.rs:254,7,0.8883249
+hub-frozen,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,7,0.8883249
+hub-frozen,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,7,0.8883249
+hub-frozen,tokio,std::sync::poison::once::Once::call_once_force,std/std/src/sync/poison/once.rs:214,7,0.3602676
+vm,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:120,6,0.4126547
+vm,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:187,6,0.4559271
+vm,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:150,6,0.4559271
+vm,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:163,6,0.4559271
+vm-borrow,tokio,ygc_lab::work::next,lab/src/work.rs:18,6,0.7604563
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:41,6,0.7604563
+vm-borrow,collector,ygc_shared::collector::Heap::collect,src/collector.rs:375,6,2.739726
+vm-borrow,tokio,sysmalloc,./malloc/./malloc/malloc.c:2938,6,0.7604563
+vm-send,tokio,tokio::runtime::task::state::State::ref_inc,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:494,6,0.7058824
+vm-send,tokio,core::sync::atomic::atomic_add,std/core/src/sync/atomic.rs:3984,6,0.7058824
+vm-send,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:109,6,0.7058824
+vm-send,tokio,core::ptr::drop_in_place<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::Frame>>>,std/core/src/ptr/mod.rs:799,6,0.7058824
+vm-send,tokio,ygc_lab::work::evaluate::{{closure}},lab/src/work.rs:407,6,0.7058824
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:44,6,0.7058824
+vm-send,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,6,0.7058824
+vm-send,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:108,6,0.7058824
+vm-send,collector,ygc_shared::raw::Owner::added,src/raw.rs:134,6,2.7272727
+vm-send,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,6,2.7272727
+vm-once,tokio,ygc_shared::runtime::publish::publish::{{closure}},src/runtime/publish.rs:204,6,0.4538578
+vm-once,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:221,6,0.4538578
+vm-once,tokio,std::sys::sync::mutex::futex::Mutex::spin,std/std/src/sys/sync/mutex/futex.rs:77,6,0.4538578
+vm-once,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:146,6,0.4538578
+vm-once,collector,ygc_shared::raw::Owner::trace,src/raw.rs:142,6,0.6369427
+vm-once,collector,core::ptr::drop_in_place<ygc_lab::work::once::Env>,std/core/src/ptr/mod.rs:799,6,0.6369427
+vm-once,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:187,6,0.6369427
+vm-once,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:185,6,0.6369427
+vm-once,collector,ygc_shared::collector::Pass::sample,src/collector.rs:178,6,0.6369427
+graph,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:100,6,0.3248511
+graph,tokio,ygc_lab::work::walk,lab/src/work.rs:141,6,0.3248511
+graph,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:173,6,0.3248511
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4143 (discriminator 1),6,0.3248511
+graph,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:262,6,0.3248511
+graph,tokio,ygc_shared::raw::Gc<T>::as_ptr,src/raw.rs:219,6,0.3248511
+graph,collector,ygc_shared::collector::Heap::collect,src/collector.rs:377,6,0.5545287
+graph,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:182,6,0.5545287
+graph,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:137,6,0.5545287
+graph,collector,ygc_shared::raw::Owner::sample,src/raw.rs:122,6,0.5545287
+graph,collector,malloc_consolidate,./malloc/./malloc/malloc.c:4931,6,0.5545287
+graph-hot,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3385,6,0.3059663
+graph-hot,collector,ygc_shared::collector::Pass::link,src/collector.rs:142,6,0.5328597
+graph-hot,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,6,0.5328597
+graph-hot,collector,ygc_shared::raw::Owner::sample,src/raw.rs:122,6,0.5328597
+graph-hot,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:61,6,0.5328597
+graph-hot,tokio,tcache_try_malloc,./malloc/./malloc/malloc.c:3361,6,0.3059663
+graph-hot,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:137,6,0.5328597
+graph-hot,collector,ygc_shared::collector::Pass::shade,src/collector.rs:160,6,0.5328597
+graph-hot-inline,tokio,ygc_shared::collector::record_write,src/collector.rs:102,6,0.4889976
+graph-hot-inline,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:61,6,0.8185539
+graph-hot-inline,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:185,6,0.8185539
+graph-hot-inline,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:120,6,0.4889976
+graph-hot-inline,tokio,std::sys::sync::mutex::futex::Mutex::spin,std/std/src/sys/sync/mutex/futex.rs:77,6,0.4889976
+graph-hot-inline,collector,ygc_shared::collector::Heap::collect,src/collector.rs:378,6,0.8185539
+hub,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:264,6,0.2621232
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4431,6,0.2621232
+hub,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4640,6,0.7722008
+hub,collector,ygc_shared::collector::Heap::collect,src/collector.rs:372,6,0.7722008
+hub-frozen,tokio,linux-vdso.so.1,unknown,6,0.3088008
+hub-frozen,tokio,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::blank,lab/src/work/hub.rs:31,6,0.3088008
+hub-frozen,tokio,std::sys::sync::once::futex::Once::call,std/std/src/sys/sync/once/futex.rs:203,6,0.3088008
+hub-frozen,tokio,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::blank,lab/src/work/hub.rs:36,6,0.3088008
+hub-frozen,collector,ygc_shared::pool::Recycle::retire,src/raw.rs:74,6,0.7614213
+vm,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<alloc::vec::Vec<ygc_shared::pool::Page>>>,std/core/src/ptr/mod.rs:799,5,0.343879
+vm,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:109,5,0.343879
+vm,collector,ygc_shared::pool::Recycle::retire,src/raw.rs:74,5,0.3799392
+vm,collector,ygc_shared::raw::Owner::trace,src/raw.rs:139,5,0.3799392
+vm,collector,ygc_shared::collector::Pass::roots,src/collector.rs:254,5,0.3799392
+vm,collector,ygc_shared::collector::Pass::sample,src/collector.rs:178,5,0.3799392
+vm,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:221,5,0.343879
+vm-borrow,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:301,5,0.6337136
+vm-borrow,tokio,core::ptr::drop_in_place<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::Frame>>>,std/core/src/ptr/mod.rs:799,5,0.6337136
+vm-borrow,tokio,ygc_shared::runtime::publish::Shard::pending,src/runtime/publish.rs:110,5,0.6337136
+vm-borrow,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:234,5,0.6337136
+vm-borrow,collector,core::ptr::drop_in_place<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::Frame>>>,std/core/src/ptr/mod.rs:799,5,2.283105
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:43,5,0.6337136
+vm-borrow,tokio,tokio::runtime::task::state::State::fetch_update_action,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:528,5,0.6337136
+vm-borrow,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:61,5,2.283105
+vm-send,tokio,ygc_lab::work::Lane::dispatch::{{closure}},lab/src/work.rs:396,5,0.5882353
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:42,5,0.5882353
+vm-send,tokio,sysmalloc,./malloc/./malloc/malloc.c:2938,5,0.5882353
+vm-send,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,5,2.2727273
+vm-send,collector,ygc_shared::collector::Heap::collect,src/collector.rs:378,5,2.2727273
+vm-once,tokio,tokio::sync::oneshot::State::is_complete,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/sync/oneshot.rs:1513,5,0.3782148
+vm-once,tokio,std::sync::poison::once::Once::call_once_force,std/std/src/sync/poison/once.rs:214,5,0.3782148
+vm-once,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:234,5,0.3782148
+vm-once,tokio,core::ptr::drop_in_place<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::once::Env>>>,std/core/src/ptr/mod.rs:799,5,0.3782148
+vm-once,tokio,std::thread::local::LocalKey<T>::try_with,std/std/src/thread/local.rs:310,5,0.3782148
+vm-once,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:264,5,0.3782148
+vm-once,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:?,5,0.3782148
+vm-once,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:198,5,0.5307856
+vm-once,collector,ygc_shared::collector::Trial::limit,src/collector.rs:120,5,0.5307856
+vm-once,tokio,ygc_lab::work::execute,lab/src/work.rs:40,5,0.3782148
+vm-once,tokio,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3948,5,0.3782148
+vm-once,tokio,std::sync::poison::once::Once::call_once_force,std/std/src/sync/poison/once.rs:213,5,0.3782148
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:3987 (discriminator 18),5,0.2707093
+graph,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:364,5,0.4621072
+graph,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:185,5,0.4621072
+graph,collector,ygc_shared::collector::Heap::collect,src/collector.rs:375,5,0.4621072
+graph,tokio,ygc_lab::work::walk,lab/src/work.rs:134,5,0.2707093
+graph,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:124,5,0.2707093
+graph,collector,_int_free,./malloc/./malloc/malloc.c:4699,5,0.4621072
+graph,tokio,unlink_chunk,./malloc/./malloc/malloc.c:1618 (discriminator 1),5,0.2707093
+graph-hot,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:174,5,0.254972
+graph-hot,tokio,ygc_shared::cell::guard::GcCellRef<T>::new,src/cell/guard.rs:49,5,0.254972
+graph-hot,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:120,5,0.254972
+graph-hot,collector,<alloc::vec::Vec<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:131,5,0.4440497
+graph-hot,collector,_int_free,./malloc/./malloc/malloc.c:4690,5,0.4440497
+graph-hot,tokio,ygc_lab::work::walk,lab/src/work.rs:134,5,0.254972
+graph-hot,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:134,5,0.4440497
+graph-hot,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:79,5,0.4440497
+graph-hot,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:175,5,0.254972
+graph-hot,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:364,5,0.4440497
+graph-hot-inline,tokio,ygc_shared::runtime::publish::LEASE::{{constant}}::{{closure}},std/std/src/sys/thread_local/native/mod.rs:94,5,0.407498
+graph-hot-inline,tokio,ygc_lab::work::inline::walk,lab/src/work/inline.rs:?,5,0.407498
+graph-hot-inline,tokio,ygc_shared::collector::invalidate,src/collector.rs:91,5,0.407498
+graph-hot-inline,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:125,5,0.407498
+graph-hot-inline,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:204,5,0.6821282
+graph-hot-inline,tokio,linux-vdso.so.1,unknown,5,0.407498
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:3987 (discriminator 2),5,0.218436
+hub,tokio,_mid_memalign,./malloc/./malloc/malloc.c:3733 (discriminator 2),5,0.218436
+hub,tokio,linux-vdso.so.1,unknown,5,0.218436
+hub,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:61,5,0.6435006
+hub,tokio,sysmalloc,./malloc/./malloc/malloc.c:2938,5,0.218436
+hub,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:364,5,0.6435006
+hub-frozen,tokio,_mid_memalign,./malloc/./malloc/malloc.c:3733 (discriminator 2),5,0.257334
+hub-frozen,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:?,5,0.257334
+hub-frozen,tokio,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3947,5,0.257334
+hub-frozen,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:120,5,0.257334
+hub-frozen,tokio,ygc_lab::work::Lane::run,std/core/src/iter/range.rs:?,5,0.257334
+hub-frozen,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:154,5,0.257334
+hub-frozen,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:150,5,0.6345178
+hub-frozen,collector,ygc_shared::raw::Owner::set_index,src/raw.rs:116,5,0.6345178
+hub-frozen,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:79,5,0.6345178
+hub-frozen,collector,core::ptr::drop_in_place<std::sync::once_lock::OnceLock<[ygc_shared::raw::Gc<ygc_lab::work::hub::Frozen>; 4]>>,std/core/src/ptr/mod.rs:799,5,0.6345178
+hub-frozen,tokio,core::option::Option<T>::unwrap,std/core/src/option.rs:1003,5,0.257334
+hub-frozen,collector,ygc_shared::raw::Owner::sample,src/raw.rs:122,5,0.6345178
+vm,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:149,4,0.2751032
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:41,4,0.2751032
+vm,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:202,4,0.2751032
+vm,tokio,ygc_lab::work::next,lab/src/work.rs:18,4,0.2751032
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:40,4,0.2751032
+vm,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:233,4,0.2751032
+vm,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:108,4,0.2751032
+vm,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:199,4,0.2751032
+vm,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:102,4,0.2751032
+vm,collector,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,4,0.3039514
+vm,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:231,4,0.2751032
+vm-borrow,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:86,4,0.5069708
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:42,4,0.5069708
+vm-borrow,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:202,4,0.5069708
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:52,4,0.5069708
+vm-borrow,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:123,4,0.5069708
+vm-borrow,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:200,4,0.5069708
+vm-borrow,collector,ygc_shared::collector::Heap::collect,src/collector.rs:372,4,1.826484
+vm-borrow,tokio,tokio::runtime::task::raw::RawTask::poll,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/raw.rs:267,4,0.5069708
+vm-borrow,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:236,4,0.5069708
+vm-borrow,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:184,4,1.826484
+vm-send,tokio,ygc_lab::work::evaluate::{{closure}},lab/src/work.rs:406,4,0.4705882
+vm-send,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:87,4,0.4705882
+vm-send,tokio,ygc_lab::work::evaluate::{{closure}},lab/src/work.rs:404,4,0.4705882
+vm-send,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,4,1.8181818
+vm-send,collector,<core::option::Option<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:159,4,1.8181818
+vm-send,tokio,tokio::runtime::scheduler::multi_thread::queue::unpack,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/queue.rs:589,4,0.4705882
+vm-send,tokio,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3948,4,0.4705882
+vm-send,tokio,ygc_lab::work::execute,lab/src/work.rs:52,4,0.4705882
+vm-send,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:?,4,0.4705882
+vm-send,tokio,tokio::runtime::scheduler::multi_thread::idle::Idle::notify_should_wakeup,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/idle.rs:162,4,0.4705882
+vm-send,tokio,ygc_lab::work::next,lab/src/work.rs:18,4,0.4705882
+vm-send,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:267,4,0.4705882
+vm-send,collector,core::ptr::drop_in_place<core::option::Option<ygc_shared::raw::Gc<ygc_lab::work::Frame>>>,std/core/src/ptr/mod.rs:799,4,1.8181818
+vm-once,tokio,ygc_lab::work::Lane::run,lab/src/work/once.rs:?,4,0.3025719
+vm-once,tokio,tokio::runtime::task::raw::RawTask::poll,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/raw.rs:267,4,0.3025719
+vm-once,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<ygc_shared::runtime::publish::Buffer>>,std/core/src/ptr/mod.rs:799,4,0.3025719
+vm-once,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:199,4,0.3025719
+vm-once,collector,ygc_shared::collector::Pass::roots,src/collector.rs:254,4,0.4246285
+vm-once,tokio,std::sys::sync::once::futex::Once::call,std/core/src/sync/atomic.rs:?,4,0.3025719
+vm-once,tokio,ygc_lab::work::execute,lab/src/work.rs:45,4,0.3025719
+graph,tokio,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3947,4,0.2165674
+graph,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:120,4,0.2165674
+graph,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:313,4,0.2165674
+graph,tokio,ygc_lab::work::walk,lab/src/work.rs:?,4,0.2165674
+graph,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4679,4,0.3696858
+graph,collector,malloc_consolidate,./malloc/./malloc/malloc.c:4906,4,0.3696858
+graph,collector,ygc_shared::raw::Record<T>::destroy,src/raw.rs:68,4,0.3696858
+graph-hot,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:264,4,0.2039776
+graph-hot,tokio,ygc_lab::work::Graph::step,std/std/src/sys/sync/rwlock/futex.rs:?,4,0.2039776
+graph-hot,tokio,linux-vdso.so.1,unknown,4,0.2039776
+graph-hot,tokio,ygc_lab::work::walk,lab/src/work.rs:?,4,0.2039776
+graph-hot,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:131,4,0.3552398
+graph-hot,collector,malloc_consolidate,./malloc/./malloc/malloc.c:4912,4,0.3552398
+graph-hot,main,core::ptr::drop_in_place<[ygc_shared::raw::Gc<ygc_lab::work::hub::List>]>,std/core/src/ptr/mod.rs:799,4,17.3913043
+graph-hot,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:100,4,0.2039776
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:4143 (discriminator 1),4,0.2039776
+graph-hot,collector,ygc_shared::raw::Owner::bytes,src/raw.rs:111,4,0.3552398
+graph-hot,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:208,4,0.3552398
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:3987 (discriminator 18),4,0.2039776
+graph-hot,collector,tcache_free,./malloc/./malloc/malloc.c:3252,4,0.3552398
+graph-hot-inline,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:124,4,0.3259984
+graph-hot-inline,tokio,ygc_shared::raw::Record<T>::payload,src/raw.rs:86,4,0.3259984
+graph-hot-inline,collector,core::ptr::drop_in_place<core::option::Option<[ygc_shared::raw::Gc<ygc_lab::work::hub::Inline>; 4]>>,std/core/src/ptr/mod.rs:799,4,0.5457026
+graph-hot-inline,collector,ygc_shared::collector::Pass::link,src/collector.rs:142,4,0.5457026
+graph-hot-inline,collector,ygc_shared::collector::Pass::link,src/collector.rs:144,4,0.5457026
+graph-hot-inline,tokio,ygc_shared::runtime::publish::Shard::rollover,src/runtime/publish.rs:132,4,0.3259984
+graph-hot-inline,tokio,ygc_lab::work::inline::Compact::step,src/raw.rs:?,4,0.3259984
+graph-hot-inline,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,4,0.3259984
+graph-hot-inline,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:74,4,0.5457026
+graph-hot-inline,collector,ygc_shared::raw::Owner::sample,src/raw.rs:122,4,0.5457026
+graph-hot-inline,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,4,0.5457026
+graph-hot-inline,tokio,ygc_lab::work::inline::make,lab/src/work/inline.rs:13,4,0.3259984
+hub,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,4,0.1747488
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4289,4,0.1747488
+hub,tokio,futex_wait,./nptl/../sysdeps/nptl/futex-internal.h:146 (discriminator 1),4,0.1747488
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4135 (discriminator 1),4,0.1747488
+hub,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:261,4,0.1747488
+hub,tokio,tcache_put,./malloc/./malloc/malloc.c:3165,4,0.1747488
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4138 (discriminator 1),4,0.1747488
+hub,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:171,4,0.1747488
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4131,4,0.1747488
+hub,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:124,4,0.1747488
+hub,tokio,ygc_lab::work::hub::vec_set,lab/src/work/hub.rs:62,4,0.1747488
+hub,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:149,4,0.5148005
+hub,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,4,0.5148005
+hub,collector,ygc_shared::collector::Heap::collect,src/collector.rs:373,4,0.5148005
+hub,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<ygc_shared::runtime::publish::Buffer>>,std/core/src/ptr/mod.rs:799,4,0.1747488
+hub,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4649,4,0.5148005
+hub,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:198,4,0.5148005
+hub-frozen,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:172,4,0.2058672
+hub-frozen,tokio,ygc_shared::cell::GcCell<T>::invalidate,src/cell.rs:111,4,0.2058672
+hub-frozen,tokio,std::sys::sync::once::futex::Once::call,std/core/src/sync/atomic.rs:?,4,0.2058672
+hub-frozen,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:178,4,0.2058672
+hub-frozen,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:279,4,0.2058672
+hub-frozen,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:216,4,0.2058672
+hub-frozen,tokio,_int_malloc,./malloc/./malloc/malloc.c:4462,4,0.2058672
+hub-frozen,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:204,4,0.5076142
+hub-frozen,collector,ygc_shared::raw::Gc<T>::index,src/raw.rs:242,4,0.5076142
+hub-frozen,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:?,4,0.5076142
+vm,tokio,ygc_shared::runtime::publish::Shard::pending,src/runtime/publish.rs:110,3,0.2063274
+vm,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:178,3,0.2063274
+vm,collector,__GI___mremap,./misc/../sysdeps/unix/sysv/linux/mremap.c:49 (discriminator 1),3,0.2279635
+vm,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3453,3,0.2279635
+vm,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:86,3,0.2063274
+vm,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:267,3,0.2063274
+vm,tokio,log_inline,./math/../sysdeps/ieee754/dbl-64/e_pow.c:88,3,0.2063274
+vm,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:172,3,0.2063274
+vm,collector,ygc_shared::raw::Owner::trace,src/raw.rs:142,3,0.2279635
+vm,collector,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3948,3,0.2279635
+vm,tokio,__GI_mprotect,./misc/../sysdeps/unix/syscall-template.S:117,3,0.2063274
+vm,tokio,tokio::runtime::task::state::State::fetch_update_action,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:528,3,0.2063274
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:49,3,0.3802281
+vm-borrow,tokio,ygc_shared::runtime::publish::publish::{{closure}},src/runtime/publish.rs:203,3,0.3802281
+vm-borrow,collector,<core::option::Option<T> as ygc_shared::trace::Layout>::edges,src/trace.rs:159,3,1.369863
+vm-borrow,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:149,3,1.369863
+vm-borrow,collector,__GI___mremap,./misc/../sysdeps/unix/sysv/linux/mremap.c:49 (discriminator 1),3,1.369863
+vm-borrow,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:158,3,1.369863
+vm-borrow,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,3,1.369863
+vm-borrow,collector,ygc_shared::raw::Owner::set_index,src/raw.rs:116,3,1.369863
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:45,3,0.3802281
+vm-borrow,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:171,3,0.3802281
+vm-borrow,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:185,3,1.369863
+vm-borrow,tokio,__GI_mprotect,./misc/../sysdeps/unix/syscall-template.S:117,3,0.3802281
+vm-borrow,tokio,ygc_lab::work::execute,lab/src/work.rs:44,3,0.3802281
+vm-borrow,tokio,tokio::runtime::task::state::State::ref_dec,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:502,3,0.3802281
+vm-send,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:202,3,0.3529412
+vm-send,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:120,3,0.3529412
+vm-send,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:236,3,0.3529412
+vm-send,tokio,ygc_lab::work::Lane::dispatch::{{closure}},lab/src/work.rs:382,3,0.3529412
+vm-send,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:198,3,1.3636364
+vm-send,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:61,3,1.3636364
+vm-send,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:233,3,0.3529412
+vm-send,tokio,ygc_shared::runtime::publish::Shard::pending,src/runtime/publish.rs:110,3,0.3529412
+vm-send,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:200,3,0.3529412
+vm-send,tokio,<core::ptr::non_null::NonNull<T> as core::cmp::PartialEq>::eq,std/core/src/ptr/non_null.rs:1656,3,0.3529412
+vm-once,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:163,3,0.3184713
+vm-once,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:200,3,0.3184713
+vm-once,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:182,3,0.3184713
+vm-once,collector,ygc_shared::raw::Gc<T>::index,src/raw.rs:242,3,0.3184713
+vm-once,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:137,3,0.3184713
+vm-once,tokio,std::sync::poison::once::Once::call_once_force::{{closure}},std/std/src/sync/poison/once.rs:214,3,0.2269289
+vm-once,tokio,ygc_lab::asynchronous::{{closure}}::{{closure}},lab/src/main.rs:319,3,0.2269289
+vm-once,tokio,std::sys::sync::mutex::futex::Mutex::lock,std/std/src/sys/sync/mutex/futex.rs:32,3,0.2269289
+vm-once,tokio,ygc_lab::work::once::Single::step,lab/src/work/once.rs:43,3,0.2269289
+vm-once,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:175,3,0.2269289
+vm-once,collector,ygc_shared::raw::Owner::trace,src/raw.rs:139,3,0.3184713
+vm-once,collector,ygc_shared::runtime::Runtime::run::{{closure}},src/runtime.rs:249,3,0.3184713
+vm-once,collector,ygc_shared::pool::Recycle::flush,src/pool.rs:223,3,0.3184713
+vm-once,tokio,ygc_shared::runtime::publish::Shard::rollover,src/runtime/publish.rs:132,3,0.2269289
+graph,main,_int_free_chunk,./malloc/./malloc/malloc.c:4643,3,13.0434783
+graph,main,ygc_shared::collector::Pass::link,src/collector.rs:144,3,13.0434783
+graph,main,core::ptr::drop_in_place<[ygc_shared::raw::Gc<ygc_lab::work::hub::List>]>,std/core/src/ptr/mod.rs:799,3,13.0434783
+graph,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:234,3,0.1624256
+graph,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:174,3,0.1624256
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4138 (discriminator 1),3,0.1624256
+graph,tokio,tcache_put,./malloc/./malloc/malloc.c:3167,3,0.1624256
+graph,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<alloc::vec::Vec<ygc_shared::pool::Page>>>,std/core/src/ptr/mod.rs:799,3,0.1624256
+graph,tokio,tcache_get_n,./malloc/./malloc/malloc.c:3180,3,0.1624256
+graph,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:264,3,0.1624256
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4514,3,0.1624256
+graph,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:61,3,0.2772643
+graph,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:209,3,0.2772643
+graph,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3437,3,0.2772643
+graph,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3449,3,0.2772643
+graph,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:208,3,0.2772643
+graph,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:187,3,0.2772643
+graph,tokio,linux-vdso.so.1,unknown,3,0.1624256
+graph,collector,__GI___lll_lock_wake_private,./nptl/./nptl/lowlevellock.c:58,3,0.2772643
+graph,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,3,0.2772643
+graph,collector,ygc_shared::raw::Owner::trace,src/raw.rs:139,3,0.2772643
+graph,collector,ygc_shared::collector::Pass::link,src/collector.rs:142,3,0.2772643
+graph,collector,ygc_shared::raw::Owner::set_index,src/raw.rs:116,3,0.2772643
+graph,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3453,3,0.2772643
+graph,collector,heap_for_ptr,./malloc/./malloc/arena.c:147,3,0.2772643
+graph,tokio,tcache_try_malloc,./malloc/./malloc/malloc.c:3361,3,0.1624256
+graph-hot,tokio,unlink_chunk,./malloc/./malloc/malloc.c:1618 (discriminator 1),3,0.1529832
+graph-hot,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<alloc::vec::Vec<ygc_shared::pool::Page>>>,std/core/src/ptr/mod.rs:799,3,0.1529832
+graph-hot,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:124,3,0.1529832
+graph-hot,tokio,tokio::runtime::task::state::State::fetch_update_action,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:528,3,0.1529832
+graph-hot,tokio,ygc_lab::work::node,lab/src/work.rs:130,3,0.1529832
+graph-hot,tokio,tcache_put,./malloc/./malloc/malloc.c:3167,3,0.1529832
+graph-hot,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:365,3,0.2664298
+graph-hot,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3453,3,0.2664298
+graph-hot,collector,tcache_free,./malloc/./malloc/malloc.c:3265,3,0.2664298
+graph-hot,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:132,3,0.2664298
+graph-hot,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,3,0.2664298
+graph-hot,tokio,ygc_lab::work::walk,lab/src/work.rs:135,3,0.1529832
+graph-hot,tokio,__GI___lll_lock_wake_private,./nptl/./nptl/lowlevellock.c:58,3,0.1529832
+graph-hot,collector,ygc_shared::collector::Pass::link,src/collector.rs:139,3,0.2664298
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:4067,3,0.1529832
+graph-hot,collector,ygc_shared::collector::Heap::collect,src/collector.rs:389,3,0.2664298
+graph-hot,collector,ygc_shared::collector::Heap::collect,src/collector.rs:372,3,0.2664298
+graph-hot-inline,tokio,ygc_shared::collector::record_write,src/collector.rs:98,3,0.2444988
+graph-hot-inline,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:233,3,0.2444988
+graph-hot-inline,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:171,3,0.2444988
+graph-hot-inline,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:219,3,0.2444988
+graph-hot-inline,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:209,3,0.4092769
+graph-hot-inline,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:208,3,0.4092769
+graph-hot-inline,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,3,0.4092769
+graph-hot-inline,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:146,3,0.2444988
+graph-hot-inline,tokio,tokio::runtime::scheduler::inject::synced::Synced::pop,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/inject/synced.rs:26,3,0.2444988
+graph-hot-inline,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:131,3,0.4092769
+graph-hot-inline,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:77,3,0.4092769
+graph-hot-inline,collector,linux-vdso.so.1,unknown,3,0.4092769
+graph-hot-inline,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<ygc_shared::runtime::publish::Buffer>>,std/core/src/ptr/mod.rs:799,3,0.2444988
+graph-hot-inline,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:137,3,0.4092769
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4899,3,0.1310616
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::connect,lab/src/work/hub.rs:40,3,0.1310616
+hub,tokio,ygc_lab::work::hub::vec_read,lab/src/work/hub.rs:?,3,0.1310616
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:3979,3,0.1310616
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:3987 (discriminator 18),3,0.1310616
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4004 (discriminator 1),3,0.1310616
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4935,3,0.1310616
+hub,collector,ygc_shared::raw::Owner::sample,src/raw.rs:122,3,0.3861004
+hub,collector,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,3,0.3861004
+hub,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:77,3,0.3861004
+hub,collector,get_max_fast,./malloc/./malloc/malloc.c:1796,3,0.3861004
+hub,collector,ygc_shared::collector::Pass::shade,src/collector.rs:161,3,0.3861004
+hub,collector,ygc_shared::collector::Pass::link,src/collector.rs:143,3,0.3861004
+hub,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4679,3,0.3861004
+hub,collector,ygc_shared::collector::Pass::sample,src/collector.rs:179,3,0.3861004
+hub,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3479,3,0.3861004
+hub,tokio,ygc_lab::work::hub::Hub<V>::step,lab/src/work/hub.rs:152,3,0.1310616
+hub,tokio,tcache_try_malloc,./malloc/./malloc/malloc.c:3361,3,0.1310616
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank,lab/src/work/hub.rs:31,3,0.1310616
+hub,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4574,3,0.3861004
+hub,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3453,3,0.3861004
+hub,collector,_int_free,./malloc/./malloc/malloc.c:4699,3,0.3861004
+hub,collector,free_perturb,./malloc/./malloc/malloc.c:1994,3,0.3861004
+hub,tokio,unlink_chunk,./malloc/./malloc/malloc.c:1610,3,0.1310616
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4938,3,0.1310616
+hub,tokio,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3947,3,0.1310616
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4946,3,0.1310616
+hub,tokio,ygc_shared::cell::GcCell<T>::invalidate,src/cell.rs:110,3,0.1310616
+hub,collector,__GI___lll_lock_wake_private,./nptl/./nptl/lowlevellock.c:58,3,0.3861004
+hub,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4670 (discriminator 2),3,0.3861004
+hub,collector,futex_wait,./nptl/../sysdeps/nptl/futex-internal.h:146 (discriminator 1),3,0.3861004
+hub-frozen,tokio,ygc_shared::cell::GcCell<T>::invalidate,src/cell.rs:110,3,0.1544004
+hub-frozen,tokio,std::sys::sync::rwlock::futex::RwLock::spin_write::{{closure}},std/std/src/sys/sync/rwlock/futex.rs:349,3,0.1544004
+hub-frozen,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:262,3,0.1544004
+hub-frozen,tokio,core::option::Option<T>::unwrap,std/core/src/option.rs:1004,3,0.1544004
+hub-frozen,tokio,core::sync::atomic::atomic_load,std/core/src/sync/atomic.rs:3948,3,0.1544004
+hub-frozen,tokio,std::sync::poison::once::Once::call_once_force,std/std/src/sync/poison/once.rs:213,3,0.1544004
+hub-frozen,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:202,3,0.3807107
+hub-frozen,collector,ygc_shared::collector::Heap::collect,src/collector.rs:373,3,0.3807107
+hub-frozen,collector,ygc_shared::collector::Pass::shade,src/collector.rs:161,3,0.3807107
+hub-frozen,collector,ygc_shared::collector::Heap::collect,src/collector.rs:389,3,0.3807107
+hub-frozen,collector,ygc_shared::pool::Page::free,src/pool.rs:74,3,0.3807107
+hub-frozen,collector,ygc_shared::raw::Owner::bytes,src/raw.rs:111,3,0.3807107
+hub-frozen,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,3,0.3807107
+hub-frozen,tokio,ygc_shared::raw::Record<T>::payload,src/raw.rs:86,3,0.1544004
+hub-frozen,tokio,core::mem::maybe_uninit::MaybeUninit<T>::write,std/core/src/mem/maybe_uninit.rs:475,3,0.1544004
+hub-frozen,collector,ygc_shared::raw::Owner::trace,src/raw.rs:142,3,0.3807107
+hub-frozen,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:104,3,0.1544004
+hub-frozen,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:124,3,0.1544004
+hub-frozen,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:109,3,0.1544004
+hub-frozen,tokio,_int_free_create_chunk,./malloc/./malloc/malloc.c:4796,3,0.1544004
+hub-frozen,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:264,3,0.1544004
+hub-frozen,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:163,3,0.3807107
+hub-frozen,collector,ygc_shared::collector::Pass::sample,src/collector.rs:?,3,0.3807107
+vm,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:236,2,0.1375516
+vm,tokio,tokio::sync::oneshot::State::is_complete,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/sync/oneshot.rs:1513,2,0.1375516
+vm,tokio,ygc_shared::runtime::Runtime::global,src/runtime.rs:198,2,0.1375516
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:44,2,0.1375516
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:56,2,0.1375516
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:32,2,0.1375516
+vm,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:?,2,0.1375516
+vm,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:218,2,0.1375516
+vm,collector,ygc_shared::collector::Pass::roots,std/core/src/slice/index.rs:?,2,0.1519757
+vm,collector,ygc_shared::collector::Pass::link,src/collector.rs:139,2,0.1519757
+vm,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:378,2,0.1519757
+vm,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:182,2,0.1519757
+vm,collector,linux-vdso.so.1,unknown,2,0.1519757
+vm,collector,ygc_shared::pool::Recycle::flush,src/pool.rs:200,2,0.1519757
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:33,2,0.1375516
+vm,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:264,2,0.1375516
+vm,tokio,ygc_lab::work::execute,lab/src/work.rs:43,2,0.1375516
+vm,tokio,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:266,2,0.1375516
+vm,tokio,tokio::runtime::task::raw::RawTask::poll,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/raw.rs:267,2,0.1375516
+vm,tokio,std::sys::sync::mutex::futex::Mutex::unlock,std/std/src/sys/sync/mutex/futex.rs:90,2,0.1375516
+vm,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:131,2,0.1519757
+vm,main,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,2,33.3333333
+vm,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:235,2,0.1375516
+vm,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:134,2,0.1519757
+vm,collector,tokio::runtime::scheduler::multi_thread::park::Inner::unpark,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/park.rs:283,2,0.1519757
+vm,tokio,ygc_shared::cell::guard::GcCellRef<T>::new,src/cell/guard.rs:49,2,0.1375516
+vm-borrow,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:235,2,0.2534854
+vm-borrow,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:175,2,0.2534854
+vm-borrow,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:?,2,0.2534854
+vm-borrow,tokio,tokio::runtime::scheduler::multi_thread::idle::State::dec_num_searching,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/idle.rs:190,2,0.2534854
+vm-borrow,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,std/core/src/sync/atomic.rs:?,2,0.2534854
+vm-borrow,tokio,ygc_shared::runtime::publish::LEASE::{{constant}}::{{closure}},std/std/src/sys/thread_local/native/mod.rs:94,2,0.2534854
+vm-borrow,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:202,2,0.2534854
+vm-borrow,tokio,tokio::runtime::scheduler::multi_thread::queue::unpack,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/queue.rs:589,2,0.2534854
+vm-borrow,tokio,core::mem::replace,std/core/src/mem/mod.rs:887,2,0.2534854
+vm-borrow,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:110,2,0.2534854
+vm-borrow,tokio,<ygc_shared::raw::Gc<T> as core::clone::Clone>::clone,src/raw.rs:267,2,0.2534854
+vm-borrow,collector,ygc_shared::collector::Pass::roots,src/collector.rs:252,2,0.913242
+vm-borrow,collector,ygc_shared::collector::Pass::link,src/collector.rs:138,2,0.913242
+vm-borrow,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:87,2,0.2534854
+vm-borrow,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:154,2,0.2534854
+vm-borrow,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:324,2,0.2534854
+vm-borrow,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:?,2,0.2534854
+vm-borrow,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:137,2,0.913242
+vm-borrow,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:365,2,0.913242
+vm-borrow,tokio,core::sync::atomic::atomic_add,std/core/src/sync/atomic.rs:3984,2,0.2534854
+vm-borrow,tokio,"core::result::Result<T,E>::ok",std/core/src/result.rs:687,2,0.2534854
+vm-send,main,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,2,40.0
+vm-send,tokio,__GI_mprotect,./misc/../sysdeps/unix/syscall-template.S:117,2,0.2352941
+vm-send,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:100,2,0.2352941
+vm-send,tokio,ygc_shared::runtime::publish::Shard::pending,src/runtime/publish.rs:109,2,0.2352941
+vm-send,tokio,tokio::runtime::task::raw::RawTask::poll,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/raw.rs:267,2,0.2352941
+vm-send,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:171,2,0.2352941
+vm-send,tokio,core::ptr::drop_in_place<core::option::Option<ygc_lab::work::Frame>>,std/core/src/ptr/mod.rs:799,2,0.2352941
+vm-send,tokio,ygc_lab::work::Vm::step,lab/src/work.rs:100,2,0.2352941
+vm-send,tokio,tcache_get_n,./malloc/./malloc/malloc.c:3180,2,0.2352941
+vm-send,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:185,2,0.9090909
+vm-send,collector,ygc_shared::collector::destroy,src/collector.rs:429,2,0.9090909
+vm-send,collector,ygc_shared::collector::Pass::link,src/collector.rs:142,2,0.9090909
+vm-send,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:150,2,0.9090909
+vm-send,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:131,2,0.9090909
+vm-send,collector,ygc_shared::collector::Pass::link,src/collector.rs:143,2,0.9090909
+vm-send,collector,ygc_shared::collector::Pass::shade,src/collector.rs:160,2,0.9090909
+vm-send,collector,ygc_shared::raw::Owner::sample,src/raw.rs:122,2,0.9090909
+vm-send,tokio,tokio::sync::batch_semaphore::Waiter::assign_permits,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/sync/batch_semaphore.rs:614,2,0.2352941
+vm-send,tokio,ygc_shared::runtime::publish::publish::{{closure}},src/runtime/publish.rs:208,2,0.2352941
+vm-send,tokio,std::thread::local::LocalKey<T>::try_with,std/std/src/thread/local.rs:310,2,0.2352941
+vm-send,collector,ygc_shared::raw::Owner::bytes,src/raw.rs:111,2,0.9090909
+vm-send,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:209,2,0.9090909
+vm-send,collector,ygc_shared::collector::Pass::shade,src/collector.rs:163,2,0.9090909
+vm-send,tokio,ygc_lab::work::Lane::dispatch::{{closure}},lab/src/work.rs:392,2,0.2352941
+vm-send,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:231,2,0.2352941
+vm-send,tokio,std::thread::local::LocalKey<T>::try_with,std/std/src/thread/local.rs:316,2,0.2352941
+vm-send,collector,ygc_shared::raw::Owner::trace,src/raw.rs:142,2,0.9090909
+vm-send,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:187,2,0.9090909
+vm-send,collector,ygc_shared::collector::Heap::collect,src/collector.rs:389,2,0.9090909
+vm-send,collector,ygc_shared::collector::Heap::collect,src/collector.rs:372,2,0.9090909
+vm-send,tokio,tokio::sync::task::atomic_waker::AtomicWaker::do_register,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/sync/task/atomic_waker.rs:220,2,0.2352941
+vm-send,tokio,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:266,2,0.2352941
+vm-send,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:235,2,0.2352941
+vm-send,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:124,2,0.2352941
+vm-send,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,2,0.9090909
+vm-once,tokio,ygc_shared::runtime::publish::Shard::pending,src/runtime/publish.rs:109,2,0.1512859
+vm-once,tokio,tokio::runtime::task::state::State::fetch_update_action,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:528,2,0.1512859
+vm-once,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<ygc_shared::runtime::Batch>>,std/core/src/ptr/mod.rs:799,2,0.1512859
+vm-once,tokio,futex_wait,./nptl/../sysdeps/nptl/futex-internal.h:146 (discriminator 1),2,0.1512859
+vm-once,tokio,tokio::runtime::scheduler::inject::synced::Synced::pop,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/inject/synced.rs:26,2,0.1512859
+vm-once,tokio,__GI___clock_gettime,./time/../sysdeps/unix/sysv/linux/clock_gettime.c:38,2,0.1512859
+vm-once,tokio,std::sys::sync::mutex::futex::Mutex::lock_contended,std/std/src/sys/sync/mutex/futex.rs:44,2,0.1512859
+vm-once,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:131,2,0.2123142
+vm-once,collector,ygc_shared::collector::Heap::collect,src/collector.rs:377,2,0.2123142
+vm-once,tokio,tokio::runtime::scheduler::multi_thread::queue::unpack,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/queue.rs:589,2,0.1512859
+vm-once,tokio,ygc_lab::work::once::Single::step,lab/src/work/once.rs:66,2,0.1512859
+vm-once,tokio,core::cell::Cell<T>::get,std/core/src/cell.rs:544,2,0.1512859
+vm-once,tokio,ygc_shared::runtime::Runtime::notify,src/runtime.rs:218,2,0.1512859
+vm-once,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:378,2,0.2123142
+vm-once,collector,tokio::runtime::scheduler::multi_thread::idle::Idle::notify_should_wakeup,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/idle.rs:162,2,0.2123142
+vm-once,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:202,2,0.1512859
+vm-once,tokio,core::option::Option<T>::unwrap,std/core/src/option.rs:1003,2,0.1512859
+vm-once,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:231,2,0.1512859
+vm-once,tokio,ygc_lab::work::once::Single::step,lab/src/work/once.rs:64,2,0.1512859
+vm-once,tokio,ygc_lab::work::once::Single::step,lab/src/work/once.rs:44,2,0.1512859
+vm-once,tokio,core::mem::replace,std/core/src/mem/mod.rs:887,2,0.1512859
+vm-once,tokio,ygc_lab::work::Lane::run,lab/src/work.rs:295,2,0.1512859
+vm-once,tokio,ygc_shared::runtime::publish::Shard::rollover,src/runtime/publish.rs:131,2,0.1512859
+vm-once,tokio,std::sys::sync::once::futex::Once::call,std/std/src/sys/sync/once/futex.rs:170,2,0.1512859
+vm-once,tokio,ygc_shared::runtime::Runtime::automatic,src/runtime.rs:289,2,0.1512859
+vm-once,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:178,2,0.1512859
+graph,main,core::ptr::drop_in_place<ygc_shared::cell::guard::Read>,std/core/src/ptr/mod.rs:799,2,8.6956522
+graph,main,ygc_shared::raw::Owner::sample,src/raw.rs:122,2,8.6956522
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4131,2,0.1082837
+graph,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:180,2,0.1082837
+graph,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4935,2,0.1082837
+graph,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:123,2,0.1082837
+graph,tokio,tcache_get_n,./malloc/./malloc/malloc.c:3193,2,0.1082837
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4545,2,0.1082837
+graph,tokio,ygc_shared::cell::GcCell<T>::new,lab/src/work.rs:125,2,0.1082837
+graph,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:171,2,0.1082837
+graph,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:79,2,0.1848429
+graph,collector,ygc_shared::collector::Pass::roots,src/collector.rs:254,2,0.1848429
+graph,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:198,2,0.1848429
+graph,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:200,2,0.1848429
+graph,collector,arena_for_chunk,./malloc/./malloc/arena.c:153 (discriminator 2),2,0.1848429
+graph,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:74,2,0.1848429
+graph,collector,malloc_consolidate,./malloc/./malloc/malloc.c:4912,2,0.1848429
+graph,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:77,2,0.1848429
+graph,collector,__GI___clock_gettime,./time/../sysdeps/unix/sysv/linux/clock_gettime.c:40,2,0.1848429
+graph,collector,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:378,2,0.1848429
+graph,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:131,2,0.1848429
+graph,tokio,ygc_lab::work::Graph::step,std/std/src/sys/sync/rwlock/futex.rs:?,2,0.1082837
+graph,tokio,heap_for_ptr,./malloc/./malloc/arena.c:147,2,0.1082837
+graph,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4946,2,0.1082837
+graph,tokio,__GI___lll_lock_wake_private,./nptl/./nptl/lowlevellock.c:58,2,0.1082837
+graph,tokio,core::ptr::drop_in_place<core::option::Option<ygc_lab::work::Node>>,std/core/src/ptr/mod.rs:799,2,0.1082837
+graph,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:150,2,0.1082837
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:3997,2,0.1082837
+graph,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:231,2,0.1082837
+graph,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4649,2,0.1848429
+graph,collector,free_perturb,./malloc/./malloc/malloc.c:1994,2,0.1848429
+graph,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4640,2,0.1848429
+graph,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3480,2,0.1848429
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4068,2,0.1082837
+graph,tokio,ygc_lab::work::node,lab/src/work.rs:130,2,0.1082837
+graph,collector,_int_free_check,./malloc/./malloc/malloc.c:4558,2,0.1848429
+graph,collector,ygc_shared::raw::Owner::destroy,src/raw.rs:149,2,0.1848429
+graph,tokio,ygc_shared::cell::guard::GcCellRef<T>::new,src/cell/guard.rs:49,2,0.1082837
+graph,tokio,_int_malloc,./malloc/./malloc/malloc.c:4037,2,0.1082837
+graph,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3441,2,0.1848429
+graph,collector,malloc_consolidate,./malloc/./malloc/malloc.c:4935,2,0.1848429
+graph,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,2,0.1848429
+graph-hot,main,__memcpy_avx512_unaligned_erms,./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:660,2,8.6956522
+graph-hot,tokio,ygc_shared::runtime::publish::LEASE::{{constant}}::{{closure}},std/std/src/sys/thread_local/native/mod.rs:94,2,0.1019888
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:4012 (discriminator 1),2,0.1019888
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:3990,2,0.1019888
+graph-hot,tokio,ygc_shared::collector::record_write,src/collector.rs:98,2,0.1019888
+graph-hot,tokio,ygc_shared::raw::Gc<T>::as_ptr,src/raw.rs:219,2,0.1019888
+graph-hot,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4933,2,0.1019888
+graph-hot,tokio,ygc_lab::work::Graph::step,lab/src/work.rs:173,2,0.1019888
+graph-hot,tokio,ygc_shared::collector::invalidate,src/collector.rs:91,2,0.1019888
+graph-hot,tokio,std::sys::sync::mutex::futex::Mutex::lock,std/std/src/sys/sync/mutex/futex.rs:32,2,0.1019888
+graph-hot,tokio,tcache_get_n,./malloc/./malloc/malloc.c:3193,2,0.1019888
+graph-hot,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:187,2,0.1776199
+graph-hot,collector,heap_for_ptr,./malloc/./malloc/arena.c:147,2,0.1776199
+graph-hot,collector,__GI___lll_lock_wake_private,./nptl/./nptl/lowlevellock.c:58,2,0.1776199
+graph-hot,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4574,2,0.1776199
+graph-hot,collector,ygc_shared::pool::Recycle::flush,src/pool.rs:200,2,0.1776199
+graph-hot,collector,ygc_shared::runtime::Runtime::run::{{closure}},src/runtime.rs:249,2,0.1776199
+graph-hot,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:185,2,0.1776199
+graph-hot,collector,ygc_shared::collector::Pass::roots,src/collector.rs:254,2,0.1776199
+graph-hot,collector,malloc_consolidate,./malloc/./malloc/malloc.c:4937,2,0.1776199
+graph-hot,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3480,2,0.1776199
+graph-hot,main,ygc_shared::collector::Heap::collect,src/collector.rs:378,2,8.6956522
+graph-hot,tokio,_int_malloc,./malloc/./malloc/malloc.c:4514,2,0.1019888
+graph-hot,tokio,tokio::runtime::task::state::State::ref_dec,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:502,2,0.1019888
+graph-hot,tokio,core::ptr::drop_in_place<core::option::Option<ygc_lab::work::Node>>,std/core/src/ptr/mod.rs:799,2,0.1019888
+graph-hot,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3404,2,0.1019888
+graph-hot,collector,_int_malloc,./malloc/./malloc/malloc.c:4131,2,0.1776199
+graph-hot,collector,ygc_shared::raw::Record<T>::visit,src/raw.rs:66,2,0.1776199
+graph-hot,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3441,2,0.1776199
+graph-hot,collector,core::sync::atomic::atomic_add,std/core/src/sync/atomic.rs:3984,2,0.1776199
+graph-hot,collector,ygc_shared::raw::Owner::set_index,src/raw.rs:116,2,0.1776199
+graph-hot,collector,core::ptr::drop_in_place<alloc::sync::Arc<tokio::sync::oneshot::Inner<ygc_shared::collector::Report>>>,std/core/src/ptr/mod.rs:799,2,0.1776199
+graph-hot,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:204,2,0.1776199
+graph-hot,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4649,2,0.1776199
+graph-hot,main,ygc_shared::collector::Pass::link,src/collector.rs:138,2,8.6956522
+graph-hot,main,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,2,8.6956522
+graph-hot,tokio,ygc_lab::work::Graph::step,std/core/src/slice/index.rs:?,2,0.1019888
+graph-hot,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:150,2,0.1019888
+graph-hot,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4640,2,0.1776199
+graph-hot,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:77,2,0.1776199
+graph-hot,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4912,2,0.1019888
+graph-hot,tokio,ygc_shared::pool::Reservation::refill,src/pool.rs:113,2,0.1019888
+graph-hot,tokio,ygc_shared::runtime::publish::Shard::pack,src/runtime/publish.rs:123,2,0.1019888
+graph-hot,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:234,2,0.1019888
+graph-hot,collector,ygc_shared::collector::slicing::Slicing::advance,src/collector/slicing.rs:159,2,0.1776199
+graph-hot,collector,ygc_shared::pool::Recycle::flush,src/pool.rs:?,2,0.1776199
+graph-hot,collector,arena_for_chunk,./malloc/./malloc/arena.c:153 (discriminator 2),2,0.1776199
+graph-hot-inline,main,ygc_shared::cell::GcCell<T>::try_borrow,src/cell.rs:75,2,16.6666667
+graph-hot-inline,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:?,2,0.1629992
+graph-hot-inline,tokio,ygc_lab::work::inline::Compact::step,std/std/src/sys/sync/rwlock/futex.rs:?,2,0.1629992
+graph-hot-inline,collector,ygc_shared::collector::destroy,src/collector.rs:429,2,0.2728513
+graph-hot-inline,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:365,2,0.2728513
+graph-hot-inline,collector,ygc_shared::runtime::Runtime::run::{{closure}},src/runtime.rs:249,2,0.2728513
+graph-hot-inline,main,core::ptr::drop_in_place<[ygc_shared::raw::Gc<ygc_lab::work::hub::Inline>; 4]>,std/core/src/ptr/mod.rs:799,2,16.6666667
+graph-hot-inline,tokio,ygc_shared::runtime::publish::Shard::pending,src/runtime/publish.rs:110,2,0.1629992
+graph-hot-inline,tokio,ygc_lab::work::inline::Compact::step,lab/src/work/inline.rs:62,2,0.1629992
+graph-hot-inline,tokio,ygc_lab::work::inline::make,lab/src/work/inline.rs:18,2,0.1629992
+graph-hot-inline,tokio,tokio::sync::oneshot::State::is_complete,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/sync/oneshot.rs:1513,2,0.1629992
+graph-hot-inline,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:216,2,0.1629992
+graph-hot-inline,collector,<ygc_shared::raw::Gc<T> as core::ops::drop::Drop>::drop,src/raw.rs:281,2,0.2728513
+graph-hot-inline,collector,ygc_shared::collector::Trial::limit,src/collector.rs:120,2,0.2728513
+graph-hot-inline,collector,ygc_shared::collector::Pass::roots,src/collector.rs:252,2,0.2728513
+graph-hot-inline,collector,ygc_shared::pool::Recycle::retire,src/pool.rs:?,2,0.2728513
+graph-hot-inline,collector,ygc_shared::pool::Recycle::flush,src/pool.rs:200,2,0.2728513
+graph-hot-inline,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:198,2,0.2728513
+graph-hot-inline,tokio,ygc_lab::work::inline::walk,lab/src/work/inline.rs:21,2,0.1629992
+graph-hot-inline,tokio,sysmalloc,./malloc/./malloc/malloc.c:2938,2,0.1629992
+graph-hot-inline,collector,ygc_shared::collector::Trial::live,src/collector.rs:116,2,0.2728513
+graph-hot-inline,main,ygc_shared::raw::Owner::sample,src/raw.rs:123,2,16.6666667
+graph-hot-inline,tokio,ygc_lab::work::inline::Compact::step,lab/src/work/inline.rs:58,2,0.1629992
+graph-hot-inline,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:178,2,0.1629992
+graph-hot-inline,collector,ygc_shared::collector::Pass::propagate,src/collector.rs:269,2,0.2728513
+graph-hot-inline,collector,ygc_shared::raw::Record<T>::release,src/raw.rs:79,2,0.2728513
+hub,tokio,checked_request2size,./malloc/./malloc/malloc.c:1328 (discriminator 1),2,0.0873744
+hub,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:199,2,0.0873744
+hub,tokio,ygc_lab::work::hub::Transfers::observe,lab/src/work/hub.rs:116,2,0.0873744
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4254,2,0.0873744
+hub,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3385,2,0.0873744
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:3904,2,0.0873744
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4175,2,0.0873744
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4037,2,0.0873744
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4545,2,0.0873744
+hub,tokio,core::ptr::non_null::NonNull<T>::as_ref,std/core/src/ptr/non_null.rs:437,2,0.0873744
+hub,tokio,??,??:0,2,0.0873744
+hub,tokio,ygc_lab::work::hub::Hub<V>::step,src/raw.rs:?,2,0.0873744
+hub,tokio,ygc_shared::pool::Cache::allocate,src/pool.rs:150,2,0.0873744
+hub,tokio,core::sync::atomic::atomic_add,std/core/src/sync/atomic.rs:3984,2,0.0873744
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank,lab/src/work/hub.rs:32,2,0.0873744
+hub,tokio,ygc_lab::work::hub::vec_read,lab/src/work/hub.rs:65,2,0.0873744
+hub,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:200,2,0.2574003
+hub,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:365,2,0.2574003
+hub,tokio,<ygc_lab::work::hub::List as ygc_lab::work::hub::Vertex>::blank,lab/src/work/hub.rs:36,2,0.0873744
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4939,2,0.0873744
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4923,2,0.0873744
+hub,tokio,ygc_shared::pool::Page::create,src/pool.rs:57,2,0.0873744
+hub,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:216,2,0.0873744
+hub,tokio,ygc_lab::work::hub::Transfers::observe,lab/src/work/hub.rs:118,2,0.0873744
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4415,2,0.0873744
+hub,tokio,core::mem::replace,std/core/src/mem/mod.rs:887,2,0.0873744
+hub,tokio,alloc_perturb,./malloc/./malloc/malloc.c:1987,2,0.0873744
+hub,tokio,ygc_lab::work::hub::Hub<V>::step,lab/src/work/hub.rs:158,2,0.0873744
+hub,tokio,ygc_shared::runtime::publish::publish,src/runtime/publish.rs:200,2,0.0873744
+hub,tokio,malloc_consolidate,./malloc/./malloc/malloc.c:4958,2,0.0873744
+hub,collector,ygc_shared::collector::Pass::link,src/collector.rs:142,2,0.2574003
+hub,collector,__GI___libc_free,./malloc/./malloc/malloc.c:3480,2,0.2574003
+hub,collector,<ygc_shared::cell::GcCell<T> as ygc_shared::trace::Layout>::edges,src/cell.rs:210,2,0.2574003
+hub,collector,ygc_shared::raw::Owner::trace,src/raw.rs:139,2,0.2574003
+hub,tokio,ygc_shared::raw::Owner::bytes,src/raw.rs:111,2,0.0873744
+hub,tokio,heap_for_ptr,./malloc/./malloc/arena.c:147,2,0.0873744
+hub,tokio,ygc_shared::cell::GcCell<T>::write_guard,src/cell.rs:93,2,0.0873744
+hub,tokio,ygc_lab::work::hub::Transfers::observe,lab/src/work/hub.rs:122,2,0.0873744
+hub,tokio,asuint64,./math/../sysdeps/ieee754/dbl-64/math_config.h:85,2,0.0873744
+hub,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3429 (discriminator 1),2,0.0873744
+hub,collector,ygc_shared::raw::Owner::try_release,src/raw.rs:163,2,0.2574003
+hub,collector,ygc_shared::collector::Pass::link,src/collector.rs:144,2,0.2574003
+hub,tokio,ygc_lab::work::hub::Transfers::observe,lab/src/work/hub.rs:119,2,0.0873744
+hub,tokio,ygc_lab::work::hub::Hub<V>::step,lab/src/work/hub.rs:151,2,0.0873744
+hub,tokio,ygc_lab::work::hub::Hub<V>::step,lab/src/work/hub.rs:?,2,0.0873744
+hub,collector,ygc_shared::collector::Heap::collect,src/collector.rs:389,2,0.2574003
+hub,collector,ygc_shared::collector::Pass::roots,src/collector.rs:254,2,0.2574003
+hub,collector,heap_for_ptr,./malloc/./malloc/arena.c:147,2,0.2574003
+hub,tokio,_int_malloc,./malloc/./malloc/malloc.c:4422,2,0.0873744
+hub,tokio,__GI___libc_malloc,./malloc/./malloc/malloc.c:3414,2,0.0873744
+hub-frozen,tokio,<ygc_lab::work::hub::Frozen as ygc_lab::work::hub::Vertex>::back::{{closure}}::{{closure}},lab/src/work/hub.rs:54,2,0.1029336
+hub-frozen,tokio,std::sys::sync::once::futex::Once::call,std/std/src/sys/sync/once/futex.rs:172,2,0.1029336
+hub-frozen,tokio,std::sync::once_lock::OnceLock<T>::initialize,std/std/src/sync/once_lock.rs:540,2,0.1029336
+hub-frozen,tokio,_int_malloc,./malloc/./malloc/malloc.c:4271,2,0.1029336
+hub-frozen,tokio,ygc_lab::work::hub::Transfers::observe,lab/src/work/hub.rs:118,2,0.1029336
+hub-frozen,tokio,core::cell::Cell<T>::get,std/core/src/cell.rs:544,2,0.1029336
+hub-frozen,tokio,__pow,./math/./w_pow_template.c:31,2,0.1029336
+hub-frozen,tokio,_int_malloc,./malloc/./malloc/malloc.c:4138 (discriminator 1),2,0.1029336
+hub-frozen,tokio,tokio::runtime::task::state::State::fetch_update_action,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/state.rs:528,2,0.1029336
+hub-frozen,tokio,tokio::runtime::task::raw::RawTask::poll,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/task/raw.rs:267,2,0.1029336
+hub-frozen,tokio,ygc_shared::runtime::Runtime::global,src/runtime.rs:198,2,0.1029336
+hub-frozen,collector,ygc_shared::collector::Heap::collect,src/collector.rs:372,2,0.2538071
+hub-frozen,collector,ygc_shared::collector::Pass::inspect,src/collector.rs:200,2,0.2538071
+hub-frozen,collector,unlink_chunk,./malloc/./malloc/malloc.c:1615,2,0.2538071
+hub-frozen,collector,_int_free_chunk,./malloc/./malloc/malloc.c:4670 (discriminator 2),2,0.2538071
+hub-frozen,tokio,core::mem::replace,std/core/src/mem/mod.rs:887,2,0.1029336
+hub-frozen,tokio,core::ptr::drop_in_place<std::sync::poison::mutex::MutexGuard<ygc_shared::runtime::publish::Buffer>>,std/core/src/ptr/mod.rs:799,2,0.1029336
+hub-frozen,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:233,2,0.1029336
+hub-frozen,tokio,tokio::runtime::scheduler::multi_thread::worker::Context::maintenance,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/worker.rs:811,2,0.1029336
+hub-frozen,tokio,tokio::runtime::scheduler::multi_thread::queue::Steal<T>::steal_into2,/tmp/cargohome/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.2/src/runtime/scheduler/multi_thread/queue.rs:540,2,0.1029336
+hub-frozen,collector,unlink_chunk,./malloc/./malloc/malloc.c:1618 (discriminator 1),2,0.2538071
+hub-frozen,collector,ygc_shared::collector::destroy,src/collector.rs:429,2,0.2538071
+hub-frozen,tokio,ygc_lab::work::hub::Hub<V>::step,std/std/src/sync/once_lock.rs:?,2,0.1029336
+hub-frozen,tokio,ygc_shared::runtime::publish::Shard::pending,src/runtime/publish.rs:110,2,0.1029336
+hub-frozen,tokio,ygc_lab::work::hub::Transfers::observe,lab/src/work/hub.rs:119,2,0.1029336
+hub-frozen,collector,ygc_shared::runtime::Runtime::collect,src/runtime.rs:365,2,0.2538071
+hub-frozen,collector,ygc_shared::raw::Owner::trace,src/raw.rs:139,2,0.2538071
+hub-frozen,tokio,ygc_shared::raw::Gc<T>::allocate,src/raw.rs:198,2,0.1029336
+hub-frozen,tokio,ygc_shared::runtime::publish::Shard::push,src/runtime/publish.rs:171,2,0.1029336
+hub-frozen,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:234,2,0.1029336
+hub-frozen,tokio,ygc_lab::task::{{closure}},lab/src/main.rs:229,2,0.1029336
