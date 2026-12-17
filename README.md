@@ -7,6 +7,8 @@
 
 [设计与安全边界](docs/design.md) · [最新实测](docs/evolution.zh-CN.md) · [暂停与应用延迟](docs/evolution.html) · [首版报告](docs/performance.zh-CN.md) · [首版图表](docs/profiling.html) · [复现基准](benchmarks/README.md) · [验证记录](docs/validation.md) · [解释器示例](examples/interpreter.rs)
 
+需要把循环对象图传给 `tokio::spawn` 或跨线程通道时，可以使用独立实验版 [ygc-shared](shared/README.md)。共享版要求 `Send + Sync`，移除了 `Finalize`，提供并发回收和可选的任务限流。[查看图、解释器和 Tokio 对照实验](shared/docs/performance.zh-CN.md)。
+
 ## 引入
 
 在相邻项目里使用本地路径。已有代码用 `use gc::{Gc, Trace, ...}` 时可以保留导入名。
