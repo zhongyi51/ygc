@@ -70,12 +70,15 @@ impl Heap {
         }
         self.nursery.clear();
         for pool in &mut self.pools {
-            pool.available.clear();
+            pool.available = None;
         }
         let _guard = Reset::enter(&DROPPING, true);
         let mut failure = None;
         let mut index = 0;
         self.pages.retain(|&p| {
+            // All heads were cleared. Do not follow the old link, which
+            // may name a page already retired by this very traversal.
+            p.next_free.set(None);
             let live = p.marks.get();
             let dead = p.occupied.get() & !live;
             debug_assert_eq!(live & !p.occupied.get(), 0);
@@ -106,7 +109,7 @@ impl Heap {
                     return false;
                 }
                 if p.pool != DEDICATED && !p.is_full() {
-                    self.pools[p.pool].available.push(p);
+                    self.pools[p.pool].push(p);
                 }
             }
             p.index.set(index);
@@ -140,10 +143,11 @@ impl Heap {
                 destroy(p, dead, &mut failure);
             }
             debug_assert_eq!(p.roots.get() & !live, 0);
-            if p.pool != DEDICATED && p.is_full() {
-                self.pools[p.pool].available.push(p);
-            }
+            let was_full = p.is_full();
             p.occupied.set(live);
+            if p.pool != DEDICATED && was_full {
+                self.pools[p.pool].push(p);
+            }
             if p.pool == DEDICATED {
                 // This young one-slot page has never been in a pool.
                 self.retire(p);
@@ -194,7 +198,7 @@ impl Heap {
                 self.retire(p);
             } else if p.pool != DEDICATED {
                 debug_assert!(!p.is_full());
-                self.pools[p.pool].available.push(p);
+                self.pools[p.pool].push(p);
             }
         }
         self.metrics.sweep_slices = self.metrics.sweep_slices.saturating_add(1);

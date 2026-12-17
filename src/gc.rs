@@ -258,7 +258,22 @@ const DEDICATED: usize = usize::MAX;
 
 struct Pool {
     ty: TypeId,
-    available: Vec<Block>,
+    // LIFO list of non-full pages. Its link lives in Page, so returning
+    // a page during a short destructor slice never grows a Vec.
+    available: Option<Block>,
+}
+
+impl Pool {
+    // Only newly allocated, newly non-full or detached pages may enter
+    // the list. The heap owns all pages and clears these links before
+    // freeing or quarantining any ordinary page.
+    #[inline]
+    fn push(&mut self, p: Block) {
+        debug_assert!(p.next_free.get().is_none());
+        debug_assert!(!p.is_full());
+        debug_assert_ne!(self.available, Some(p));
+        p.next_free.set(self.available.replace(p));
+    }
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -316,7 +331,7 @@ impl Heap {
         self.recent = *self.by_type.entry(ty).or_insert_with(|| {
             self.pools.push(Pool {
                 ty,
-                available: Vec::new(),
+                available: None,
             });
             self.pools.len() - 1
         });
@@ -342,8 +357,8 @@ impl Heap {
         } else {
             ty.map_or(DEDICATED, |id| self.pool(id))
         };
-        let page = match self.pools.get(pool).and_then(|p| p.available.last()) {
-            Some(&p) => p,
+        let page = match self.pools.get(pool).and_then(|p| p.available) {
+            Some(p) => p,
             None => {
                 // SAFETY: the caller supplies the layout and matching
                 // vtable, and all members of this pool have the same type.
@@ -361,7 +376,7 @@ impl Heap {
                 self.metrics.reserved_bytes += p.reserved();
                 self.metrics.page_allocations = self.metrics.page_allocations.saturating_add(1);
                 if pool != DEDICATED {
-                    self.pools[pool].available.push(p);
+                    self.pools[pool].push(p);
                 }
                 p
             }
@@ -373,7 +388,8 @@ impl Heap {
         // initializes it immediately with no intervening callback.
         let slot = unsafe { page.reserve() };
         if page.is_full() && pool != DEDICATED {
-            self.pools[pool].available.pop();
+            debug_assert_eq!(self.pools[pool].available, Some(page));
+            self.pools[pool].available = page.next_free.take();
         }
         self.stats.bytes_allocated += layout.size();
         self.nursery_bytes += layout.size();

@@ -229,3 +229,59 @@ fn resurrection_closes_over_targets_before_any_page_is_detached() {
     force_collect();
     assert_eq!(metrics().reserved_bytes, 0);
 }
+
+// Force many formerly full pages to become reusable one at a time. Some
+// are still quarantined when the first ones are filled and emptied again.
+#[test]
+fn partial_pages_reenter_their_own_pool_exactly_once() {
+    // Both slot types fit 64 objects per page. Keep the total below
+    // the automatic collection threshold, even between manual steps.
+    let pages = if cfg!(miri) { 5 } else { 24 };
+    let n = pages * 64;
+    let mut a = Vec::new();
+    let mut b = Vec::new();
+    for i in 0..n {
+        a.push(Gc::new((i, String::new())));
+        b.push(Gc::new((String::new(), i)));
+    }
+    force_collect();
+    let original = metrics().page_allocations;
+    a.retain(|item| item.0 % 64 == 0);
+    b.retain(|item| item.1 % 64 == 1);
+    assert!(!collect_step(usize::MAX));
+    assert_eq!(metrics().pending_drops, n * 2 - pages * 2);
+    // Free a page of each type. Temporarily fill a few of the holes.
+    assert!(!collect_step(1));
+    assert!(!collect_step(1));
+    for i in 0usize..24 {
+        drop(Gc::new((i, String::new())));
+        drop(Gc::new((String::new(), i)));
+    }
+    collect_young();
+    assert_eq!(metrics().page_allocations, original);
+    while !collect_step(7) {}
+    assert_eq!(metrics().pending_drops, 0);
+    let mut left = Vec::new();
+    let mut right = Vec::new();
+    for i in 0..(n - pages) {
+        left.push(Gc::new((i, String::new())));
+        right.push(Gc::new((String::new(), i)));
+    }
+    assert_eq!(metrics().page_allocations, original);
+    assert_eq!(metrics().live_objects, 2 * n);
+    for (i, (x, y)) in left.iter().zip(&right).enumerate() {
+        assert_eq!(x.0, i);
+        assert_eq!(y.1, i);
+    }
+    // Rebuild availability with all original pages partially occupied.
+    drop((left, right));
+    force_collect();
+    assert_eq!(metrics().live_objects, pages * 2);
+    for (i, (x, y)) in a.iter().zip(&b).enumerate() {
+        assert_eq!(x.0, i * 64);
+        assert_eq!(y.1, i * 64 + 1);
+    }
+    drop((a, b));
+    force_collect();
+    assert_eq!(metrics().reserved_bytes, 0);
+}

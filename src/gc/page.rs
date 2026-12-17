@@ -54,6 +54,7 @@ pub(super) struct Page {
     pub next_gray: Cell<Option<Block>>,
     pub dirty: Cell<u64>,
     pub next_dirty: Cell<Option<Block>>,
+    pub next_free: Cell<Option<Block>>,
     pub needs_drop: bool,
     pub needs_finalize: bool,
     #[cfg(feature = "concurrent")]
@@ -118,6 +119,7 @@ impl Block {
             next_gray: Cell::new(None),
             dirty: Cell::new(0),
             next_dirty: Cell::new(None),
+            next_free: Cell::new(None),
             needs_drop,
             needs_finalize,
             #[cfg(feature = "concurrent")]
@@ -140,6 +142,7 @@ impl Block {
         debug_assert_eq!(self.gray.get(), 0);
         debug_assert_eq!(self.roots.get(), 0);
         debug_assert_eq!(self.transient.get(), 0);
+        debug_assert!(self.next_free.get().is_none());
         let layout = self.layout;
         unsafe { dealloc(self.0.as_ptr().cast(), layout) };
     }
