@@ -230,6 +230,51 @@ fn graph<const SHIFT: bool>(run: &mut Run, write_mask: u32) -> u32 {
     sum
 }
 
+// A long-lived, immutable syntax tree shared by closure evaluations.
+// The interpreter walks it via &Ast; only the cyclic frames allocate.
+#[derive(Trace, Finalize)]
+struct Ast {
+    id: u32,
+    children: Option<[Gc<Ast>; 2]>,
+}
+
+fn tree(id: u32) -> Gc<Ast> {
+    Gc::new(Ast {
+        id,
+        children: (id < 32768).then(|| [tree(2 * id), tree(2 * id + 1)]),
+    })
+}
+
+fn stable_ast(run: &mut Run) -> u32 {
+    let root = tree(1);
+    let mut sum = INITIAL;
+    run.batches(|i| {
+        let r = next(i);
+        let mut node: &Ast = &root;
+        while let Some(children) = &node.children {
+            node = &children[((r >> (node.id & 15)) & 1) as usize];
+        }
+        let parent = Gc::new(Frame {
+            binding: node.id,
+            parent: None,
+            closure: GcCell::default(),
+        });
+        let child = Gc::new(Frame {
+            binding: r,
+            parent: Some(parent.clone()),
+            closure: GcCell::default(),
+        });
+        *parent.closure.borrow_mut() = Some(child);
+        let guard = parent.closure.borrow();
+        let child = guard.as_ref().unwrap();
+        sum = sum.rotate_left(7)
+            ^ child
+                .binding
+                .wrapping_add(child.parent.as_ref().unwrap().binding);
+    });
+    sum
+}
+
 // Retain the latest 512 escaping values. Every survivor of a full
 // allocation window will be displaced before the next such window.
 fn cache(run: &mut Run) -> u32 {
@@ -353,6 +398,7 @@ impl Run {
             "graph-hot" => graph::<false>(self, 0),
             "graph-cold" => graph::<false>(self, u32::MAX),
             "graph-shift" => graph::<true>(self, 0),
+            "ast" => stable_ast(self),
             "cache" => cache(self),
             #[cfg(feature = "new")]
             "old-edges" => old_edges(self),

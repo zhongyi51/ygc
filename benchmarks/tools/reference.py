@@ -63,6 +63,15 @@ def expected(case, count):
         return vm(count)
     if case == "graph-shift":
         return graph(count, 0)
+    if case == "ast":
+        total = 0x243F6A88
+        for i in range(count):
+            state = (i * 1664525 + 1013904223) & WORD
+            node = 1
+            for _ in range(15):
+                node = 2 * node + (state >> (node % 16)) % 2
+            total = rotate(total, 7) ^ ((state + node) & WORD)
+        return total
     if case == "cache":
         total = 0x243F6A88
         for i in range(count):

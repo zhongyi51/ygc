@@ -29,6 +29,7 @@ CASES = {
     "graph-hot": (262144, 65536),
     "graph-shift": (262144, 65536),
     "old-edges": (262144, 65536),
+    "ast": (1048576, 65536),
     "cache": (1048576, 65536),
     "leaf": (1048576, 65536),
     "retain": (262144, 65536),
@@ -38,6 +39,23 @@ FIELDS = ("batch ns mark_ns finalize_ns sweep_ns minor major marks reclaimed "
 METRICS = ("minor major traced remembered pages remarks mark_ns finalize_ns "
            "sweep_ns reserved marks incremental").split()
 EXTRA = "sweeps bulk bulk_bytes cohorts aged_reclaimed timed_yields pending finalized".split()
+CONCURRENT = "jobs merged visits captured cached fallback skipped".split()
+WORKER_SETTINGS = """
+    if std::env::var_os("BENCH_WORKER").is_some() {
+        heap::set_concurrent_marking(true);
+    }
+"""
+WORKER_COUNTERS = """
+    report("WORKER", &[
+        (after.concurrent_jobs - before.concurrent_jobs) as u128,
+        (after.concurrent_marks - before.concurrent_marks) as u128,
+        (after.concurrent_visits - before.concurrent_visits) as u128,
+        (after.captured_pages - before.captured_pages) as u128,
+        (after.cached_pages - before.cached_pages) as u128,
+        (after.concurrent_fallbacks - before.concurrent_fallbacks) as u128,
+        (after.concurrent_skipped - before.concurrent_skipped) as u128,
+    ]);
+"""
 SETTINGS = """
     if let Ok(mode) = std::env::var("BENCH_POLICY") {
         use heap::NurseryPolicy::*;
@@ -73,7 +91,7 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
-def instrument(base, current):
+def instrument(base, current, concurrent):
     path = base / "src/gc.rs"
     gc = replace(path.read_text(), "fn auto_collect(&mut self) {", "fn run_auto_collect(&mut self) {")
     timer = (TOOLS / "profile_entry.rs").read_text()
@@ -93,7 +111,7 @@ def instrument(base, current):
     main = replace(main, '    report("BATCH", &run.latencies);',
                    '    report("BATCH", &run.latencies);\n'
                    '    for entry in heap::take_entries() { report("EVENT", &entry.map(u128::from)); }'
-                   + (GAUGES if current else ""))
+                   + (GAUGES if current else "") + (WORKER_COUNTERS if concurrent else ""))
     path.write_text(main)
 
 
@@ -111,20 +129,25 @@ def copy_inputs(source, dest):
 
 def build_one(src, label):
     current = label != "before"
+    worker = label == "worker"
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         base = Path(tmp)
         copy_inputs(src, base)
         if current:
             main = base / "benchmarks/src/main.rs"
             marker = '    if mode != "auto" {'
-            main.write_text(replace(main.read_text(), marker, SETTINGS + marker))
+            prologue = SETTINGS + (WORKER_SETTINGS if worker else "")
+            main.write_text(replace(main.read_text(), marker, prologue + marker))
         for probe in (False, True):
             if probe:
-                instrument(base, current)
+                instrument(base, current, worker)
             name = label + ("-probe" if probe else "")
             target = WORK / "target" / label
+            features = "new,profile" if probe else "new"
+            if worker:
+                features += ",ygc/concurrent"
             subprocess.run(["cargo", "build", "--locked", "--release", "--no-default-features",
-                            "--features", "new,profile" if probe else "new", "--bin", "ygc-bench",
+                            "--features", features, "--bin", "ygc-bench",
                             "--target-dir", target], cwd=base / "benchmarks", check=True)
             shutil.copy2(target / "release/ygc-bench", BIN / name)
 
@@ -132,7 +155,7 @@ def build_one(src, label):
 def build(args):
     BIN.mkdir(exist_ok=True, parents=True)
     subprocess.run(["cc", "-O2", "-o", BIN / "rss", TOOLS / "rss.c"], check=True)
-    if not args.current_only:
+    if not (args.current_only or args.worker_only):
         if args.baseline:
             build_one(args.baseline.resolve(), "before")
         else:
@@ -141,13 +164,19 @@ def build(args):
                                                    "src", "ygc_derive", "benches"], cwd=ROOT.parent)
                 subprocess.run(["tar", "-xf", "-", "-C", tmp], input=archive, check=True)
                 build_one(Path(tmp), "before")
-    build_one(ROOT.parent, "after")
+    if not args.worker_only:
+        build_one(ROOT.parent, "after")
+    if args.worker or args.worker_only:
+        build_one(ROOT.parent, "worker")
     for f in sorted(BIN.iterdir()):
         print(hashlib.sha256(f.read_bytes()).hexdigest(), f.name)
 
 
 def check_probe(parts, events, row):
     m = dict(zip(METRICS, parts["METRICS"], strict=True))
+    if "WORKER" in parts:
+        m.update(zip(CONCURRENT, parts["WORKER"], strict=True))
+        assert m["merged"] <= m["jobs"]
     if "EXTRA" in parts:
         m.update(zip(EXTRA, parts["EXTRA"], strict=True))
     assert row["cycles"] == m["major"] + m["minor"]
@@ -171,6 +200,8 @@ def run(cpu, spec, sample, seed, quick):
     if quick:
         n, warm = 65536, 16384
     version = "before" if engine == "before" else "after"
+    if engine in ("concurrent", "compiled"):
+        version = "worker"
     program = BIN / (version + ("-probe" if probe else ""))
     env = {k: v for k, v in os.environ.items() if not k.startswith("BENCH_")}
     if engine in ("eager", "two"):
@@ -178,10 +209,12 @@ def run(cpu, spec, sample, seed, quick):
     elif engine.startswith("us"):
         assert int(engine[2:]) > 0
         env["BENCH_SLICE_US"] = engine[2:]
+    elif engine == "concurrent":
+        env["BENCH_WORKER"] = "1"
     elif engine == "sync":
         env["BENCH_SYNC"] = "1"
     else:
-        assert engine in ("before", "after")
+        assert engine in ("before", "after", "compiled")
     args = ["taskset", "-c", str(cpu), BIN / "rss", program,
             case, str(n), "512", str(warm), "auto"]
     raw = subprocess.check_output(args, env=env, text=True)
@@ -264,7 +297,8 @@ def probe_summary(key, group):
                 mark_slices=metric("marks"), sweep_slices=metric("sweeps"),
                 bulk=metric("bulk"), cohorts=metric("cohorts"), aged_bytes=metric("aged_reclaimed"),
                 yields=metric("timed_yields"), pending_at_end=metric("pending"),
-                pending_peak=med(max(e[-1] for e in r["events"]) for r in group))
+                pending_peak=med(max(e[-1] for e in r["events"]) for r in group),
+                **{k: metric(k) for k in CONCURRENT})
 
 
 def stage_summary(key, group):
@@ -333,11 +367,13 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["build", "run", "analyze"])
     parser.add_argument("--baseline", type=Path, help="unpacked ygc tree at " + BEFORE)
     parser.add_argument("--current-only", action="store_true")
+    parser.add_argument("--worker", action="store_true")
+    parser.add_argument("--worker-only", action="store_true")
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
     parser.add_argument("--engines", nargs="+", default=["before", "after"])
     parser.add_argument("--out", type=Path, default=WORK / "results")
     parser.add_argument("--combine", type=Path, nargs="+")
-    parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
+    parser.add_argument("--cpu", default=str(min(os.sched_getaffinity(0))))
     parser.add_argument("--seed", type=int, default=123028)
     parser.add_argument("--reps", type=int, default=15)
     parser.add_argument("--probes", type=int, default=9)
