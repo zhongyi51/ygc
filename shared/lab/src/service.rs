@@ -20,6 +20,18 @@ fn burst_period() -> Duration {
 #[cfg(feature = "arrivals")]
 pub(super) fn report_period() {
     println!("PERIOD {BURST} {}", burst_period().as_micros());
+    println!(
+        "LIMITS {} {}",
+        concurrent_requests(),
+        std::env::var("YGC_WAKE_GROUP").unwrap_or_else(|_| "default".into())
+    );
+}
+
+#[cfg(feature = "arrivals")]
+fn concurrent_requests() -> usize {
+    std::env::var("YGC_INFLIGHT")
+        .map(|s| s.parse().unwrap())
+        .unwrap_or(0)
 }
 
 struct Request {
@@ -92,6 +104,11 @@ pub(super) async fn run(params: &Params) -> Output {
     let mut tasks = Vec::with_capacity(count as usize);
     #[cfg(feature = "arrivals")]
     let period = burst_period();
+    #[cfg(feature = "arrivals")]
+    let permits = match concurrent_requests() {
+        0 => None,
+        n => Some(std::sync::Arc::new(tokio::sync::Semaphore::new(n))),
+    };
     #[cfg(not(feature = "arrivals"))]
     let period = PERIOD;
     let start = Instant::now();
@@ -113,6 +130,13 @@ pub(super) async fn run(params: &Params) -> Output {
     });
     while let Some(req) = queue.recv().await {
         assert_eq!(req.index as usize, tasks.len());
+        // Arrival times are independent of admission. The driver keeps
+        // submitting, so any wait here is charged to this request's queue.
+        #[cfg(feature = "arrivals")]
+        let slot = match &permits {
+            Some(gate) => Some(gate.clone().acquire_owned().await.unwrap()),
+            None => None,
+        };
         let handle = serve(req, shared.clone(), params.clone());
         #[cfg(feature = "shared")]
         let handle = {
@@ -124,6 +148,12 @@ pub(super) async fn run(params: &Params) -> Output {
                     handle.await
                 }
             }
+        };
+        #[cfg(feature = "arrivals")]
+        let handle = async move {
+            let result = handle.await;
+            drop(slot);
+            result
         };
         if params.mode == "local" {
             tasks.push(tokio::task::spawn_local(handle));

@@ -16,20 +16,24 @@ COUNTS = {"vm": M // 4, "vm-borrow": M, "graph-hot": M // 8, "hub-frozen": M // 
 TASKS = 16
 
 
-def measure(case, engine, windows, cpus, out):
+def measure(case, engine, windows, cpus, out, analyze=False):
     count = COUNTS[case]
     job = Job("profile", case, engine, "multi", 3, TASKS, count, 128, 0)
     oracle = expected(family(case), count, TASKS, False)
     table = 16386 if case.startswith("hub") else 0
     per_window = allocations(case, count, TASKS, False) - table + TASKS
     binary = ROOT / "lab/target/release/examples/steady"
-    data = subprocess.check_output(
-        ["taskset", "-c", cpus, binary, engine, case, str(windows), str(count)],
-        cwd=ROOT,
-        env=environment(job),
-        text=True,
-        timeout=max(240, 5 * windows),
-    )
+    filename = out / f"{engine}-{case}.csv"
+    if analyze:
+        data = filename.read_text()
+    else:
+        data = subprocess.check_output(
+            ["taskset", "-c", cpus, binary, engine, case, str(windows), str(count)],
+            cwd=ROOT,
+            env=environment(job),
+            text=True,
+            timeout=max(240, 5 * windows),
+        )
     stats = [{key: int(v) for key, v in r.items()} for r in csv.DictReader(io.StringIO(data))]
     last = stats.pop()
     assert len(stats) == windows
@@ -45,7 +49,8 @@ def measure(case, engine, windows, cpus, out):
     assert last["allocated"] == last["reclaimed"] == table + per_window * windows
     assert last["token_drops"] == TASKS * windows
     assert last["live"] == last["pending_bytes"] == 0
-    (out / f"{engine}-{case}.csv").write_text(data)
+    if not analyze:
+        filename.write_text(data)
 
     def rss(part):
         return statistics.median(r["rss_kib"] for r in part) / 1024
@@ -71,7 +76,10 @@ def measure(case, engine, windows, cpus, out):
         second_q_rss_mib=rss(stats[q : 2 * q]),
         third_q_rss_mib=rss(stats[2 * q : 3 * q]),
         last_q_rss_mib=rss(stats[3 * q :]),
-        peak_rss_mib=last["peak_kib"] / 1024,
+        # Linux VmHWM can undershoot a previous VmRSS read slightly.
+        # Keep the independent observations and report the largest seen.
+        last_hwm_mib=last["peak_kib"] / 1024,
+        peak_rss_mib=max(max(r["rss_kib"], r["peak_kib"]) for r in [*stats, last]) / 1024,
         drained_rss_mib=last["rss_kib"] / 1024,
         drained_pool_mib=last["pool_bytes"] / M,
         sampled_peak_pending_mib=max(r["pending_bytes"] for r in stats) / M,
@@ -85,6 +93,9 @@ def main():
     p.add_argument("out", type=Path)
     p.add_argument("--windows", type=int, default=128)
     p.add_argument("--cpus", required=True)
+    p.add_argument(
+        "--analyze", action="store_true", help="recheck the per-window CSVs without executing the binary"
+    )
     p.add_argument("--cases", nargs="+", choices=COUNTS, default=list(COUNTS))
     p.add_argument(
         "--engines", nargs="+", choices=("budget", "dual", "paced-slice"), default=["paced-slice"]
@@ -92,25 +103,26 @@ def main():
     args = p.parse_args()
     assert __debug__ and args.windows >= 4 and args.windows % 4 == 0
     args.out.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            "cargo",
-            "build",
-            "--locked",
-            "--release",
-            "--example",
-            "steady",
-            "--no-default-features",
-            "--features",
-            "shared",
-        ],
-        cwd=ROOT / "lab",
-        check=True,
-    )
+    if not args.analyze:
+        subprocess.run(
+            [
+                "cargo",
+                "build",
+                "--locked",
+                "--release",
+                "--example",
+                "steady",
+                "--no-default-features",
+                "--features",
+                "shared",
+            ],
+            cwd=ROOT / "lab",
+            check=True,
+        )
     rows = []
     for case in args.cases:
         for engine in args.engines:
-            row = measure(case, engine, args.windows, args.cpus, args.out)
+            row = measure(case, engine, args.windows, args.cpus, args.out, args.analyze)
             print(case, engine, row["records"], row["cycles"], "ok", flush=True)
             rows.append(row)
     write_table(args.out / "summary.csv", rows)

@@ -15,6 +15,7 @@ cargo test --locked --no-default-features --features tokio
 cargo test --locked --workspace
 cargo test --locked --workspace --all-features
 cargo test --locked --workspace --release --all-features
+cargo test --locked --manifest-path lab/Cargo.toml --example large
 RUSTDOCFLAGS="-Dwarnings" cargo doc --locked --workspace --all-features --no-deps
 cargo run --locked --features tokio --example async_graph
 cargo run --locked --example borrowed_vm

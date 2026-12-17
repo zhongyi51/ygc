@@ -103,6 +103,7 @@ impl Params {
                 ("YGC_NURSERY", &mut config.nursery_bytes),
                 ("YGC_OLD", &mut config.min_old_growth),
                 ("YGC_PACE", &mut config.pace_bytes),
+                ("YGC_WAKE_GROUP", &mut config.pace_wake_limit),
                 ("YGC_BATCH", &mut config.batch_objects),
                 ("YGC_SLICE", &mut config.old_slice_objects),
             ] {

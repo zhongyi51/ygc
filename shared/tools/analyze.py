@@ -136,7 +136,10 @@ def aggregate(groups):
             if field.endswith("_ns") or field.endswith("_bytes") or field == "rss_kib":
                 continue
             values = [x[field] for x in records if field in x]
-            if field.endswith("_n"):
+            if field == "scheduled_as":
+                assert len(values) == len(records) and len(set(values)) == 1
+                out[field] = values[0]
+            elif field.endswith("_n"):
                 out[field] = sum(values)
             elif len(values) == len(records):
                 out[field] = median(values)
@@ -168,6 +171,12 @@ def comparisons(groups):
 
         for name in ("gc", "tls", "inline", "bg", "budget", "dual", "sliced", "paced-slice"):
             add(engine=name)
+        if "scheduled_as" in row:
+            for engine in ("broadcast", "gate-64", "bg-64", "broadcast-64"):
+                add(engine=engine)
+        if suite == "layout":
+            add(engine="indexed-dual")
+            add(engine="indexed-paced-slice")
         if row["mode"] == "multi":
             add(mode="local", workers=1, engine="tls")
             add(mode="local", workers=1)
@@ -194,7 +203,12 @@ def comparisons(groups):
             before = by_scenario[(suite, name)]
             assert before.keys() == after.keys()
             output = dict(suite=suite, reference=name, test=test, n=len(after))
-            for field in FIELDS:
+            fields = FIELDS
+            if "scheduled_as" in row:
+                fields += ("pace_requests", "resume_p99_us", "deadline_gt10ms_pct")
+            if suite in ("large", "layout"):
+                fields += ("round_p999_us", "round_max_us", "with_setup_ms", "wall_ms")
+            for field in fields:
                 if not all(field in after[i] and before[i].get(field, 0) > 0 for i in after):
                     continue
                 # For different workloads, normalize throughput and CPU

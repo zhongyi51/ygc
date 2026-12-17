@@ -6,10 +6,12 @@ use std::time::Instant;
 use tokio::sync::{watch, Barrier};
 use ys as heap;
 
+#[path = "large/indexed.rs"]
+mod indexed;
 #[allow(dead_code)]
 mod work;
 use heap::{budgeted, configure, force_collect, history, stats, Config, Schedule};
-use work::{Lane, Shared};
+use indexed::Graph;
 
 const LANES: u32 = 16;
 const BATCH: u32 = 128;
@@ -32,7 +34,7 @@ struct Output {
     latency: Vec<(u64, u64)>,
 }
 
-async fn mutate(mut lane: Lane, n: u32) -> Output {
+async fn mutate(mut lane: Graph, n: u32) -> Output {
     let mut latency = Vec::with_capacity((n / BATCH) as usize);
     for i in (0..n).step_by(BATCH as usize) {
         let start = Instant::now();
@@ -52,17 +54,25 @@ async fn mutate(mut lane: Lane, n: u32) -> Output {
 #[tokio::main(flavor = "multi_thread", worker_threads = 3)]
 async fn main() {
     let arg: Vec<_> = std::env::args().collect();
-    assert_eq!(arg.len(), 5, "engine total_anchors steps old_slice_rows");
+    assert!(
+        (5..=6).contains(&arg.len()),
+        "engine total_anchors steps old_slice_rows [layout]"
+    );
+    let layout = arg.get(5).map_or("managed", String::as_str);
     let anchors = arg[2].parse::<u32>().unwrap();
     let steps = arg[3].parse::<u32>().unwrap();
     assert!(anchors.is_power_of_two() && anchors >= LANES);
     assert!(steps > 0 && steps % (LANES * BATCH) == 0);
     let engine = arg[1].as_str();
+    assert_eq!(layout == "owned", engine == "native");
+    let managed_anchors = if layout == "managed" { anchors } else { 0 };
+    let pairs = if layout == "owned" { 0 } else { steps };
     let paced = matches!(engine, "budget" | "dual" | "paced-slice");
     configure(Config {
         schedule: match engine {
             "bg" | "budget" => Schedule::Background,
             "dual" => Schedule::Overlap,
+            "native" => Schedule::Manual,
             "paced-slice" => Schedule::Sliced,
             "inline" => Schedule::Inline,
             _ => panic!("invalid engine"),
@@ -77,15 +87,11 @@ async fn main() {
     let (tx, go) = watch::channel(false);
     let mut jobs = Vec::new();
     for lane in 0..LANES {
+        let layout = layout.to_owned();
         let ready = ready.clone();
         let mut go = go.clone();
         jobs.push(tokio::spawn(async move {
-            let graph = Lane::new(
-                "graph-hot-inline",
-                lane,
-                (anchors / LANES) as usize,
-                Shared::None,
-            );
+            let graph = Graph::new(&layout, lane, anchors / LANES);
             ready.wait().await;
             go.changed().await.unwrap();
             let work = mutate(graph, steps / LANES);
@@ -98,10 +104,10 @@ async fn main() {
     }
     ready.wait().await;
     let setup = force_collect();
-    assert_eq!(setup.retained, anchors as usize);
-    assert_eq!(setup.edges, anchors as usize * 4);
+    assert_eq!(setup.retained, managed_anchors as usize);
+    assert_eq!(setup.edges, managed_anchors as usize * 4);
     let pre = stats();
-    assert_eq!(pre.live, anchors as usize);
+    assert_eq!(pre.live, managed_anchors as usize);
     assert_eq!(pre.pending_bytes, 0);
     let mut output = Vec::with_capacity(LANES as usize);
     let setup_ns = elapsed(begin);
@@ -127,7 +133,10 @@ async fn main() {
         ),
         (0, 0, 0, 0)
     );
-    assert_eq!(end.allocated, anchors as u64 + u64::from(steps) * 2);
+    assert_eq!(
+        end.allocated,
+        u64::from(managed_anchors) + u64::from(pairs) * 2
+    );
     assert_eq!(end.allocated, end.reclaimed);
     assert_eq!(end.allocated_bytes, end.reclaimed_bytes);
     let checksum = output

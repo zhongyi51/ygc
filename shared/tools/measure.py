@@ -285,7 +285,7 @@ def verify(row, check_oracle=True):
         assert row["history_size"] == min(row["cycles"], 8192)
         assert row["old_only"] <= row["majors"] <= row["cycles"]
         if "slices" in row:
-            if row["engine"] in ("sliced", "paced-slice"):
+            if row.get("scheduled_as", row["engine"]) in ("sliced", "paced-slice"):
                 assert row["slices"] >= 4 * row["old_only"]
             else:
                 assert row["slices"] == row["max_slice_ns"] == 0

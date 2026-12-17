@@ -9,6 +9,7 @@ import arrivals
 import large
 import replicate
 import sample
+import tails
 from analyze import (
     aggregate,
     comparisons,
@@ -29,9 +30,14 @@ class Study(unittest.TestCase):
         self.assertEqual(len({(j.count, j.warm, j.batch_size, j.tasks) for j in fixed}), 1)
         self.assertEqual({family(j.case) for j in fixed}, {"vm"})
         self.assertEqual(len(arrivals.schedule()), 21)
+        self.assertEqual(len(set(arrivals.schedule(True))), 26)
+        self.assertTrue(all(job.engine in arrivals.FLOW for job in arrivals.schedule(True)))
         for rate in arrivals.RATES:
             self.assertEqual(arrivals.BURST * 1_000_000 % rate, 0)
         self.assertEqual(len(set(large.schedule(False))), 14)
+        self.assertEqual(len(set(large.schedule(False, True))), 10)
+        for engine, count in (("native", 0), ("indexed-dual", 32), ("dual", 48)):
+            self.assertEqual(large.allocations(dict(engine=engine, anchors=16, count=16)), count)
         self.assertEqual(large.oracle(16384, 32768), expected("graph-hot", 32768, 16, False))
 
     def test_profile_classification(self):
@@ -141,9 +147,36 @@ class Study(unittest.TestCase):
         )
         verify(r)
         self.assertEqual(summarize(r)["deadline_gt10ms_pct"], 50)
+        label, parts = next(tails.breakdown(r))
+        self.assertEqual((label, parts["total"], parts["queue"]), ("response", 11000039, 20))
         r["samples"]["deadline"][1] -= 1
         with self.assertRaises(AssertionError):
             verify(r)
+        with self.assertRaises(AssertionError):
+            list(tails.breakdown(r))
+
+    def test_aligned_slow_samples(self):
+        # For 101 observations use two rounds. The first of two equal
+        # cutoffs wins, even though its components are very different.
+        events = dict(batch=[10, 7, 1] + [8] * 98, round=[19, 15, 15] + [12] * 98)
+        label, parts = next(tails.breakdown(dict(suite="large", samples=events)))
+        self.assertEqual(label, "round")
+        self.assertEqual(parts, dict(n=2, total=34, limit=15, batch=17, resume=17))
+        group = ("large", "hot", "bg", "multi", 3, 16, 12928, 128, 0, 4096, None, label)
+        other = dict(n=2, total=66, limit=30, batch=13, resume=53)
+        row = next(tails.aggregate({group: {0: parts, 1: other}}))
+        self.assertEqual((row["tail_n"], row["batch_pct"], row["resume_pct"]), (4, 30, 70))
+        self.assertEqual(row["median_tail_mean_us"], 0.025)
+
+    def test_distinct_probe_and_business_samples(self):
+        events = dict(
+            batch=[100, 8], resume=[4, 105], round=[104, 113], deadline=[12], driver=[3], queue=[9]
+        )
+        results = dict(tails.breakdown(dict(suite="share", samples=events)))
+        self.assertEqual(results["round"]["batch"], 8)
+        self.assertEqual(results["probe"]["driver"], 3)
+        with self.assertRaises(AssertionError):
+            list(tails.breakdown(dict(suite="large", samples=dict(batch=[3], round=[2]))))
 
 
 if __name__ == "__main__":
