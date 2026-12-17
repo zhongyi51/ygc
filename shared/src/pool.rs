@@ -1,6 +1,6 @@
 //! Stable 64-slot pages. A slot belongs to exactly one state:
 //!   available in a locked bin -> reserved by one shard -> initialized
-//!   -> retired by the unique collector -> available in the bin.
+//!   -> retired by one collector -> available in the bin.
 //! The cache and collector never access one another's slot bytes. Reserved
 //! bits prevent freeing the page even when a shard goes idle. Oversized or
 //! over-aligned records use their own allocation.
@@ -16,8 +16,8 @@ const SLOTS: usize = 64;
 
 #[repr(C, align(64))]
 struct Meta {
-    // Accessed only by the collector, outside bin locks.
-    retired: AtomicU64,
+    // Private to each collection domain, merged under the bin lock.
+    retired: [AtomicU64; 2],
     // Both fields are accessed under BINS[class].
     available: AtomicU64,
     position: AtomicUsize,
@@ -48,7 +48,7 @@ impl Page {
         };
         unsafe {
             ptr.as_ptr().write(Meta {
-                retired: AtomicU64::new(0),
+                retired: [const { AtomicU64::new(0) }; 2],
                 available: AtomicU64::new(0),
                 position: AtomicUsize::new(0),
             })
@@ -158,6 +158,7 @@ impl Cache {
 
 #[derive(Default)]
 pub(crate) struct Recycle {
+    pub(crate) domain: usize,
     pages: [Vec<Page>; CLASSES],
 }
 
@@ -178,12 +179,12 @@ impl Recycle {
         // with even one initialized or retiring slot can have been freed.
         let page = Page(unsafe { ptr.byte_sub(offset).cast() });
         let meta = unsafe { page.meta() };
-        let mask = meta.retired.load(Relaxed);
+        let mask = meta.retired[self.domain].load(Relaxed);
         debug_assert_eq!(mask & (1u64 << slot), 0);
         if mask == 0 {
             self.pages[class].push(page);
         }
-        meta.retired.store(mask | (1u64 << slot), Relaxed);
+        meta.retired[self.domain].store(mask | (1u64 << slot), Relaxed);
     }
 
     pub(crate) fn flush(&mut self) {
@@ -196,10 +197,10 @@ impl Recycle {
                     // SAFETY: a bit in retired keeps the page allocated.
                     let meta = unsafe { page.meta() };
                     let old = meta.available.load(Relaxed);
-                    let returned = meta.retired.load(Relaxed);
+                    let returned = meta.retired[self.domain].load(Relaxed);
                     debug_assert_ne!(returned, 0);
                     debug_assert_eq!(old & returned, 0);
-                    meta.retired.store(0, Relaxed);
+                    meta.retired[self.domain].store(0, Relaxed);
                     let combined = old | returned;
                     if combined == u64::MAX && bin.len() >= EMPTY_LIMIT {
                         if old != 0 {

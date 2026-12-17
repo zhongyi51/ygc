@@ -1,13 +1,14 @@
 //! Publication and scheduling. Allocation takes one short shard lock.
-//! There is one serialized marker, no rendezvous of mutators and no scan
+//! One serialized marker per cohort, no rendezvous of mutators and no scan
 //! of native stacks, thread locals, async frames or runtime queues.
-use crate::collector::{Heap, Report};
+use crate::collector::{Generation, Heap, Report};
 use crate::pool;
 use crate::raw::{Gc, Owner};
 use crate::Trace;
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,6 +20,9 @@ pub enum Schedule {
     /// Coalesced requests to one dedicated, lazily started OS thread.
     #[default]
     Background,
+    /// Run old-generation work on a second OS thread while nursery
+    /// marking and sweeping continues. A synchronous full pass joins both.
+    Overlap,
     /// The allocating thread pays for automatic collection.
     Inline,
     /// Only explicit collections run.
@@ -61,6 +65,7 @@ impl Default for Config {
 pub struct Stats {
     pub cycles: u64,
     pub major: u64,
+    pub old_only: u64,
     pub allocated: u64,
     pub allocated_bytes: u64,
     pub reclaimed: u64,
@@ -113,6 +118,7 @@ struct State {
     spare: Vec<Owner>,
     staged: Vec<Owner>,
     staged_bytes: usize,
+    secondary: Option<Secondary>,
 }
 
 #[derive(Default)]
@@ -248,7 +254,7 @@ impl Runtime {
     #[cold]
     fn automatic(&'static self) {
         match self.config.schedule {
-            Schedule::Background => {
+            Schedule::Background | Schedule::Overlap => {
                 let mut batch = self.batch.lock().unwrap();
                 if !batch.pending {
                     batch.pending = true;
@@ -272,8 +278,23 @@ impl Runtime {
             spare,
             staged,
             staged_bytes,
+            secondary,
         } = &mut *state;
-        let bounded = explicit.is_none() && self.config.schedule == Schedule::Background;
+        let bounded = explicit.is_none()
+            && matches!(
+                self.config.schedule,
+                Schedule::Background | Schedule::Overlap
+            );
+        let overlap = bounded && self.config.schedule == Schedule::Overlap;
+        if let Some(worker) = secondary {
+            worker.rejoin(heap, !overlap);
+        }
+        if overlap && heap.due(self.config.min_old_growth) {
+            let worker = secondary.get_or_insert_with(Secondary::start);
+            if !worker.running {
+                worker.launch(heap.detach());
+            }
+        }
         // Finish the entire previous snapshot before taking another one.
         // Each remaining handle in staged is an outside root for this pass.
         if staged.is_empty() || !bounded {
@@ -308,7 +329,8 @@ impl Runtime {
             drain: start.elapsed(),
             ..Report::default()
         };
-        heap.collect(explicit, self.config.min_old_growth, bytes, &mut report);
+        let kind = if overlap { Some(false) } else { explicit };
+        heap.collect(kind, self.config.min_old_growth, bytes, &mut report);
         report.total = start.elapsed();
         self.in_flight.store(*staged_bytes, Relaxed);
         // A threshold crossing while working on an older snapshot may
@@ -322,10 +344,16 @@ impl Runtime {
         {
             self.batch.lock().unwrap().pending = true;
         }
+        self.record(report, drained, bytes);
+        report
+    }
+
+    fn record(&self, report: Report, drained: usize, bytes: usize) {
         let mut metrics = self.metrics.lock().unwrap();
         let s = &mut metrics.stats;
         s.cycles += 1;
         s.major += u64::from(report.full);
+        s.old_only += u64::from(report.old_only);
         s.allocated += drained as u64;
         s.allocated_bytes += bytes as u64;
         s.reclaimed += report.reclaimed as u64;
@@ -336,8 +364,9 @@ impl Runtime {
         s.busy += report.busy as u64;
         s.invalidations += report.invalidations as u64;
         s.added += report.added as u64;
-        s.live = heap.len();
-        s.live_bytes = heap.bytes;
+        // Each cohort is charged exactly once before it can be detached.
+        s.live = s.live + drained - report.reclaimed;
+        s.live_bytes = s.live_bytes + bytes - report.reclaimed_bytes;
         s.max_drain_bytes = s.max_drain_bytes.max(bytes);
         s.total += report.total;
         s.max_cycle = s.max_cycle.max(report.total);
@@ -352,7 +381,60 @@ impl Runtime {
             }
             metrics.history.push_back(report);
         }
-        report
+    }
+}
+
+// Exactly one old cohort can be detached at a time. Only the primary
+// collector holds an endpoint to submit it. A forced pass takes the same
+// heap lock and rejoins a pending result before sampling the whole heap.
+struct Secondary {
+    tx: mpsc::Sender<Generation>,
+    ready: mpsc::Receiver<Generation>,
+    running: bool,
+}
+impl Secondary {
+    fn start() -> Self {
+        let (tx, rx) = mpsc::channel();
+        let (done, ready) = mpsc::channel();
+        thread::Builder::new()
+            .name("ygc-old".into())
+            .spawn(move || {
+                let mut old = Heap::default();
+                while let Ok(generation) = rx.recv() {
+                    let _scope = Scope::enter();
+                    let (survivors, report) = old.old_pass(generation);
+                    Runtime::global().record(report, 0, 0);
+                    if done.send(survivors).is_err() {
+                        return;
+                    }
+                }
+            })
+            .expect("failed to start ygc old-generation worker");
+        Self {
+            tx,
+            ready,
+            running: false,
+        }
+    }
+    fn launch(&mut self, generation: Generation) {
+        debug_assert!(!self.running);
+        self.tx.send(generation).expect("old worker stopped");
+        self.running = true;
+    }
+    fn rejoin(&mut self, heap: &mut Heap, wait: bool) {
+        if self.running {
+            let result = if wait {
+                self.ready.recv().expect("old worker stopped")
+            } else {
+                match self.ready.try_recv() {
+                    Ok(result) => result,
+                    Err(mpsc::TryRecvError::Empty) => return,
+                    Err(mpsc::TryRecvError::Disconnected) => panic!("old worker stopped"),
+                }
+            };
+            heap.merge(result);
+            self.running = false;
+        }
     }
 }
 

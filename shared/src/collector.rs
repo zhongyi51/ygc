@@ -1,8 +1,8 @@
 //! Concurrent generational trial deletion.
 //!
 //! Pick a cohort, sample incoming strong counts, then scan each owned edge
-//! at most once per source, recording edges into the cohort. The linearization
-//! cut for this conservative snapshot is ACTIVE.swap(0) under DIRTY.
+//! once per source, recording edges into the cohort. The linearization
+//! cut for this conservative snapshot is barrier.active.swap(0) under its dirty lock.
 //!
 //! * At the cut a count cannot exceed the sample unless ADDED is set.
 //! * Every captured edge is still present at the cut, or its source was
@@ -12,6 +12,11 @@
 //! * Tracing from these roots covers every object accessible at the cut.
 //!   Later actions can only use already accessible objects. No layout may
 //!   run a user destructor with access to the omitted dead set.
+//!
+//! Two collectors may own disjoint cohorts. The high bit of the index
+//! separates their namespaces. A handle into the other cohort is always
+//! outside that cohort for the purpose of deciding reachability. Transfers
+//! reset survivor indices before publication through a synchronized channel.
 //!
 //! All dead payloads are destroyed before any dead header is freed. This
 //! keeps handle decrements safe even on cycles and avoids recursive sweeping.
@@ -31,6 +36,8 @@ pub use crate::runtime::{collect_young, configure, force_collect, stats, Config,
 #[derive(Default, Copy, Clone, Debug)]
 pub struct Report {
     pub full: bool,
+    /// An old-only cycle on the secondary thread.
+    pub old_only: bool,
     pub examined: usize,
     pub edges: usize,
     pub busy: usize,
@@ -50,21 +57,34 @@ pub struct Report {
 
 // A ticket is (nonzero epoch, source row). Stale tickets after epoch wrap
 // can only retain extra objects; rows outside the current cohort are ignored.
-static ACTIVE: AtomicU64 = AtomicU64::new(0);
-static DIRTY: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+const DOMAIN: usize = 1usize << 31;
+#[derive(Default)]
+#[repr(align(128))]
+struct Barrier {
+    active: AtomicU64,
+    dirty: Mutex<Vec<u32>>,
+}
+static BARRIERS: [Barrier; 2] = [const {
+    Barrier {
+        active: AtomicU64::new(0),
+        dirty: Mutex::new(Vec::new()),
+    }
+}; 2];
 
 #[inline]
 pub(crate) fn invalidate(ticket: u64) {
     let epoch = ticket >> 32;
-    if ACTIVE.load(SeqCst) == epoch {
-        record_write(epoch, ticket as u32);
+    let source = ticket as u32;
+    let barrier = &BARRIERS[(source >> 31) as usize];
+    if barrier.active.load(SeqCst) == epoch {
+        record_write(barrier, epoch, source & !(DOMAIN as u32));
     }
 }
 
 #[cold]
-fn record_write(epoch: u64, row: u32) {
-    let mut rows = DIRTY.lock().unwrap();
-    if ACTIVE.load(SeqCst) == epoch {
+fn record_write(barrier: &Barrier, epoch: u64, row: u32) {
+    let mut rows = barrier.dirty.lock().unwrap();
+    if barrier.active.load(SeqCst) == epoch {
         rows.push(row);
     }
 }
@@ -85,12 +105,14 @@ pub(crate) struct Pass {
     dirty: Vec<u32>,
     pub(crate) busy: usize,
     epoch: u32,
+    domain: usize,
 }
 
 impl Pass {
     #[inline]
     pub(crate) fn link(&mut self, index: usize) {
-        if index != OUT {
+        if index != OUT && index >> 31 == self.domain {
+            let index = index & !DOMAIN;
             self.trials[index].incoming += 1;
             self.edges.push(index as u32);
         }
@@ -116,16 +138,15 @@ impl Pass {
     }
 
     fn scan(&mut self, cohort: &[Owner], report: &mut Report) {
-        assert!(
-            cohort.len() <= u32::MAX as usize,
-            "too many allocations for one scan"
-        );
+        assert!(cohort.len() < DOMAIN, "too many allocations for one scan");
+        let tag = self.domain * DOMAIN;
+        let barrier = &BARRIERS[self.domain];
         self.trials.clear();
         self.trials.reserve(cohort.len());
         self.edges.clear();
         self.busy = 0;
         for (i, owner) in cohort.iter().enumerate() {
-            owner.set_index(i);
+            owner.set_index(i | tag);
             self.trials.push(Trial {
                 sample: owner.sample(),
                 ..Trial::default()
@@ -133,13 +154,13 @@ impl Pass {
         }
         self.epoch = self.epoch.wrapping_add(1).max(1);
         let epoch = u64::from(self.epoch);
-        ACTIVE.store(epoch, SeqCst);
+        barrier.active.store(epoch, SeqCst);
         #[cfg(test)]
         crate::hooks::at(crate::hooks::Phase::Sampled);
         for (i, owner) in cohort.iter().enumerate() {
             owner.trace(&mut Visitor {
                 pass: self,
-                ticket: (epoch << 32) | (i as u64),
+                ticket: (epoch << 32) | ((i | tag) as u64),
             });
             self.trials[i].end = self.edges.len();
         }
@@ -147,8 +168,8 @@ impl Pass {
         crate::hooks::at(crate::hooks::Phase::Scanned);
         self.dirty.clear();
         {
-            let mut dirt = DIRTY.lock().unwrap();
-            ACTIVE.swap(0, SeqCst);
+            let mut dirt = barrier.dirty.lock().unwrap();
+            barrier.active.swap(0, SeqCst);
             std::mem::swap(&mut *dirt, &mut self.dirty);
         }
         #[cfg(test)]
@@ -199,9 +220,47 @@ pub(crate) struct Heap {
     churn: usize,
 }
 
+pub(crate) struct Generation {
+    entries: Vec<Owner>,
+    bytes: usize,
+}
+
 impl Heap {
-    pub(crate) fn len(&self) -> usize {
-        self.old.len()
+    pub(crate) fn due(&self, min_growth: usize) -> bool {
+        !self.old.is_empty()
+            && (self.bytes.saturating_sub(self.last_full) >= min_growth.max(self.last_full / 2)
+                || self.churn >= min_growth.max(self.last_full).saturating_mul(8))
+    }
+
+    pub(crate) fn detach(&mut self) -> Generation {
+        self.churn = 0;
+        self.last_full = 0;
+        Generation {
+            entries: std::mem::take(&mut self.old),
+            bytes: std::mem::take(&mut self.bytes),
+        }
+    }
+    pub(crate) fn merge(&mut self, mut old: Generation) {
+        self.bytes += old.bytes;
+        self.last_full = old.bytes;
+        if old.entries.len() > self.old.len() {
+            std::mem::swap(&mut old.entries, &mut self.old);
+        }
+        self.old.append(&mut old.entries);
+    }
+    /// Entry point used only by the single secondary worker.
+    pub(crate) fn old_pass(&mut self, old: Generation) -> (Generation, Report) {
+        self.pass.domain = 1;
+        self.recycle.domain = 1;
+        let start = Instant::now();
+        let mut report = Report {
+            old_only: true,
+            ..Report::default()
+        };
+        self.merge(old);
+        self.collect(Some(true), 0, 0, &mut report);
+        report.total = start.elapsed();
+        (self.detach(), report)
     }
 
     pub(crate) fn collect(
@@ -214,10 +273,7 @@ impl Heap {
         // Growth means retained old bytes, not one transient allocation
         // burst. A churn limit still rechecks graphs that ceased to be live.
         self.churn = self.churn.saturating_add(bytes);
-        let full = explicit.unwrap_or_else(|| {
-            self.bytes.saturating_sub(self.last_full) >= min_growth.max(self.last_full / 2)
-                || self.churn >= min_growth.max(self.last_full).saturating_mul(8)
-        });
+        let full = explicit.unwrap_or_else(|| self.due(min_growth));
         self.bytes += bytes;
         if full {
             self.churn = 0;

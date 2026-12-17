@@ -71,6 +71,7 @@ impl Params {
             let mut config = Config {
                 schedule: match self.schedule.as_str() {
                     "bg" | "pace" | "budget" => Schedule::Background,
+                    "overlap" | "dual" => Schedule::Overlap,
                     "inline" => Schedule::Inline,
                     "manual" => Schedule::Manual,
                     s => panic!("unknown schedule {s}"),
@@ -243,7 +244,7 @@ async fn asynchronous(p: &Params) -> Output {
         let work = task(p.clone(), idx, ready.clone(), go.clone());
         #[cfg(feature = "shared")]
         let work = {
-            let budget = p.schedule == "budget";
+            let budget = matches!(p.schedule.as_str(), "budget" | "dual");
             async move {
                 if budget {
                     heap::budgeted(work).await
@@ -358,6 +359,7 @@ fn main() {
     {
         assert_eq!((s.live, s.pending_bytes, s.drop_panics), (0, 0, 0));
         assert_eq!(s.allocated, s.reclaimed);
+        println!("OLD {}", s.old_only - initial.old_only);
         println!(
             "POOL {} {} {}",
             s.pool_reserved_bytes,
