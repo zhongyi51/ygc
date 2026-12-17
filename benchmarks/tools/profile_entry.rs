@@ -1,7 +1,12 @@
 // Only appended to temporary profiling builds by evolution.py.
 // Keep columns in sync with FIELDS in the analysis script.
 thread_local! {
-    static ENTRIES: RefCell<Vec<[u64; 14]>> = const { RefCell::new(Vec::new()) };
+    static ENTRIES: RefCell<Vec<[u64; 19]>> = const { RefCell::new(Vec::new()) };
+    static OLD_NS: Cell<u64> = const { Cell::new(0) };
+    static SNAPSHOT_NS: Cell<u64> = const { Cell::new(0) };
+    static DIRTY_NS: Cell<u64> = const { Cell::new(0) };
+    static GRAY_PAGES: Cell<u64> = const { Cell::new(0) };
+    static GRAY_SLOTS: Cell<u64> = const { Cell::new(0) };
     static BATCH: Cell<u64> = const { Cell::new(0) };
 }
 
@@ -17,13 +22,18 @@ pub fn reset_entries() {
     });
 }
 
-pub fn take_entries() -> Vec<[u64; 14]> {
+pub fn take_entries() -> Vec<[u64; 19]> {
     ENTRIES.take()
 }
 
 impl Heap {
     #[cold]
     fn auto_collect(&mut self) {
+        OLD_NS.set(0);
+        SNAPSHOT_NS.set(0);
+        DIRTY_NS.set(0);
+        GRAY_PAGES.set(0);
+        GRAY_SLOTS.set(0);
         let prior = self.metrics.clone();
         let start = Instant::now();
         self.run_auto_collect();
@@ -43,6 +53,11 @@ impl Heap {
             (m.remembered_objects - prior.remembered_objects) as u64,
             (m.sweep_slices - prior.sweep_slices) as u64,
             (m.bulk_promotions - prior.bulk_promotions) as u64,
+            OLD_NS.get(),
+            SNAPSHOT_NS.get(),
+            DIRTY_NS.get(),
+            GRAY_PAGES.get(),
+            GRAY_SLOTS.get(),
             m.pending_drops as u64,
         ];
         ENTRIES.with_borrow_mut(|v| v.push(entry));

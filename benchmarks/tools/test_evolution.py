@@ -1,0 +1,68 @@
+"""Small independent checks for analysis code. No benchmark binaries needed."""
+import random
+import unittest
+
+from evolution import FIELDS, check_probe, probe_summary, quantile, stage_summary
+from paired import compare, pooled, resample
+
+
+def event(batch, ns, **counters):
+    return [batch, ns] + [counters.get(k, 0) for k in FIELDS[2:]]
+
+
+class Analysis(unittest.TestCase):
+    def test_pooled_bootstrap_matches_expanding_whole_processes(self):
+        rng = random.Random(2026)
+        for size in (1, 2, 4, 13):
+            for n in (1, 19, 99, 100, 200, 212):
+                values = [[rng.randint(0, 90) for _ in range(n+i)] for i in range(size)]
+                summary = pooled(values)
+                for _ in range(25):
+                    ids = rng.choices(range(size), k=size)
+                    flat = [t for i in ids for t in values[i]]
+                    self.assertEqual(summary(ids), quantile(flat))
+
+    def test_rounds_remain_paired_within_a_seed(self):
+        keys = [(300, 0), (300, 1), (600, 0)]
+        for ids in resample(keys, random.Random(7), 30):
+            self.assertEqual(ids.count(2), 1)
+            self.assertEqual(len(ids), len(keys))
+        groups = {}
+        for engine, factor in [("a", 2), ("b", 1)]:
+            groups["graph", engine, False] = [
+                dict(seed=seed, sample=i, count=512, warm=0, cpu="0",
+                     ns=(j+1)*factor, batch_ns=[(j+1)*factor], drain_ns=0, rss_kib=10)
+                for j, (seed, i) in enumerate(keys)]
+        groups["graph", "b", False].reverse()
+        rows = list(compare(groups, ["a", "b"], 50, quantile))
+        for r in rows:
+            expected = 0 if r["metric"] == "peak_rss_mib" else 50
+            self.assertEqual([r[k] for k in ("reduction_pct", "lo95_pct", "hi95_pct")],
+                             [expected] * 3)
+
+    def test_one_entry_per_trigger_and_sum_within_batch(self):
+        entries = [event(0, 5000, minor=1), event(1, 1000, marks=1, pending=8),
+                   event(1, 2000, sweeps=1, major=1)]
+        m = {"METRICS": [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+             "EXTRA": [1, 0, 0, 0, 0, 0, 0, 0]}
+        row = dict(cycles=2, batch_ns=[8000, 4000])
+        check_probe(m, entries, row)
+        summary = probe_summary({}, [row])
+        self.assertEqual(summary["gc_p99_us"], 5)
+        self.assertEqual(summary["gc_batch_p99_us"], 3)
+        self.assertEqual(summary["gc_ms"], .008)
+        self.assertEqual(summary["pending_peak"], 8)
+        self.assertEqual({s["stage"]: s["tail_count"] for s in stage_summary({}, [row])},
+                         {"minor": 1, "sweep": 0, "commit": 0})
+
+    def test_no_autocollection_has_no_pause_quantile(self):
+        row = dict(cycles=0, batch_ns=[5000])
+        check_probe({"METRICS": [0]*12}, [], row)
+        summary = probe_summary({}, [row])
+        self.assertIsNone(summary["gc_p99_us"])
+        self.assertEqual(summary["gc_batch_p99_us"], 0)
+        self.assertEqual(list(stage_summary({}, [row])), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

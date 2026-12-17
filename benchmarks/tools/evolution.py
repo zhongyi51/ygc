@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import platform
 import random
 import shutil
 import statistics as st
@@ -14,6 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from paired import compare
 from reference import expected
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +37,8 @@ CASES = {
     "retain": (262144, 65536),
 }
 FIELDS = ("batch ns mark_ns finalize_ns sweep_ns minor major marks reclaimed "
-          "traced remembered sweeps bulk pending").split()
+          "traced remembered sweeps bulk old_ns snapshot_ns dirty_ns gray_pages "
+          "gray_slots pending").split()
 METRICS = ("minor major traced remembered pages remarks mark_ns finalize_ns "
            "sweep_ns reserved marks incremental").split()
 EXTRA = "sweeps bulk bulk_bytes cohorts aged_reclaimed timed_yields pending finalized".split()
@@ -94,6 +97,30 @@ def replace(text, old, new):
 def instrument(base, current, concurrent):
     path = base / "src/gc.rs"
     gc = replace(path.read_text(), "fn auto_collect(&mut self) {", "fn run_auto_collect(&mut self) {")
+    gc = replace(gc, "            let mut source = DIRTY.get();",
+                 "            let dirty_start = Instant::now();\n            let mut source = DIRTY.get();")
+    gc = replace(gc, "                source = p.next_dirty.get();\n            }",
+                 "                source = p.next_dirty.get();\n            }\n"
+                 "            DIRTY_NS.set(DIRTY_NS.get() + dirty_start.elapsed().as_nanos() as u64);")
+    inc_path = base / "src/gc/incremental.rs"
+    inc = replace(inc_path.read_text(), "            self.start_marking();",
+                  "            self.start_marking();\n"
+                  "            super::SNAPSHOT_NS.set(start.elapsed().as_nanos() as u64);")
+    inc = replace(inc, "        let mut visited = 0;",
+                  "        let mut visited = 0;\n        let mut gray_pages = 0u64;")
+    inc = replace(inc, "            let _reset = Reset::enter(&SCANNING, true);",
+                  "            let prior = visited;\n"
+                  "            let _reset = Reset::enter(&SCANNING, true);")
+    inc = replace(inc, "                visited += bits.count_ones() as usize;",
+                  "                gray_pages += 1;\n                visited += bits.count_ones() as usize;")
+    inc = replace(inc, "        }\n        self.metrics.traced_objects =",
+                  "            super::GRAY_PAGES.set(gray_pages);\n"
+                  "            super::GRAY_SLOTS.set((visited - prior) as u64);\n"
+                  "        }\n        self.metrics.traced_objects =")
+    inc = replace(inc, "            self.metrics.mark_time += elapsed;",
+                  "            super::OLD_NS.set(elapsed.as_nanos() as u64);\n"
+                  "            self.metrics.mark_time += elapsed;")
+    inc_path.write_text(inc)
     timer = (TOOLS / "profile_entry.rs").read_text()
     if not current:
         for member in ("sweep_slices", "bulk_promotions"):
@@ -127,12 +154,27 @@ def copy_inputs(source, dest):
     shutil.copytree(ROOT / "src", bench / "src")
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def inputs(base):
+    h = hashlib.sha256()
+    for path in sorted(base.rglob("*")):
+        if path.is_file():
+            h.update(path.relative_to(base).as_posix().encode() + b"\0")
+            h.update(bytes.fromhex(digest(path)))
+    return h.hexdigest()
+
+
 def build_one(src, label):
     current = label != "before"
     worker = label == "worker"
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         base = Path(tmp)
         copy_inputs(src, base)
+        record = dict(source=inputs(base), rustc=subprocess.check_output(
+            ["rustc", "-Vv"], cwd=base, text=True).strip(), binaries={})
         if current:
             main = base / "benchmarks/src/main.rs"
             marker = '    if mode != "auto" {'
@@ -150,6 +192,9 @@ def build_one(src, label):
                             "--features", features, "--bin", "ygc-bench",
                             "--target-dir", target], cwd=base / "benchmarks", check=True)
             shutil.copy2(target / "release/ygc-bench", BIN / name)
+            record["binaries"][name] = dict(sha256=digest(BIN / name), features=features,
+                                              inputs=inputs(base))
+        (WORK / (label + ".json")).write_text(json.dumps(record, indent=2) + "\n")
 
 
 def build(args):
@@ -169,7 +214,8 @@ def build(args):
     if args.worker or args.worker_only:
         build_one(ROOT.parent, "worker")
     for f in sorted(BIN.iterdir()):
-        print(hashlib.sha256(f.read_bytes()).hexdigest(), f.name)
+        if f.stem.removesuffix("-probe") in ("before", "after", "worker", "rss"):
+            print(digest(f), f.name)
 
 
 def check_probe(parts, events, row):
@@ -184,14 +230,23 @@ def check_probe(parts, events, row):
     for e in events:
         assert len(e) == len(FIELDS)
         assert e[1] >= sum(e[2:5])
+        old, snapshot, dirty, pops, slots = e[-6:-1]
+        assert snapshot <= old <= e[2] and old + dirty <= e[2] + e[3]
+        assert pops <= slots <= 64 * pops
         if e[0]:
             batch[e[0] - 1] += e[1]
     for field in ("mark_ns", "finalize_ns", "sweep_ns", "minor", "major",
                   "traced", "remembered", "marks", "sweeps", "bulk"):
         assert sum(e[FIELDS.index(field)] for e in events) == m.get(field, 0), field
     assert all(gc <= ns for gc, ns in zip(batch, row["batch_ns"], strict=True))
-    assert events[-1][-1] == m.get("pending", 0)
+    assert (events[-1][-1] if events else 0) == m.get("pending", 0)
     row.update(metrics=m, events=events)
+
+
+def version(engine):
+    if engine in ("concurrent", "compiled"):
+        return "worker"
+    return "before" if engine == "before" else "after"
 
 
 def run(cpu, spec, sample, seed, quick):
@@ -199,10 +254,7 @@ def run(cpu, spec, sample, seed, quick):
     n, warm = CASES[case]
     if quick:
         n, warm = 65536, 16384
-    version = "before" if engine == "before" else "after"
-    if engine in ("concurrent", "compiled"):
-        version = "worker"
-    program = BIN / (version + ("-probe" if probe else ""))
+    program = BIN / (version(engine) + ("-probe" if probe else ""))
     env = {k: v for k, v in os.environ.items() if not k.startswith("BENCH_")}
     if engine in ("eager", "two"):
         env["BENCH_POLICY"] = engine
@@ -240,6 +292,18 @@ def run(cpu, spec, sample, seed, quick):
 def measure(args):
     args.out.mkdir(exist_ok=True, parents=True)
     rng = random.Random(args.seed)
+    builds = {}
+    for engine in args.engines:
+        label = version(engine)
+        rec = json.loads((WORK / (label + ".json")).read_text())
+        for name, item in rec["binaries"].items():
+            assert digest(BIN / name) == item["sha256"], "Rebuild " + name
+        builds[label] = rec
+    info = dict(cpu=args.cpu, architecture=platform.machine(), system=platform.system(),
+                python=platform.python_version(), quick=args.quick, cases=args.cases,
+                engines=args.engines, seed=args.seed, reps=args.reps, probes=args.probes,
+                batch=512, warmup_rounds=3, builds=builds, rss_sha256=digest(BIN / "rss"))
+    (args.out / "manifest.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n")
     jobs = [(engine, case, probe) for case in args.cases for engine in args.engines
             for probe in (False, True) if (args.probes if probe else args.reps) > 0]
     for case in args.cases:
@@ -278,7 +342,7 @@ def probe_summary(key, group):
             pauses.append(e[1])
             if e[0]:
                 ns[e[0]-1] += e[1]
-        peaks.append(max(e[1] for e in r["events"]))
+        peaks.append(max((e[1] for e in r["events"]), default=0))
         batches.append(quantile(ns))
     med = st.median
     def us(v):
@@ -287,22 +351,33 @@ def probe_summary(key, group):
         return round(v / 1e6, 3)
     def metric(field):
         return med(r["metrics"].get(field, 0) for r in group)
-    return dict(**key, events=len(pauses), gc_p99_us=us(quantile(pauses)),
-                gc_p999_us=us(quantile(pauses, .999)), gc_max_us=us(max(pauses)),
+    def cost(field):
+        i = FIELDS.index(field)
+        return med(sum(e[i] for e in r["events"]) for r in group)
+    return dict(**key, events=len(pauses), gc_p99_us=us(quantile(pauses)) if pauses else None,
+                gc_p999_us=us(quantile(pauses, .999)) if pauses else None,
+                gc_max_us=us(max(pauses)) if pauses else None,
                 gc_median_max_us=us(med(peaks)), gc_batch_p99_us=us(med(batches)),
                 gc_ms=ms(med(sum(e[1] for e in r["events"]) for r in group)),
-                mark_ms=ms(metric("mark_ns")), finalize_ms=ms(metric("finalize_ns")),
+                mark_ms=ms(metric("mark_ns")), old_ms=ms(cost("old_ns")),
+                snapshot_ms=ms(cost("snapshot_ns")), dirty_ms=ms(cost("dirty_ns")),
+                gray_pages=cost("gray_pages"), gray_slots=cost("gray_slots"),
+                finalize_ms=ms(metric("finalize_ns")),
                 sweep_ms=ms(metric("sweep_ns")), traced=metric("traced"),
                 remembered=metric("remembered"), minor=metric("minor"), major=metric("major"),
                 mark_slices=metric("marks"), sweep_slices=metric("sweeps"),
                 bulk=metric("bulk"), cohorts=metric("cohorts"), aged_bytes=metric("aged_reclaimed"),
                 yields=metric("timed_yields"), pending_at_end=metric("pending"),
-                pending_peak=med(max(e[-1] for e in r["events"]) for r in group),
+                pending_peak=med(max((e[-1] for e in r["events"]), default=0) for r in group),
                 **{k: metric(k) for k in CONCURRENT})
 
 
 def stage_summary(key, group):
     kinds = {}
+    events = [e[1] for r in group for e in r["events"]]
+    if not events:
+        return
+    p99 = quantile(events)
     for r in group:
         for event in r["events"]:
             e = dict(zip(FIELDS, event, strict=True))
@@ -321,7 +396,7 @@ def stage_summary(key, group):
             kinds.setdefault(label, []).append(e)
     for stage, sample in sorted(kinds.items()):
         durations = [e["ns"] for e in sample]
-        yield dict(**key, stage=stage, n=len(sample),
+        yield dict(**key, stage=stage, n=len(sample), tail_count=sum(t >= p99 for t in durations),
                    p50_us=quantile(durations, .5)/1000, p99_us=quantile(durations)/1000,
                    max_us=max(durations)/1000, share_pct=round(100 * sum(durations) /
                        sum(e[1] for r in group for e in r["events"]), 2))
@@ -340,7 +415,13 @@ def clean_summary(key, group):
 
 def analyze(args):
     groups = {}
+    hashes = {}
     for folder in args.combine or [args.out]:
+        if (folder / "manifest.json").exists():
+            info = json.loads((folder / "manifest.json").read_text())
+            for rec in info["builds"].values():
+                for name, value in rec["binaries"].items():
+                    assert hashes.setdefault(name, value) == value, "Inconsistent build " + name
         with gzip.open(folder / "runs.jsonl.gz", "rt") as f:
             for line in f:
                 r = json.loads(line)
@@ -360,6 +441,11 @@ def analyze(args):
     write(args.out / "app.csv", clean)
     write(args.out / "pauses.csv", probes)
     write(args.out / "stages.csv", stages)
+    if args.compare:
+        contrasts = [row for pair in args.compare
+                     for row in compare(groups, pair, args.bootstrap, quantile)]
+        assert contrasts
+        write(args.out / "contrasts.csv", contrasts)
 
 
 if __name__ == "__main__":
@@ -373,12 +459,18 @@ if __name__ == "__main__":
     parser.add_argument("--engines", nargs="+", default=["before", "after"])
     parser.add_argument("--out", type=Path, default=WORK / "results")
     parser.add_argument("--combine", type=Path, nargs="+")
+    parser.add_argument("--compare", nargs=2, action="append", metavar=("BASE", "TRIAL"))
+    parser.add_argument("--bootstrap", type=int, default=5000)
     parser.add_argument("--cpu", default=str(min(os.sched_getaffinity(0))))
     parser.add_argument("--seed", type=int, default=123028)
     parser.add_argument("--reps", type=int, default=15)
     parser.add_argument("--probes", type=int, default=9)
     parser.add_argument("--quick", action="store_true")
     opt = parser.parse_args()
+    if not __debug__:
+        parser.error("Keep Python assertions on for all benchmark checks")
+    if opt.reps < 0 or opt.probes < 0 or opt.reps + opt.probes == 0 or opt.bootstrap < 1:
+        parser.error("Expected positive total run count and bootstrap count")
     if opt.action == "build":
         build(opt)
     else:

@@ -15,9 +15,12 @@ jobs:
       - name: Rust benchmark smoke test
         working-directory: benchmarks
         run: |
+          python3 tools/test_evolution.py
           python3 tools/build.py --rust-only
           python3 tools/run.py --suite auto --engines old new --cases vm graph --quick --reps 1 --out tmp/auto.jsonl.gz
           python3 tools/analyze.py --suites auto --subset --folder tmp
+          python3 tools/evolution.py build --current-only --worker
+          python3 tools/evolution.py run --quick --engines after compiled concurrent --cases vm ast graph-hot --reps 1 --probes 1 --out tmp/check-evolution
   nightly:
     runs-on: ubuntu-latest
     steps:
