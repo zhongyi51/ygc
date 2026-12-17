@@ -131,7 +131,7 @@ def environment(job):
             del env[key]
     if job.suite == "service":
         env["YGC_SERVICE"] = "1"
-    if job.suite == "isolation":
+    if job.suite in ("isolation","profile"):
         env["YGC_NO_PROBE"] = "1"
     env.update(GOMAXPROCS="1", GOGC="100", YGC_PACE=str(job.limit_kib*1024))
     return env
@@ -202,7 +202,7 @@ def verify(row, check_oracle=True):
         assert len(measurements["round"]) == len(measurements["resume"]) == batches
         assert all(x+y == z for x, y, z in zip(measurements["batch"], measurements["resume"], measurements["round"], strict=True))
         service = row["suite"] == "service"
-        ticks = tasks if service else 0 if row["suite"]=="isolation" else row["active_ns"]//200_000
+        ticks = tasks if service else 0 if row["suite"] in ("isolation","profile") else row["active_ns"]//200_000
         for field in ("queue", "driver", "deadline"):
             assert len(measurements.get(field, [])) == ticks
         if service:

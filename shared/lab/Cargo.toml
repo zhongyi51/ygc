@@ -8,6 +8,8 @@ publish = false
 
 [features]
 default = ["shared"]
+# Linux/x86-64 lab only. Link with tools/sample.py.
+sampler = []
 shared = ["dep:ys"]
 local = ["dep:ygc"]
 upstream = ["dep:gc"]

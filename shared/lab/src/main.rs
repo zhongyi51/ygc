@@ -427,6 +427,15 @@ fn main() {
     let initial = heap::stats();
     #[cfg(feature = "local")]
     let pre = heap::metrics();
+    #[cfg(feature = "sampler")]
+    unsafe {
+        // SAFETY: the lab links its two no-argument sampler functions
+        // together. Only main calls them, once, around the timed run.
+        unsafe extern "C" {
+            fn ygc_lab_sample_start();
+        }
+        ygc_lab_sample_start();
+    }
     let before_cpu = cpu();
     let t0 = Instant::now();
     let out = black_box(p.run(rt.as_ref()));
@@ -437,6 +446,14 @@ fn main() {
     heap::force_collect();
     let drain = ns(cutoff.elapsed());
     let cpu = cpu() - before_cpu;
+    #[cfg(feature = "sampler")]
+    unsafe {
+        // SAFETY: matched with ygc_lab_sample_start above.
+        unsafe extern "C" {
+            fn ygc_lab_sample_finish();
+        }
+        ygc_lab_sample_finish();
+    }
     let s = heap::stats();
     println!(
         "RESULT {} {wall} {drain} {cpu} {} {} {}",
