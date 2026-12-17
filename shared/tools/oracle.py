@@ -33,12 +33,18 @@ def vm(total, init, checksum):
     return checksum
 
 
-def graph(total, init, checksum, size, period):
-    """period None means immutable shared table plus a separate exchange bank."""
-    state = init
+@lru_cache(None)
+def topology(size):
     links = array('I')
     for i in range(size):
         links.extend(((i+1) % size, (i*37+11) % size, (i ^ 1234) % size, (i-1) % size))
+    return links
+
+
+def graph(total, init, checksum, size, period):
+    """period None means immutable shared table plus a separate exchange bank."""
+    state = init
+    links = topology(size)[:]
     for i in range(total):
         state = (1664525*state + 1013904223) & MASK
         a, b = (state >> 8) % size, (state >> 17) % size
@@ -78,6 +84,8 @@ def expected(case, count, tasks, synchronous):
         n = count//tasks
         if case == 'vm':
             checksum = vm(n, init, checksum)
+        elif case == 'timer':
+            assert not synchronous and n == 1
         elif case == 'ast':
             assert synchronous
             for i in range(n):
@@ -95,6 +103,8 @@ def expected(case, count, tasks, synchronous):
 
 
 def allocations(case, count, tasks, synchronous):
+    if case == 'timer':
+        return 0
     if family(case) == "vm":
         if case in ("vm-send", "vm-borrow", "vm-borrow-once"):
             return 2*((count//tasks + 15)//16)*tasks

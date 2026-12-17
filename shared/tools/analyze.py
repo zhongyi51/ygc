@@ -41,10 +41,13 @@ def summarize(row):
     if row.get("exchanges"):
         record["cross_lane_pct"] = 100*row["cross_lane"]/row["exchanges"]
     if "pending_bytes" in row:
+        if "max_slice_ns" in row:
+            record["max_slice_us"] = row["max_slice_ns"]/1000
         record["pending_mib"] = row["pending_bytes"]/(1 << 20)
         record["allocated_mib"] = row["reclaimed_bytes"]/(1 << 20)
         record["allocations_per_op"] = row["reclaimed"]/row["count"]
-        record["examined_per_alloc"] = row["examined"]/row["reclaimed"]
+        if row["reclaimed"]:
+            record["examined_per_alloc"] = row["examined"]/row["reclaimed"]
         phases = ("publish", "scan", "mark", "sweep")
         duration = sum(record[x+"_ns"] for x in phases)
         if duration:
@@ -57,6 +60,8 @@ def summarize(row):
             record[f"{name}_{key}_us"] = value
         if name in ("round", "deadline", "queue", "batch"):
             record[f"{name}_gt1ms_pct"] = 100 * sum(x > 1_000_000 for x in samples)/len(samples)
+        if name == "deadline" and row["suite"] == "service":
+            record["deadline_gt10ms_pct"] = 100 * sum(x > 10_000_000 for x in samples)/len(samples)
     return record
 
 
@@ -142,7 +147,7 @@ def comparisons(groups):
         refs = []
         def add(**changes):
             refs.append(label(dict(row, **changes)))
-        for name in ("gc", "tls", "inline", "bg", "budget"):
+        for name in ("gc", "tls", "inline", "bg", "budget", "dual", "sliced", "paced-slice"):
             add(engine=name)
         if row["mode"] == "multi":
             add(mode="local", workers=1, engine="tls")
@@ -218,7 +223,7 @@ def check_groups(group_map, published):
         assert len({(r["cpus"], r["seed"], r["quick"]) for r in sample.values()}) == 1
         if published:
             assert not any(x["quick"] for x in sample.values())
-            assert len(sample) == (11 if job.suite in {"one", "scale", "pressure", "isolation"} else 15)
+            assert len(sample) == (11 if job.suite in {"one", "scale", "pressure", "isolation", "service"} else 15)
     if published:
         assert set(schedules) == set(PROFILES)
         for suite, found in schedules.items():

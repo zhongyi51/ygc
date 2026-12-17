@@ -1,4 +1,5 @@
 #![allow(non_local_definitions)] // rust-gc 0.5.1's derive
+mod service;
 #[cfg(feature = "local")]
 mod shards;
 mod work;
@@ -28,6 +29,7 @@ struct Params {
     threads: usize,
     warm: u32,
     no_probe: bool,
+    service: bool,
 }
 
 impl Params {
@@ -48,9 +50,16 @@ impl Params {
             threads: a[7].parse().unwrap(),
             warm: a[8].parse().unwrap(),
             no_probe: std::env::var_os("YGC_NO_PROBE").is_some(),
+            service: std::env::var_os("YGC_SERVICE").is_some(),
         };
         assert_eq!(p.count % (p.tasks * p.batch), 0);
-        assert_eq!(p.warm % (p.tasks * p.batch), 0);
+        if p.service {
+            assert!(matches!(p.mode.as_str(), "local" | "multi"));
+            assert_eq!(p.warm % p.batch, 0);
+            assert_eq!(p.count, p.tasks * p.batch);
+        } else {
+            assert_eq!(p.warm % (p.tasks * p.batch), 0);
+        }
         if p.mode == "sync" {
             assert_eq!((p.threads, p.tasks), (1, 1));
             assert!(!p.case.starts_with("hub") && p.case != "vm-send");
@@ -70,6 +79,10 @@ impl Params {
         p
     }
 
+    #[cfg(feature = "shared")]
+    fn budget(&self) -> bool {
+        matches!(self.schedule.as_str(), "budget" | "dual" | "paced-slice")
+    }
     fn configure(&self) {
         #[cfg(feature = "shared")]
         {
@@ -80,7 +93,7 @@ impl Params {
                     "overlap" | "dual" => Schedule::Overlap,
                     "sliced" | "paced-slice" => Schedule::Sliced,
                     "inline" => Schedule::Inline,
-                    "manual" => Schedule::Manual,
+                    "manual" | "clock" => Schedule::Manual,
                     s => panic!("unknown schedule {s}"),
                 },
                 history: 8192,
@@ -267,6 +280,9 @@ fn probe(start: Instant, done: Arc<OnceLock<Instant>>) -> tokio::task::JoinHandl
 }
 
 async fn asynchronous(p: &Params) -> Output {
+    if p.service {
+        return service::run(p).await;
+    }
     let ready = Arc::new(Barrier::new(p.tasks as usize + 1));
     let (start, go) = watch::channel(false);
     let shared = Shared::new(&p.case);
@@ -299,7 +315,7 @@ async fn asynchronous(p: &Params) -> Output {
         );
         #[cfg(feature = "shared")]
         let work = {
-            let budget = matches!(p.schedule.as_str(), "budget" | "dual" | "paced-slice");
+            let budget = p.budget();
             async move {
                 if budget {
                     heap::budgeted(work).await
@@ -399,6 +415,7 @@ fn main() {
     if p.warm > 0 {
         let warm = Params {
             count: p.warm,
+            tasks: if p.service { p.warm / p.batch } else { p.tasks },
             ..p.clone()
         };
         // Cross-language programs use the same three warm rounds.

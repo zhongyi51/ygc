@@ -28,13 +28,13 @@ mkdir -p "$out"
     valgrind --version || true
     sha256sum lab/target/bin/* lab/Cargo.lock Cargo.lock
 } >"$out/environment.txt"
-if (( $# == 0 ));then set -- tokio share sync one scale pressure isolation;fi
+if (( $# == 0 ));then set -- tokio share sync one scale pressure isolation service;fi
 for suite; do
     cpus=$many
     reps=15
     case "$suite" in
         one) cpus=$one; reps=11;;
-        scale|pressure|isolation) reps=11;;
+        scale|pressure|isolation|service) reps=11;;
     esac
     python3 tools/measure.py "$suite" --seed "${SEED:-20261217}" --cpus "$cpus" --out "$out/$suite.jsonl.gz" --reps "${REPS:-$reps}"
 done

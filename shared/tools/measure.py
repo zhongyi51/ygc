@@ -20,7 +20,7 @@ GC = ("majors", "examined", "edges", "busy", "invalidated", "added", "reclaimed"
       "reclaimed_bytes", "gc_ns", "publish_ns", "scan_ns", "mark_ns", "sweep_ns")
 TLS = ("minors", "majors", "traced", "finalized", "remarks", "reclaimed")
 APPLICATION = ("checksum", "wall_ns", "drain_ns", "cpu_ns", "active_ns", "moves", "pace_calls")
-PROFILES = ("sync", "one", "tokio", "share", "scale", "pressure", "isolation")
+PROFILES = ("sync", "one", "tokio", "share", "scale", "pressure", "isolation", "service")
 M = 1 << 20
 
 
@@ -41,12 +41,12 @@ class Job:
 def jobs(suite):
     if suite == "one":
         for case in ("vm", "graph", "graph-hot"):
-            for engine in ("gc", "tls", "inline", "bg", *EXTERNAL):
+            for engine in ("gc", "tls", "inline", "bg", "sliced", *EXTERNAL):
                 yield Job(suite, case, engine, "sync", 1, 1, M if case == "vm" else M//4, 512,
                           M//8 if case == "vm" else M//16)
     elif suite == "sync":
         for case in ("vm", "vm-borrow", "graph", "graph-hot", "graph-cold", "ast", "vm-once", "vm-borrow-once"):
-            engines = ["inline", "bg", "overlap"]
+            engines = ["inline", "bg", "overlap", "sliced"]
             if "once" not in case:
                 engines += ["gc", "tls"]
             for engine in engines:
@@ -58,31 +58,45 @@ def jobs(suite):
         for case in cases:
             n = (4*M if case in ("vm-borrow", "vm-borrow-once", "vm-send") else
                  M if case.startswith("vm") else M//2)
-            local = ["inline", "bg", "budget"]
+            local = ["inline", "bg", "budget", "paced-slice"]
             if "once" not in case and "frozen" not in case:
                 local.extend(("gc", "tls"))
             for engine in local:
                 yield Job(suite, case, engine, "local", 1, 16, n, 128, n//8)
-            for engine in ("inline", "bg", "budget", "overlap", "dual"):
+            for engine in ("inline", "bg", "budget", "overlap", "dual", "sliced", "paced-slice"):
                 yield Job(suite, case, engine, "multi", 3, 16, n, 128, n//8)
     elif suite == "scale":
         for case in ("vm-send", "graph-hot", "hub-frozen"):
             for workers in (1, 2, 3, 4):
-                for engine in ("bg", "budget"):
+                for engine in ("bg", "budget", "paced-slice"):
                     n = 4*M if case == "vm-send" else M//2
                     yield Job(suite, case, engine, "multi", workers, 16, n, 128, n//8)
+    elif suite == "service":
+        for mode, workers in (("local",1),("multi",3)):
+            yield Job(suite,"timer","clock",mode,workers,2048,2048,1,256)
+        for case in ("vm", "vm-borrow", "hub", "hub-frozen"):
+            batch = 512 if case.startswith("vm") else 192
+            tasks = 2048
+            n = tasks * batch
+            local = ["inline", "paced-slice"]
+            if case != "hub-frozen":
+                local += ["gc", "tls"]
+            for engine in local:
+                yield Job(suite, case, engine, "local", 1, tasks, n, batch, n//8)
+            for engine in ("inline", "bg", "budget", "dual", "paced-slice"):
+                yield Job(suite, case, engine, "multi", 3, tasks, n, batch, n//8)
     elif suite == "isolation":
         for case in ("vm", "vm-borrow", "graph", "graph-hot"):
             n = 24*128*({"vm": 256, "vm-borrow": 1024}.get(case, 128))
             for workers in (3, 4):
                 yield Job(suite, case, "tls", "shards", workers, 24, n, 128, n//8)
-                for engine in ("bg", "budget", "dual"):
+                for engine in ("bg", "budget", "dual", "paced-slice"):
                     yield Job(suite, case, engine, "multi", workers, 24, n, 128, n//8)
     elif suite == "pressure":
         for case in ("vm", "graph-hot"):
             n = M if case == "vm" else M//2
             for limit in (512, 2048, 4096, 8192):
-                for engine in ("budget", "dual"):
+                for engine in ("budget", "dual", "paced-slice"):
                     yield Job(suite, case, engine, "multi", 3, 16, n, 128, n//8, limit)
             for engine in ("pace", "bg"):
                 yield Job(suite, case, engine, "multi", 3, 16, n, 128, n//8)
@@ -115,6 +129,8 @@ def environment(job):
             "PROBES", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "GOMEMLIMIT",
             "GODEBUG", "NODE_OPTIONS", "RUST_MIN_STACK"):
             del env[key]
+    if job.suite == "service":
+        env["YGC_SERVICE"] = "1"
     if job.suite == "isolation":
         env["YGC_NO_PROBE"] = "1"
     env.update(GOMAXPROCS="1", GOGC="100", YGC_PACE=str(job.limit_kib*1024))
@@ -130,7 +146,7 @@ def throttled():
 
 def parse(job, raw):
     groups = {}
-    allowed = {"RESULT", "XFER", "DEBT", "GC", "TLS", "WINDOW", "OLD", "POOL", "CYCLES",
+    allowed = {"RESULT", "XFER", "DEBT", "GC", "TLS", "WINDOW", "OLD", "SLICES", "POOL", "CYCLES",
                "RSS", "CPU_US", *(x.upper() for x in SERIES)}
     for line in raw.splitlines():
         parts = line.split()
@@ -155,6 +171,7 @@ def parse(job, raw):
             record.update(zip(("pool_reserved", "pages", "pace_requests"), groups["POOL"], strict=True))
             record.update(zip(("history_size", "max_batch_bytes", "roots", "retained"), groups["WINDOW"], strict=True))
             record["old_only"] = groups["OLD"][0]
+            record.update(zip(("slices","max_slice_ns"),groups["SLICES"],strict=True))
     record["samples"] = {name: groups[name.upper()] for name in SERIES if groups.get(name.upper())}
     return record
 
@@ -175,14 +192,25 @@ def verify(row, check_oracle=True):
         assert len(measurements["force"]) == 1
         assert row["history_size"] == min(row["cycles"], 8192)
         assert row["old_only"] <= row["majors"] <= row["cycles"]
+        if "slices" in row:
+            if row["engine"] in ("sliced", "paced-slice"):
+                assert row["slices"] >= 4 * row["old_only"]
+            else:
+                assert row["slices"] == row["max_slice_ns"] == 0
         assert row["gc_ns"] >= sum(row[x] for x in ("publish_ns", "scan_ns", "mark_ns", "sweep_ns"))
     if not sync:
         assert len(measurements["round"]) == len(measurements["resume"]) == batches
         assert all(x+y == z for x, y, z in zip(measurements["batch"], measurements["resume"], measurements["round"], strict=True))
-        ticks = 0 if row["suite"]=="isolation" else row["active_ns"]//200_000
+        service = row["suite"] == "service"
+        ticks = tasks if service else 0 if row["suite"]=="isolation" else row["active_ns"]//200_000
         for field in ("queue", "driver", "deadline"):
             assert len(measurements.get(field, [])) == ticks
-        assert all(x+y == z for x, y, z in zip(*(measurements.get(k, []) for k in ("queue", "driver", "deadline")), strict=True))
+        if service:
+            assert batches == tasks
+            assert all(x+y+z == d for x,y,z,d in zip(
+                *(measurements[k] for k in ("queue","driver","round","deadline")),strict=True))
+        else:
+            assert all(x+y == z for x, y, z in zip(*(measurements.get(k, []) for k in ("queue", "driver", "deadline")), strict=True))
         assert 0 <= row["moves"] <= batches
         assert row["sent"] == (batches if name == "vm-send" else 0)
         assert 0 <= row["remote"] <= row["sent"]
@@ -224,7 +252,8 @@ def main():
     schedule = [j for j in jobs(args.suite) if (not args.cases or j.case in args.cases)
                 and (not args.engines or j.engine in args.engines)]
     if args.quick:
-        schedule = [replace(j, count=24576, warm=6144) if j.suite == "isolation" else
+        schedule = [replace(j, tasks=128, count=128*j.batch_size, warm=32*j.batch_size) if j.suite=="service" else
+                    replace(j, count=24576, warm=6144) if j.suite == "isolation" else
                     replace(j, count=32768, warm=8192) for j in schedule]
     assert schedule and len(set(schedule)) == len(schedule)
     out = args.out or ROOT/"tmp"/f"{args.suite}.jsonl.gz"
