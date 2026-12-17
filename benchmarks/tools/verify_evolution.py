@@ -50,9 +50,11 @@ def verify(base, report):
             ("policy", [("eager", "after"), ("after", "us25"), ("after", "us75")]),
             ("worker", [("compiled", "concurrent"), ("after", "concurrent")]),
             ("one-cpu", [("compiled", "concurrent")]), ("thread", []),
+            ("pool/app", []), ("pool/clock", []), ("pool", [("vector", "after")]),
         ):
-            sources = [base / name] if name != "." else [base / "main", base / "replication"]
-            if name != ".":
+            joined = {".": ("main", "replication"), "pool": ("pool/app", "pool/clock")}
+            sources = [base / part for part in joined.get(name, (name,))]
+            if name not in joined:
                 info = json.loads((base / name / "manifest.json").read_text())
                 assert not info["quick"] and info["batch"] == 512 and info["warmup_rounds"] == 3
                 for rec in info["builds"].values():
@@ -60,7 +62,8 @@ def verify(base, report):
                         assert hashes.setdefault(binary, desc) == desc
                 total += (info["probes"] + info["reps"]) * len(info["cases"]) * len(info["engines"])
             subdir = dest / name
-            ev.analyze(SimpleNamespace(combine=sources, out=subdir, compare=pairs, bootstrap=5000))
+            ev.analyze(SimpleNamespace(combine=sources, out=subdir, compare=pairs,
+                                       align_pools=name == "pool", bootstrap=5000))
             files = {p.name for p in subdir.glob("*.csv")}
             assert files and files == {p.name for p in (base / name).glob("*.csv")}, name
             for f in files:

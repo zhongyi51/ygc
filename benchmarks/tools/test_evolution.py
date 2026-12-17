@@ -2,7 +2,9 @@
 import random
 import unittest
 
-from evolution import FIELDS, check_probe, clock_summary, probe_summary, quantile, stage_summary
+from evolution import (FIELDS, SWEEP_FIELDS, check_probe, clock_summary, probe_summary,
+                       quantile, shares, stage_summary)
+from pool_effect import WATCH, summarize
 from paired import compare, pooled, resample
 
 
@@ -71,6 +73,36 @@ class Analysis(unittest.TestCase):
         runs[1]["events"][1] = event(2, 2000, marks=1)
         with self.assertRaises(AssertionError):
             clock_summary({}, runs)
+
+    def test_pool_events_match_and_use_uninstrumented_batches(self):
+        case = "graph-hot"
+        i, batch = WATCH[case]
+        groups = {}
+        for engine in ("vector", "after"):
+            latency = [0] * (batch + 10)
+            latency[batch-1] = 5000
+            latency[batch+4] = 6000
+            latency[batch+5] = 8000
+            groups[case, engine, False] = [dict(batch_ns=latency)]
+            phases = [[0] * 6 for _ in range(i+1)]
+            phases[i][-1] = int(engine == "vector")
+            events = [event(0, 2)]*i + [event(batch, 1000, sweeps=1)]
+            groups[case, engine, True] = [dict(events=events, event_cpu_ns=[900]*(i+1),
+                                               sweep_phases=phases)]
+        output = list(summarize(groups, FIELDS, SWEEP_FIELDS))
+        self.assertEqual([r["pool_growth"] for r in output], [1, 0])
+        self.assertEqual([output[0][k] for k in ("batch_us", "nearby_max_us", "entry_us", "cpu_us")],
+                         [5, 6, 1, .9])
+        events[1] = event(0, 2, minor=1)
+        with self.assertRaises(AssertionError):
+            list(summarize(groups, FIELDS, SWEEP_FIELDS))
+
+    def test_ratios_use_the_median_of_each_process_share(self):
+        runs = [dict(ns=100, events=[event(1, 50, mark_ns=40)]),
+                dict(ns=2000, events=[event(1, 200, mark_ns=40)])]
+        result = shares({}, runs)
+        self.assertEqual(result["auto_pct"], 30)
+        self.assertEqual(result["mark_pct"], 50)
 
     def test_no_autocollection_has_no_pause_quantile(self):
         row = dict(cycles=0, batch_ns=[5000])

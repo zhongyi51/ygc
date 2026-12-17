@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import pool_effect
 from paired import compare
 from reference import expected
 
@@ -23,6 +24,7 @@ TOOLS = ROOT / "tools"
 WORK = ROOT / "tmp" / "evolution"
 BIN = WORK / "bin"
 BEFORE = "0ffc8f7"
+POOL_CONTROL = "cb5adf1"
 CASES = {
     "vm": (1048576, 131072),
     "vm-borrow": (1048576, 131072),
@@ -150,12 +152,18 @@ def instrument(base, current, concurrent, thread_clock=False):
                            "                let start_retire = Instant::now();\n"
                            "                self.retire(p);\n"
                            "                super::measure_sweep(1, start_retire, 1);")
-            body = replace(body, "                self.pools[p.pool].available.push(p);",
-                           "                let list = &mut self.pools[p.pool].available;\n"
-                           "                let grew = usize::from(list.len() == list.capacity());\n"
-                           "                let start_push = Instant::now();\n"
-                           "                list.push(p);\n"
-                           "                super::measure_sweep(2, start_push, grew);")
+            if "self.pools[p.pool].available.push(p);" in body:
+                body = replace(body, "                self.pools[p.pool].available.push(p);",
+                               "                let list = &mut self.pools[p.pool].available;\n"
+                               "                let grew = usize::from(list.len() == list.capacity());\n"
+                               "                let start_push = Instant::now();\n"
+                               "                list.push(p);\n"
+                               "                super::measure_sweep(2, start_push, grew);")
+            else:
+                body = replace(body, "                self.pools[p.pool].push(p);",
+                               "                let start_push = Instant::now();\n"
+                               "                self.pools[p.pool].push(p);\n"
+                               "                super::measure_sweep(2, start_push, 0);")
             sweep.write_text(source[:at] + body)
         else:
             timer = replace(timer, "fn measure_sweep(", "#[allow(dead_code)]\nfn measure_sweep(")
@@ -235,26 +243,33 @@ def build_one(src, label, thread_clock=False):
         (WORK / (manifest + ".json")).write_text(json.dumps(record, indent=2) + "\n")
 
 
+def snapshot(path, label, commit, thread_clock):
+    if path:
+        build_one(Path(path).resolve(), label, thread_clock)
+    else:
+        with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+            archive = subprocess.check_output(["git", "archive", commit, "Cargo.toml", "Cargo.lock",
+                                               "src", "ygc_derive", "benches"], cwd=ROOT.parent)
+            subprocess.run(["tar", "-xf", "-", "-C", tmp], input=archive, check=True)
+            build_one(Path(tmp), label, thread_clock)
+
+
 def build(args):
     BIN.mkdir(exist_ok=True, parents=True)
     if args.thread_clock:
         assert (platform.system(), platform.machine()) == ("Linux", "x86_64")
     subprocess.run(["cc", "-O2", "-o", BIN / "rss", TOOLS / "rss.c"], check=True)
     if not (args.current_only or args.worker_only):
-        if args.baseline:
-            build_one(args.baseline.resolve(), "before", args.thread_clock)
-        else:
-            with tempfile.TemporaryDirectory(dir=WORK) as tmp:
-                archive = subprocess.check_output(["git", "archive", BEFORE, "Cargo.toml", "Cargo.lock",
-                                                   "src", "ygc_derive", "benches"], cwd=ROOT.parent)
-                subprocess.run(["tar", "-xf", "-", "-C", tmp], input=archive, check=True)
-                build_one(Path(tmp), "before", args.thread_clock)
+        snapshot(args.baseline, "before", BEFORE, args.thread_clock)
+    if args.pool_control is not None:
+        snapshot(args.pool_control, "vector", POOL_CONTROL, args.thread_clock)
     if not args.worker_only:
         build_one(ROOT.parent, "after", args.thread_clock)
     if args.worker or args.worker_only:
         build_one(ROOT.parent, "worker")
     for f in sorted(BIN.iterdir()):
-        if f.stem.removesuffix("-probe").removesuffix("-thread") in ("before", "after", "worker", "rss"):
+        label = f.stem.removesuffix("-probe").removesuffix("-thread")
+        if label in ("before", "after", "worker", "vector", "rss"):
             print(digest(f), f.name)
 
 
@@ -286,7 +301,7 @@ def check_probe(parts, events, row):
 def version(engine):
     if engine in ("concurrent", "compiled"):
         return "worker"
-    return "before" if engine == "before" else "after"
+    return engine if engine in ("before", "vector") else "after"
 
 
 def run(cpu, spec, sample, seed, quick, thread_clock=False):
@@ -306,7 +321,7 @@ def run(cpu, spec, sample, seed, quick, thread_clock=False):
     elif engine == "sync":
         env["BENCH_SYNC"] = "1"
     else:
-        assert engine in ("before", "after", "compiled")
+        assert engine in ("before", "after", "compiled", "vector")
     args = ["taskset", "-c", str(cpu), BIN / "rss", program,
             case, str(n), "512", str(warm), "auto"]
     raw = subprocess.check_output(args, env=env, text=True)
@@ -491,6 +506,21 @@ def clock_summary(key, group):
     return summary, positions[:10]
 
 
+def shares(key, group):
+    # Per-process ratios avoid using a ratio of medians or letting the
+    # single slowest process dominate a phase attribution.
+    names = ("mark_ns", "finalize_ns", "sweep_ns", "old_ns", "snapshot_ns", "dirty_ns")
+    totals = [sum(e[1] for e in r["events"]) for r in group]
+    output = dict(**key, auto_pct=round(st.median(100*t/r["ns"]
+                  for r, t in zip(group, totals, strict=True)), 3))
+    for name in names:
+        i = FIELDS.index(name)
+        values = [100*sum(e[i] for e in r["events"])/t
+                  for r, t in zip(group, totals, strict=True) if t]
+        output[name[:-3] + "_pct"] = round(st.median(values), 3) if values else None
+    return output
+
+
 def clean_summary(key, group):
     # Compute medians before converting units, exactly as in paired.py.
     # With even sample counts, a rounding boundary can otherwise differ.
@@ -550,7 +580,7 @@ def analyze(args):
                 groups.setdefault(key, []).append(r)
         assert not todo, "Missing measurements"
     args.out.mkdir(exist_ok=True, parents=True)
-    clean, probes, stages, clocks, recurring = [], [], [], [], []
+    clean, probes, stages, clocks, recurring, fractions = [], [], [], [], [], []
     for (case, engine, probe), group in sorted(groups.items()):
         assert len({(r["seed"], r["sample"]) for r in group}) == len(group)
         assert len({r["count"] for r in group}) == 1
@@ -561,15 +591,21 @@ def analyze(args):
                 if summary:
                     clocks.append(summary)
                     recurring.extend(top)
+            fractions.append(shares(key, group))
             probes.append(probe_summary(key, group))
             stages.extend(stage_summary(key, group))
         else:
             clean.append(clean_summary(key, group))
+    write(args.out / "shares.csv", fractions)
     write(args.out / "clocks.csv", clocks)
     write(args.out / "recurring.csv", recurring)
     write(args.out / "app.csv", clean)
     write(args.out / "pauses.csv", probes)
     write(args.out / "stages.csv", stages)
+    if args.align_pools:
+        aligned = list(pool_effect.summarize(groups, FIELDS, SWEEP_FIELDS))
+        assert len(aligned) == 2 * len(pool_effect.WATCH)
+        write(args.out / "aligned.csv", aligned)
     if args.compare:
         contrasts = [row for pair in args.compare
                      for row in compare(groups, pair, args.bootstrap, quantile)]
@@ -583,7 +619,11 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path, help="unpacked ygc tree at " + BEFORE)
     parser.add_argument("--current-only", action="store_true")
     parser.add_argument("--thread-clock", action="store_true",
-                        help="separate Linux x86-64 dual-clock probes for before and after")
+                        help="separate Linux x86-64 dual-clock probes for deterministic revisions")
+    parser.add_argument("--pool-control", nargs="?", const="", metavar="PATH",
+                        help="also build the Vec-based pool from Git " + POOL_CONTROL + " or a path")
+    parser.add_argument("--align-pools", action="store_true",
+                        help="check preselected sweep positions in the full pool study")
     parser.add_argument("--worker", action="store_true")
     parser.add_argument("--worker-only", action="store_true")
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
@@ -601,8 +641,8 @@ if __name__ == "__main__":
     if not __debug__:
         parser.error("Keep Python assertions on for all benchmark checks")
     if opt.thread_clock:
-        if opt.worker or opt.worker_only or not set(opt.engines) <= {"before", "after"}:
-            parser.error("Use --thread-clock only with the deterministic before/after builds")
+        if opt.worker or opt.worker_only or not set(opt.engines) <= {"before", "after", "vector"}:
+            parser.error("Use --thread-clock only with the deterministic before/after/vector builds")
         opt.reps = 0
     if opt.reps < 0 or opt.probes < 0 or opt.reps + opt.probes == 0 or opt.bootstrap < 1:
         parser.error("Expected positive total run count and bootstrap count")
