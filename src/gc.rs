@@ -1,377 +1,595 @@
-use crate::set_data_ptr;
+//! Thread-local, non-moving generational mark/sweep.
+//!
+//! At a mutator boundary all survivors of the last cycle are old and
+//! marked. Each subsequent allocation contributes a young bit. A minor
+//! collection visits only nursery pages and remembered old sources.
+//! See docs/design.md for invariants, including panic and TLS handling.
+
+mod page;
+
 use crate::trace::Trace;
-use std::alloc::{alloc, dealloc, Layout};
+use page::Block;
+pub(crate) use page::{GcBoxHeader, Slot};
+use std::alloc::Layout;
+use std::any::TypeId;
 use std::cell::{Cell, RefCell};
 use std::mem;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::ptr::{self, NonNull};
+use std::thread::LocalKey;
+#[cfg(feature = "profile")]
+use std::time::Instant;
 
-#[cfg(feature = "nightly")]
-use std::marker::Unsize;
+type Work = RefCell<Vec<Slot>>;
 
-struct GcState {
-    stats: GcStats,
-    config: GcConfig,
-    boxes_start: Option<NonNull<GcBox<dyn Trace>>>,
+thread_local! {
+    static HEAP: RefCell<Heap> = RefCell::new(Heap::default());
+    // These keys deliberately have no destructors. Trace, Drop and
+    // finalization can run while HEAP itself is being destroyed.
+    static WORK: Cell<*const Work> = const { Cell::new(ptr::null()) };
+    static OWNER: Cell<Option<Slot>> = const { Cell::new(None) };
+    static DIRTY: Cell<Option<Block>> = const { Cell::new(None) };
+    static DROPPING: Cell<bool> = const { Cell::new(false) };
+    static ROOT_ADDED: Cell<bool> = const { Cell::new(false) };
+    static EDITING: Cell<bool> = const { Cell::new(false) };
+    static FULL_REQUIRED: Cell<bool> = const { Cell::new(false) };
 }
 
-impl Drop for GcState {
+struct Reset<T: Copy + 'static>(&'static LocalKey<Cell<T>>, T);
+
+impl<T: Copy> Reset<T> {
+    #[inline]
+    fn enter(key: &'static LocalKey<Cell<T>>, value: T) -> Self {
+        Self(key, key.replace(value))
+    }
+}
+
+impl<T: Copy> Drop for Reset<T> {
+    #[inline]
     fn drop(&mut self) {
-        if !self.config.leak_on_drop {
-            collect_garbage(self);
-        }
-        // We have no choice but to leak any remaining nodes that
-        // might be referenced from other thread-local variables.
+        self.0.set(self.1);
     }
 }
 
-// Whether or not the thread is currently in the sweep phase of garbage collection.
-// During this phase, attempts to dereference a `Gc<T>` pointer will trigger a panic.
-thread_local!(pub static GC_DROPPING: Cell<bool> = const { Cell::new(false) });
-struct DropGuard;
-impl DropGuard {
-    fn new() -> DropGuard {
-        GC_DROPPING.with(|dropping| dropping.set(true));
-        DropGuard
-    }
-}
-impl Drop for DropGuard {
-    fn drop(&mut self) {
-        GC_DROPPING.with(|dropping| dropping.set(false));
-    }
-}
+/// True outside the phase in which the collector runs destructors.
 #[must_use]
+#[inline]
 pub fn finalizer_safe() -> bool {
-    GC_DROPPING.with(|dropping| !dropping.get())
+    !DROPPING.get()
 }
 
-// The garbage collector's internal state.
-thread_local!(static GC_STATE: RefCell<GcState> = RefCell::new(GcState {
-    stats: GcStats::default(),
-    config: GcConfig::default(),
-    boxes_start: None,
-}));
-
-const MARK_MASK: usize = 1 << (usize::BITS - 1);
-const ROOTS_MASK: usize = !MARK_MASK;
-const ROOTS_MAX: usize = ROOTS_MASK; // max allowed value of roots
-
-pub(crate) struct GcBoxHeader {
-    roots: Cell<usize>, // high bit is used as mark flag
-    next: Cell<Option<NonNull<GcBox<dyn Trace>>>>,
+#[inline]
+pub(crate) fn owner() -> Option<Slot> {
+    OWNER.get()
 }
 
-impl GcBoxHeader {
-    #[inline]
-    pub fn new() -> Self {
-        GcBoxHeader {
-            roots: Cell::new(1), // unmarked and roots count = 1
-            next: Cell::new(None),
+#[inline]
+pub(crate) fn with_owner<R>(parent: Option<Slot>, f: impl FnOnce() -> R) -> R {
+    let _reset = Reset::enter(&OWNER, parent);
+    f()
+}
+
+// Short internal operations on edge arrays never invoke user callbacks.
+// Defend against reentrant collection from allocation and panic hooks.
+pub(crate) fn edit_edges<R>(f: impl FnOnce() -> R) -> R {
+    let _guard = Reset::enter(&EDITING, true);
+    f()
+}
+
+// One bit per dirty old object, one linked list entry per dirty page.
+// No allocation, page lookup by interior address, or heap borrow.
+#[inline]
+pub(crate) fn remember(parent: Option<Slot>) {
+    ROOT_ADDED.set(true);
+    let Some(slot) = parent else {
+        // A manual Trace implementation attached an edge outside the
+        // usual ownership traversal. Do not rely on a partial barrier.
+        FULL_REQUIRED.set(true);
+        return;
+    };
+    let page = slot.block();
+    let bit = slot.bit();
+    if page.young.get() & bit == 0 {
+        let dirty = page.dirty.get();
+        if dirty == 0 {
+            page.next_dirty.set(DIRTY.replace(Some(page)));
         }
-    }
-
-    #[inline]
-    pub fn roots(&self) -> usize {
-        self.roots.get() & ROOTS_MASK
-    }
-
-    #[inline]
-    pub fn inc_roots(&self) {
-        let roots = self.roots.get();
-
-        // abort if the count overflows to prevent `mem::forget` loops
-        // that could otherwise lead to erroneous drops
-        if (roots & ROOTS_MASK) < ROOTS_MAX {
-            self.roots.set(roots + 1); // we checked that this wont affect the high bit
-        } else {
-            panic!("roots counter overflow");
-        }
-    }
-
-    #[inline]
-    pub fn dec_roots(&self) {
-        self.roots.set(self.roots.get() - 1); // no underflow check
-    }
-
-    #[inline]
-    pub fn is_marked(&self) -> bool {
-        self.roots.get() & MARK_MASK != 0
-    }
-
-    #[inline]
-    pub fn mark(&self) {
-        self.roots.set(self.roots.get() | MARK_MASK);
-    }
-
-    #[inline]
-    pub fn unmark(&self) {
-        self.roots.set(self.roots.get() & !MARK_MASK);
+        page.dirty.set(dirty | bit);
     }
 }
 
-#[repr(C)] // to justify the layout computations in GcBox::from_box, Gc::from_raw
+#[inline]
+pub(crate) fn mark(slot: Slot) {
+    let page = slot.block();
+    let bit = slot.bit();
+    let marks = page.marks.get();
+    if marks & bit == 0 {
+        let work = WORK.get();
+        assert!(!work.is_null(), "Gc::trace outside marking");
+        page.marks.set(marks | bit);
+        // SAFETY: mark_from_roots installs a shared reference until
+        // Reset drops, including unwinding. No borrow spans user code.
+        unsafe { &*work }.borrow_mut().push(slot);
+    }
+}
+
+#[repr(C)]
 pub(crate) struct GcBox<T: ?Sized + 'static> {
     header: GcBoxHeader,
     data: T,
 }
 
-impl<T: Trace> GcBox<T> {
-    /// Allocates a garbage collected `GcBox` on the heap,
-    /// and appends it to the thread-local `GcBox` chain. This might
-    /// trigger a collection.
-    ///
-    /// A `GcBox` allocated this way starts its life rooted.
-    pub(crate) fn new(value: T) -> NonNull<Self> {
-        let gcbox = NonNull::from(Box::leak(Box::new(GcBox {
-            header: GcBoxHeader::new(),
-            data: value,
-        })));
-        unsafe { insert_gcbox(gcbox) };
-        gcbox
-    }
-}
-
-impl<
-        #[cfg(not(feature = "nightly"))] T: Trace,
-        #[cfg(feature = "nightly")] T: Trace + Unsize<dyn Trace> + ?Sized,
-    > GcBox<T>
-{
-    /// Consumes a `Box`, moving the value inside into a new `GcBox`
-    /// on the heap. Adds the new `GcBox` to the thread-local `GcBox`
-    /// chain. This might trigger a collection.
-    ///
-    /// A `GcBox` allocated this way starts its life rooted.
-    pub(crate) fn from_box(value: Box<T>) -> NonNull<Self> {
-        let header_layout = Layout::new::<GcBoxHeader>();
-        let value_layout = Layout::for_value::<T>(&*value);
-        // This relies on GcBox being #[repr(C)].
-        let gcbox_layout = header_layout.extend(value_layout).unwrap().0.pad_to_align();
-
-        unsafe {
-            // Allocate the GcBox in a way that's compatible with Box,
-            // since the collector will deallocate it via
-            // Box::from_raw.
-            let gcbox_addr = alloc(gcbox_layout);
-
-            // Since we're not allowed to move the value out of an
-            // active Box, and we will need to deallocate the Box
-            // without calling the destructor, convert it to a raw
-            // pointer first.
-            let value = Box::into_raw(value);
-
-            // Create a pointer with the metadata of value and the
-            // address and provenance of the GcBox.
-            let gcbox = set_data_ptr(value as *mut GcBox<T>, gcbox_addr);
-
-            // Move the data.
-            ptr::addr_of_mut!((*gcbox).header).write(GcBoxHeader::new());
-            ptr::addr_of_mut!((*gcbox).data)
-                .cast::<u8>()
-                .copy_from_nonoverlapping(value.cast::<u8>(), value_layout.size());
-
-            // Deallocate the former Box. (Box only allocates for size
-            // != 0.)
-            if value_layout.size() != 0 {
-                dealloc(value.cast::<u8>(), value_layout);
-            }
-
-            // Add the new GcBox to the chain and return it.
-            let gcbox = NonNull::new_unchecked(gcbox);
-            insert_gcbox(gcbox);
-            gcbox
-        }
-    }
-}
-
-/// Add a new `GcBox` to the current thread's `GcBox` chain. This
-/// might trigger a collection first if enough bytes have been
-/// allocated since the previous collection.
-///
-/// # Safety
-///
-/// `gcbox` must point to a valid `GcBox` that is not yet in a `GcBox`
-/// chain.
-unsafe fn insert_gcbox(gcbox: NonNull<GcBox<dyn Trace>>) {
-    GC_STATE.with(|st| {
-        let mut st = st.borrow_mut();
-
-        // XXX We should probably be more clever about collecting
-        if st.stats.bytes_allocated > st.config.threshold {
-            collect_garbage(&mut st);
-
-            if st.stats.bytes_allocated as f64
-                > st.config.threshold as f64 * st.config.used_space_ratio
-            {
-                // we didn't collect enough, so increase the
-                // threshold for next time, to avoid thrashing the
-                // collector too much/behaving quadratically.
-                st.config.threshold =
-                    (st.stats.bytes_allocated as f64 / st.config.used_space_ratio) as usize;
-            }
-        }
-
-        let next = st.boxes_start.replace(gcbox);
-        gcbox.as_ref().header.next.set(next);
-
-        // We allocated some bytes! Let's record it
-        st.stats.bytes_allocated += mem::size_of_val::<GcBox<_>>(gcbox.as_ref());
-    });
-}
-
 impl<T: ?Sized> GcBox<T> {
-    /// Returns `true` if the two references refer to the same `GcBox`.
-    pub(crate) fn ptr_eq(this: &GcBox<T>, other: &GcBox<T>) -> bool {
-        // Use .header to ignore fat pointer vtables, to work around
-        // https://github.com/rust-lang/rust/issues/46139
-        ptr::eq(&this.header, &other.header)
-    }
-}
-
-impl<T: Trace + ?Sized> GcBox<T> {
-    /// Marks this `GcBox` and marks through its data.
-    pub(crate) unsafe fn trace_inner(&self) {
-        if !self.header.is_marked() {
-            self.header.mark();
-            self.data.trace();
-        }
-    }
-}
-
-impl<T: ?Sized> GcBox<T> {
-    /// Increases the root count on this `GcBox`.
-    /// Roots prevent the `GcBox` from being destroyed by the garbage collector.
-    pub(crate) unsafe fn root_inner(&self) {
-        self.header.inc_roots();
-    }
-
-    /// Decreases the root count on this `GcBox`.
-    /// Roots prevent the `GcBox` from being destroyed by the garbage collector.
-    pub(crate) unsafe fn unroot_inner(&self) {
-        self.header.dec_roots();
-    }
-
-    /// Returns a pointer to the `GcBox`'s value, without dereferencing it.
-    pub(crate) fn value_ptr(this: *const GcBox<T>) -> *const T {
-        unsafe { ptr::addr_of!((*this).data) }
-    }
-
-    /// Returns a reference to the `GcBox`'s value.
+    #[inline]
     pub(crate) fn value(&self) -> &T {
         &self.data
     }
+
+    pub(crate) fn value_ptr(this: *const GcBox<T>) -> *const T {
+        // SAFETY: all callers supply a live GcBox, with correct metadata.
+        unsafe { ptr::addr_of!((*this).data) }
+    }
 }
 
-/// Collects garbage.
-fn collect_garbage(st: &mut GcState) {
-    struct Unmarked<'a> {
-        incoming: &'a Cell<Option<NonNull<GcBox<dyn Trace>>>>,
-        this: NonNull<GcBox<dyn Trace>>,
-    }
-    unsafe fn mark(head: &Cell<Option<NonNull<GcBox<dyn Trace>>>>) -> Vec<Unmarked<'_>> {
-        // Walk the tree, tracing and marking the nodes
-        let mut mark_head = head.get();
-        while let Some(node) = mark_head {
-            if node.as_ref().header.roots() > 0 {
-                node.as_ref().trace_inner();
+impl<T: Trace> GcBox<T> {
+    #[inline]
+    pub(crate) fn new(value: T) -> NonNull<Self> {
+        HEAP.with(|heap| {
+            let mut heap = heap.borrow_mut();
+            let layout = Layout::new::<Self>();
+            // SAFETY: the TypeId identifies the only type stored in the
+            // pool. No code can collect between reservation and write.
+            unsafe {
+                let slot = heap.reserve(
+                    Some(TypeId::of::<T>()),
+                    layout,
+                    mem::needs_drop::<T>(),
+                    |p| p.cast::<Self>(),
+                );
+                let p = slot.ptr().cast::<Self>();
+                ptr::addr_of_mut!((*p).data).write(value);
+                NonNull::new_unchecked(p)
             }
+        })
+    }
 
-            mark_head = node.as_ref().header.next.get();
+    #[cfg(not(feature = "nightly"))]
+    pub(crate) fn from_box(value: Box<T>) -> NonNull<Self> {
+        // Move directly between allocations, avoiding a stack-sized
+        // temporary for large boxed arrays.
+        HEAP.with(|heap| {
+            let mut heap = heap.borrow_mut();
+            let layout = Layout::new::<Self>();
+            // SAFETY: reserve before consuming the Box. On success the
+            // original allocation is freed without dropping the moved T.
+            unsafe {
+                let slot = heap.reserve(
+                    Some(TypeId::of::<T>()),
+                    layout,
+                    mem::needs_drop::<T>(),
+                    |p| p.cast::<Self>(),
+                );
+                let p = slot.ptr().cast::<Self>();
+                let raw = Box::into_raw(value);
+                if mem::size_of::<T>() != 0 {
+                    ptr::copy_nonoverlapping(raw, ptr::addr_of_mut!((*p).data), 1);
+                    std::alloc::dealloc(raw.cast(), Layout::new::<T>());
+                }
+                NonNull::new_unchecked(p)
+            }
+        })
+    }
+}
+
+#[cfg(feature = "nightly")]
+impl<T: Trace + std::marker::Unsize<dyn Trace> + ?Sized> GcBox<T> {
+    pub(crate) fn from_box(value: Box<T>) -> NonNull<Self> {
+        let data_layout = Layout::for_value(&*value);
+        let (layout, offset) = Layout::new::<GcBoxHeader>().extend(data_layout).unwrap();
+        let metadata = ptr::metadata(&*value);
+        let make_ptr = |addr: *mut u8| ptr::from_raw_parts_mut::<Self>(addr.cast::<()>(), metadata);
+        HEAP.with(|heap| {
+            let mut heap = heap.borrow_mut();
+            // SAFETY: use a dedicated page since two values of one DST
+            // may have different sizes, alignments or vtables.
+            unsafe {
+                let slot = heap.reserve(None, layout.pad_to_align(), true, |p| make_ptr(p));
+                let raw = Box::into_raw(value).cast::<u8>();
+                if data_layout.size() != 0 {
+                    ptr::copy_nonoverlapping(raw, slot.ptr().add(offset), data_layout.size());
+                    std::alloc::dealloc(raw, data_layout);
+                }
+                NonNull::new_unchecked(make_ptr(slot.ptr()))
+            }
+        })
+    }
+}
+
+const DEDICATED: usize = usize::MAX;
+
+struct Pool {
+    ty: TypeId,
+    available: Vec<Block>,
+}
+
+#[derive(Default)]
+struct Heap {
+    pools: Vec<Pool>,
+    recent: usize,
+    pages: Vec<Block>,
+    nursery: Vec<Block>,
+    work: Work,
+    nursery_bytes: usize,
+    since_full: usize,
+    last_live: usize,
+    stats: GcStats,
+    metrics: GcMetrics,
+    config: GcConfig,
+}
+
+impl Drop for Heap {
+    fn drop(&mut self) {
+        if !self.config.leak_on_drop && !std::thread::panicking() {
+            self.collect(true);
         }
+        // Other TLS destructors may hold roots. Leave their pages valid
+        // until thread exit. Block is a non-owning pointer.
+    }
+}
 
-        // Collect a vector of all of the nodes which were not marked,
-        // and unmark the ones which were.
-        let mut unmarked = Vec::new();
-        let mut unmark_head = head;
-        while let Some(node) = unmark_head.get() {
-            if node.as_ref().header.is_marked() {
-                node.as_ref().header.unmark();
-            } else {
-                unmarked.push(Unmarked {
-                    incoming: unmark_head,
-                    this: node,
+impl Heap {
+    #[inline]
+    fn pool(&mut self, ty: TypeId) -> usize {
+        if self.pools.get(self.recent).is_some_and(|p| p.ty == ty) {
+            return self.recent;
+        }
+        self.recent = self
+            .pools
+            .iter()
+            .position(|p| p.ty == ty)
+            .unwrap_or_else(|| {
+                self.pools.push(Pool {
+                    ty,
+                    available: Vec::new(),
                 });
-            }
-            unmark_head = &node.as_ref().header.next;
-        }
-        unmarked
+                self.pools.len() - 1
+            });
+        self.recent
     }
 
-    unsafe fn sweep(finalized: Vec<Unmarked<'_>>, bytes_allocated: &mut usize) {
-        let _guard = DropGuard::new();
-        for node in finalized.into_iter().rev() {
-            if node.this.as_ref().header.is_marked() {
+    #[inline]
+    unsafe fn reserve(
+        &mut self,
+        ty: Option<TypeId>,
+        layout: Layout,
+        needs_drop: bool,
+        erase: impl FnOnce(*mut u8) -> *mut GcBox<dyn Trace>,
+    ) -> Slot {
+        if self.nursery_bytes >= self.config.threshold {
+            self.auto_collect();
+        }
+        let pool = ty.map_or(DEDICATED, |id| self.pool(id));
+        let page = match self.pools.get(pool).and_then(|p| p.available.last()) {
+            Some(&p) => p,
+            None => {
+                // SAFETY: the caller supplies the layout and matching
+                // vtable, and all members of this pool have the same type.
+                let p = unsafe { Block::new(pool, layout, needs_drop, erase) };
+                self.pages.push(p);
+                self.metrics.reserved_bytes += p.reserved();
+                self.metrics.page_allocations += 1;
+                if pool != DEDICATED {
+                    self.pools[pool].available.push(p);
+                }
+                p
+            }
+        };
+        if page.young.get() == 0 {
+            self.nursery.push(page);
+        }
+        // SAFETY: available pages have a vacant slot, and the caller
+        // initializes it immediately with no intervening callback.
+        let slot = unsafe { page.reserve() };
+        if page.is_full() && pool != DEDICATED {
+            self.pools[pool].available.pop();
+        }
+        self.stats.bytes_allocated += layout.size();
+        self.nursery_bytes += layout.size();
+        self.since_full = self.since_full.saturating_add(layout.size());
+        self.metrics.live_objects += 1;
+        slot
+    }
+
+    #[cold]
+    fn auto_collect(&mut self) {
+        let budget = self.config.threshold.max(1);
+        let old = self.stats.bytes_allocated - self.nursery_bytes;
+        let growth_limit = (self.last_live as f64 / self.config.used_space_ratio) as usize;
+        let full = old >= growth_limit.max(self.last_live.saturating_add(budget.saturating_mul(2)))
+            || self.since_full
+                >= budget
+                    .saturating_mul(16)
+                    .max(self.last_live.saturating_mul(2));
+        self.collect(full);
+    }
+
+    fn mark_from_roots(&self, full: bool, remark: bool) -> (usize, usize) {
+        let _reset = Reset::enter(&WORK, &self.work);
+        self.work.borrow_mut().clear();
+        let pages = if full { &self.pages } else { &self.nursery };
+        // During a remark retain *all* original survivors. A previously
+        // live object could lose its last root and gain an edge to a
+        // candidate in the same finalizer. Both must survive this cycle.
+        for &p in pages {
+            let old = if full {
+                0
+            } else {
+                p.occupied.get() & !p.young.get()
+            };
+            let kept = if remark { p.marks.get() } else { old };
+            p.marks.set(kept | p.roots.get());
+        }
+        let mut traced = 0;
+        let mut remembered = 0;
+        let mut visit = |slot: Slot| {
+            traced += 1;
+            slot.trace();
+            loop {
+                let next = self.work.borrow_mut().pop();
+                let Some(child) = next else { break };
+                traced += 1;
+                child.trace();
+            }
+        };
+        for &p in pages {
+            let scope = if full {
+                p.occupied.get()
+            } else {
+                p.young.get()
+            };
+            let seeds = if remark { p.marks.get() } else { p.roots.get() };
+            p.visit(scope & seeds, &mut visit);
+        }
+        if !full {
+            let mut source = DIRTY.get();
+            while let Some(p) = source {
+                let dirty = p.dirty.get();
+                remembered += dirty.count_ones() as usize;
+                p.visit(dirty, &mut visit);
+                source = p.next_dirty.get();
+            }
+        }
+        (traced, remembered)
+    }
+
+    fn forget_dirty() {
+        let mut source = DIRTY.take();
+        while let Some(p) = source {
+            p.dirty.set(0);
+            source = p.next_dirty.take();
+        }
+    }
+
+    fn collect(&mut self, requested_full: bool) {
+        assert!(!EDITING.get(), "collection during an edge edit");
+        let full = requested_full || FULL_REQUIRED.get();
+        // An unwind from tracing/finalization cannot leave a partial
+        // mark in use by a later minor collection.
+        FULL_REQUIRED.set(true);
+        #[cfg(feature = "profile")]
+        let start = Instant::now();
+        let (traced, remembered) = self.mark_from_roots(full, false);
+        self.metrics.traced_objects += traced;
+        self.metrics.remembered_objects += remembered;
+        #[cfg(feature = "profile")]
+        let marked = Instant::now();
+        ROOT_ADDED.set(false);
+        let pages = if full { &self.pages } else { &self.nursery };
+        for &page in pages {
+            let dead = page.occupied.get() & !page.marks.get();
+            page.visit(dead, Slot::finalize);
+        }
+
+        // All finalization glue ran. If no root was added and no heap
+        // edge changed, reachability can only have decreased.
+        if ROOT_ADDED.get() {
+            self.metrics.remarks += 1;
+            let (traced, remembered) = self.mark_from_roots(full, true);
+            self.metrics.traced_objects += traced;
+            self.metrics.remembered_objects += remembered;
+        }
+        #[cfg(feature = "profile")]
+        let finalized = Instant::now();
+        Self::forget_dirty();
+        let panic = self.sweep(full);
+        self.stats.collections_performed += 1;
+        self.nursery_bytes = 0;
+        if full {
+            self.since_full = 0;
+            self.last_live = self.stats.bytes_allocated;
+            self.metrics.major_collections += 1;
+        } else {
+            self.metrics.minor_collections += 1;
+        }
+        FULL_REQUIRED.set(false);
+        #[cfg(feature = "profile")]
+        {
+            let end = Instant::now();
+            let elapsed = end - start;
+            self.metrics.mark_time += marked - start;
+            self.metrics.finalize_time += finalized - marked;
+            self.metrics.sweep_time += end - finalized;
+            self.metrics.last_pause = elapsed;
+            self.metrics.max_pause = self.metrics.max_pause.max(elapsed);
+        }
+        if let Some(payload) = panic {
+            resume_unwind(payload);
+        }
+    }
+
+    fn sweep(&mut self, full: bool) -> Option<Box<dyn std::any::Any + Send>> {
+        let _guard = Reset::enter(&DROPPING, true);
+        let mut panic = None;
+        let mut trim = full;
+        let pages = if full { &self.pages } else { &self.nursery };
+        for &p in pages {
+            let occupied = p.occupied.get();
+            let live = p.marks.get();
+            let mut dead = occupied & !live;
+            p.young.set(0);
+            if dead == 0 {
                 continue;
             }
-            let incoming = node.incoming;
-            let node = Box::from_raw(node.this.as_ptr());
-            *bytes_allocated -= mem::size_of_val::<GcBox<_>>(&*node);
-            incoming.set(node.header.next.take());
+            let count = dead.count_ones() as usize;
+            self.stats.bytes_allocated -= count * p.stride;
+            self.metrics.live_objects -= count;
+            self.metrics.reclaimed_objects += count;
+            // Finish the entire dead set even if an individual destructor
+            // panics. No later GC can revisit a partly dropped object.
+            if p.needs_drop {
+                while dead != 0 {
+                    let i = dead.trailing_zeros();
+                    dead &= dead - 1;
+                    let result = catch_unwind(AssertUnwindSafe(|| {
+                        // SAFETY: finalization and any remark completed.
+                        // No live reference reaches a white slot.
+                        unsafe { p.drop_data(i) }
+                    }));
+                    if let Err(payload) = result {
+                        if panic.is_some() {
+                            // Dropping a second panic payload can itself panic.
+                            mem::forget(payload);
+                        } else {
+                            panic = Some(payload);
+                        }
+                    }
+                }
+            }
+            if p.pool == DEDICATED || p.capacity == 1 {
+                trim = true;
+            } else if !full && p.is_full() {
+                self.pools[p.pool].available.push(p);
+            }
+            p.occupied.set(live);
         }
-    }
-
-    st.stats.collections_performed += 1;
-
-    unsafe {
-        let head = Cell::from_mut(&mut st.boxes_start);
-        let unmarked = mark(head);
-        if unmarked.is_empty() {
-            return;
+        self.nursery.clear();
+        // Drops may mutate other still-live cells. Every survivor is now
+        // old, so none of those writes can target a remaining young slot.
+        Self::forget_dirty();
+        if trim {
+            for pool in &mut self.pools {
+                pool.available.clear();
+            }
+            self.pages.retain(|&p| {
+                if p.occupied.get() == 0 {
+                    self.metrics.reserved_bytes -= p.reserved();
+                    // SAFETY: empty block with no work-list, pool or dirty links.
+                    unsafe { p.free() };
+                    false
+                } else {
+                    if p.pool != DEDICATED && !p.is_full() {
+                        self.pools[p.pool].available.push(p);
+                    }
+                    true
+                }
+            });
         }
-        for node in &unmarked {
-            Trace::finalize_glue(&node.this.as_ref().data);
-        }
-        mark(head);
-        sweep(unmarked, &mut st.stats.bytes_allocated);
+        panic
     }
 }
 
-/// Immediately triggers a garbage collection on the current thread.
+/// Immediately run a full collection on this thread, including old cycles.
 ///
-/// This will panic if executed while a collection is currently in progress
+/// # Panics
+/// Panics on reentry from collection or configuration callbacks.
 pub fn force_collect() {
-    GC_STATE.with(|st| {
-        let mut st = st.borrow_mut();
-        collect_garbage(&mut st);
-    });
+    HEAP.with(|heap| heap.borrow_mut().collect(true));
 }
 
+/// Collect the nursery, promoting survivors. Garbage in the old generation
+/// may remain until the next full collection. Normally automatic.
+///
+/// # Panics
+/// Panics on reentry from collection or configuration callbacks.
+pub fn collect_young() {
+    HEAP.with(|heap| heap.borrow_mut().collect(false));
+}
+
+/// Per-thread configuration, available with `unstable-config`.
+#[derive(Clone)]
 pub struct GcConfig {
+    /// Allocation budget in GcBox bytes between automatic collections.
     pub threshold: usize,
-    /// after collection we want the the ratio of used/total to be no
-    /// greater than this (the threshold grows exponentially, to avoid
-    /// quadratic behavior when the heap is growing linearly with the
-    /// number of `new` calls):
+    /// Target live fraction used to schedule major collections.
     pub used_space_ratio: f64,
-    /// For short-running processes it is not always appropriate to run
-    /// GC, sometimes it is better to let system free the resources
+    /// Skip the last collection at thread exit.
     pub leak_on_drop: bool,
 }
 
 impl Default for GcConfig {
     fn default() -> Self {
         Self {
+            threshold: 128 * 1024,
             used_space_ratio: 0.7,
-            threshold: 100,
             leak_on_drop: false,
         }
     }
 }
 
-#[allow(dead_code)]
+/// Update this thread's collection policy. The ratio must be in (0, 1].
+#[cfg(feature = "unstable-config")]
 pub fn configure(configurer: impl FnOnce(&mut GcConfig)) {
-    GC_STATE.with(|st| {
-        let mut st = st.borrow_mut();
-        configurer(&mut st.config);
+    HEAP.with(|heap| {
+        let mut heap = heap.borrow_mut();
+        let mut config = heap.config.clone();
+        configurer(&mut config);
+        assert!(config.used_space_ratio > 0.0 && config.used_space_ratio <= 1.0);
+        heap.config = config;
     });
 }
 
-#[derive(Clone, Default)]
+/// Current allocation accounting for this thread.
+#[derive(Clone, Default, Debug)]
 pub struct GcStats {
     pub bytes_allocated: usize,
     pub collections_performed: usize,
 }
 
-#[allow(dead_code)]
+/// Snapshot of this thread's allocation statistics.
+#[cfg(feature = "unstable-stats")]
 #[must_use]
 pub fn stats() -> GcStats {
-    GC_STATE.with(|st| st.borrow().stats.clone())
+    HEAP.with(|heap| heap.borrow().stats.clone())
+}
+
+/// Cumulative per-thread counters. Live objects and reserved bytes are
+/// current gauges. Bytes do not include external buffers (e.g., Vec data).
+#[derive(Default, Clone, Debug)]
+pub struct GcMetrics {
+    pub live_objects: usize,
+    pub reserved_bytes: usize,
+    pub page_allocations: usize,
+    pub minor_collections: usize,
+    pub major_collections: usize,
+    pub traced_objects: usize,
+    pub remembered_objects: usize,
+    pub reclaimed_objects: usize,
+    pub remarks: usize,
+    #[cfg(feature = "profile")]
+    pub mark_time: std::time::Duration,
+    #[cfg(feature = "profile")]
+    pub finalize_time: std::time::Duration,
+    #[cfg(feature = "profile")]
+    pub sweep_time: std::time::Duration,
+    #[cfg(feature = "profile")]
+    pub last_pause: std::time::Duration,
+    #[cfg(feature = "profile")]
+    pub max_pause: std::time::Duration,
+}
+
+/// Collector work counters, plus phase timing when `profile` is enabled.
+#[cfg(feature = "unstable-stats")]
+#[must_use]
+pub fn metrics() -> GcMetrics {
+    HEAP.with(|heap| heap.borrow().metrics.clone())
 }

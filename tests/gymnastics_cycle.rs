@@ -1,7 +1,7 @@
-use ygc::{force_collect, Gc, GcCell, Trace};
 use std::cell::Cell;
+use ygc::{force_collect, Gc, GcCell, Trace};
 
-thread_local!(static COUNTER: Cell<u8> = Cell::new(0u8));
+thread_local!(static COUNTER: Cell<u8> = const { Cell::new(0u8) });
 
 #[derive(Trace)]
 struct Cyclic {

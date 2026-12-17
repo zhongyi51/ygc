@@ -1,8 +1,8 @@
 #![cfg(feature = "serde")]
 
-use ygc::Gc;
 use serde_json::json;
 use std::collections::HashMap;
+use ygc::Gc;
 
 type Example = Gc<HashMap<String, Gc<Vec<i32>>>>;
 

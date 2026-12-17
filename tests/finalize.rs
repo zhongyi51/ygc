@@ -1,5 +1,5 @@
-use ygc::{Finalize, Trace};
 use std::cell::Cell;
+use ygc::{Finalize, Trace};
 
 #[derive(PartialEq, Eq, Debug, Clone, Copy)]
 struct Flags(i32, i32);
@@ -12,7 +12,7 @@ struct A {
 #[derive(Trace)]
 struct B;
 
-thread_local!(static FLAGS: Cell<Flags> = Cell::new(Flags(0, 0)));
+thread_local!(static FLAGS: Cell<Flags> = const { Cell::new(Flags(0, 0)) });
 
 impl Finalize for A {
     fn finalize(&self) {

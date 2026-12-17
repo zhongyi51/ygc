@@ -1,0 +1,178 @@
+//! A reachability oracle independent of collector mark bits, ownership tags,
+//! allocation order and page state. IDs are never reused.
+#![cfg(all(feature = "unstable-config", feature = "unstable-stats"))]
+
+use std::cell::RefCell;
+use ygc::{collect_young, configure, force_collect, metrics, Finalize, Gc, GcCell, Trace};
+
+thread_local! {
+    static FINALIZED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+}
+
+#[derive(Trace)]
+struct Node {
+    id: usize,
+    edges: GcCell<Vec<Gc<Node>>>,
+}
+impl Finalize for Node {
+    fn finalize(&self) {
+        FINALIZED.with(|f| f.borrow_mut().push(self.id));
+    }
+}
+
+struct Random(u64);
+impl Random {
+    fn pick(&mut self, n: usize) -> usize {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0 = x;
+        x as usize % n
+    }
+}
+
+#[derive(Default)]
+struct World {
+    graph: Vec<Option<Vec<usize>>>,
+    roots: Vec<Gc<Node>>,
+    promoted: usize,
+}
+
+impl World {
+    fn mutate(&mut self, random: &mut Random) {
+        let n = self.roots.len();
+        if n < 2 || (n < 128 && random.pick(6) == 0) {
+            let id = self.graph.len();
+            let edges: Vec<_> = (0..random.pick(4).min(n))
+                .map(|_| self.roots[random.pick(n)].clone())
+                .collect();
+            self.graph.push(Some(edges.iter().map(|v| v.id).collect()));
+            self.roots.push(Gc::new(Node {
+                id,
+                edges: GcCell::new(edges),
+            }));
+            return;
+        }
+        let i = random.pick(n);
+        let j = random.pick(n);
+        let a = &self.roots[i];
+        let b = &self.roots[j];
+        let model = self.graph[a.id].as_mut().unwrap();
+        let len = model.len();
+        match random.pick(13) {
+            0..=2 => {
+                self.roots.swap_remove(i);
+            }
+            3 => {
+                a.edges.push(b.clone());
+                model.push(b.id);
+            }
+            4 => {
+                a.edges.borrow_mut().push(b.clone());
+                model.push(b.id);
+            }
+            5 if len > 0 => {
+                let k = random.pick(len);
+                let old = a.edges.replace_at(k, b.clone());
+                assert_eq!(std::mem::replace(&mut model[k], b.id), old.id);
+            }
+            6 if len > 0 => {
+                let k = random.pick(len);
+                let child = a.edges.borrow()[k].clone();
+                assert_eq!(child.id, model[k]);
+                self.roots[i] = child;
+            }
+            7 if len > 0 => {
+                let old = a.edges.pop().unwrap();
+                assert_eq!(old.id, model.pop().unwrap());
+                self.roots[j] = old;
+            }
+            8 => {
+                model.clear();
+                a.edges.borrow_mut().clear();
+            }
+            9 if len > 1 => {
+                let k = random.pick(len);
+                a.edges.swap_indices(0, k);
+                model.swap(0, k);
+            }
+            10 => {
+                // Move one handle out through a standard Rust Vec guard.
+                let value = a.edges.borrow_mut().pop();
+                assert_eq!(value.as_ref().map(|e| e.id), model.pop());
+                if let Some(child) = value {
+                    self.graph[b.id].as_mut().unwrap().push(child.id);
+                    b.edges.borrow_mut().push(child);
+                }
+            }
+            11 => {
+                let ptr = Gc::into_raw(b.clone());
+                self.roots[i] = unsafe { Gc::from_raw(ptr) };
+            }
+            _ if n < 128 => self.roots.push(a.clone()),
+            _ => {}
+        }
+    }
+
+    fn collect(&mut self, full: bool, seed: u64, step: usize) {
+        let mut stack: Vec<_> = self.roots.iter().map(|r| r.id).collect();
+        if !full {
+            stack.extend((0..self.promoted).filter(|&i| self.graph[i].is_some()));
+        }
+        let mut reachable = vec![false; self.graph.len()];
+        while let Some(id) = stack.pop() {
+            if !std::mem::replace(&mut reachable[id], true) {
+                stack.extend(self.graph[id].as_ref().expect("oracle dangling edge"));
+            }
+        }
+        let mut garbage = Vec::new();
+        for (id, object) in self.graph.iter_mut().enumerate() {
+            if !reachable[id] && object.take().is_some() {
+                garbage.push(id);
+            }
+        }
+        if full {
+            force_collect()
+        } else {
+            collect_young()
+        }
+        let mut dead = FINALIZED.with(|f| f.take());
+        dead.sort_unstable();
+        assert_eq!(dead, garbage, "seed={seed} step={step} full={full}");
+        assert_eq!(
+            metrics().live_objects,
+            reachable.iter().filter(|&&v| v).count()
+        );
+        for root in &self.roots {
+            let expected = self.graph[root.id].as_ref().unwrap();
+            assert!(root
+                .edges
+                .borrow()
+                .iter()
+                .map(|e| e.id)
+                .eq(expected.iter().copied()));
+        }
+        self.promoted = self.graph.len();
+    }
+}
+
+#[test]
+fn compare_each_collection_to_reachability() {
+    configure(|c| c.threshold = usize::MAX);
+    let seeds = if cfg!(miri) { 1 } else { 24 };
+    let steps = if cfg!(miri) { 220 } else { 6000 };
+    for seed in 1..=seeds {
+        let mut random = Random(0x9e3779b97f4a7c15_u64.wrapping_mul(seed));
+        let mut world = World::default();
+        for i in 0..steps {
+            world.mutate(&mut random);
+            if random.pick(37) == 0 {
+                world.collect(random.pick(4) == 0, seed, i);
+            }
+        }
+        world.roots.clear();
+        world.collect(true, seed, steps);
+        assert_eq!(metrics().reserved_bytes, 0);
+    }
+}

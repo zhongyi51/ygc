@@ -1,6 +1,6 @@
-use ygc::{force_collect, Finalize, Gc, GcCell, Trace};
 use std::cell::Cell;
 use std::thread::LocalKey;
+use ygc::{force_collect, Finalize, Gc, GcCell, Trace};
 
 // Utility methods for the tests
 #[derive(PartialEq, Eq, Debug, Clone, Copy)]

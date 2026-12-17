@@ -20,6 +20,7 @@ nightly = []
 derive = ["dep:ygc_derive"]
 unstable-config = []
 unstable-stats = []
+profile = ["unstable-stats"]
 
 [dependencies]
 ygc_derive = { path = "ygc_derive", version = "=0.1.0", optional = true }

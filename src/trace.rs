@@ -22,19 +22,39 @@ pub trait Finalize {
     fn finalize(&self) {}
 }
 
-/// The Trace trait, which needs to be implemented on garbage-collected objects.
+/// Exact traversal of owned GC edges. Prefer `#[derive(Trace, Finalize)]`.
+///
+/// # Safety
+///
+/// Implementations must visit each owned edge and nested cell exactly once
+/// and consistently in all traversals. Do not follow borrowed/shared aliases
+/// as though they were owned fields. Store mutable edges in [`crate::GcCell`].
+/// Never move unrooted edges, bypass the cell barrier or let unrooted handles
+/// escape. Root and unroot must not panic. Trace, root and unroot must not
+/// allocate GC objects, change the graph, run user callbacks or reenter GC.
+/// Destructors must not follow collected edges or move them out. Put cleanup
+/// needing access to the object graph in [`Finalize`] instead.
 pub unsafe trait Trace: Finalize {
-    /// Marks all contained `Gc`s.
+    /// Visit outgoing edges.
+    ///
+    /// # Safety
+    /// Called by the collector during a marking traversal on initialized data.
     unsafe fn trace(&self);
 
-    /// Increments the root-count of all contained `Gc`s.
+    /// Convert owned edges into roots before exposing mutable contents.
+    ///
+    /// # Safety
+    /// The data must currently be unrooted and protected from collection.
     unsafe fn root(&self);
 
-    /// Decrements the root-count of all contained `Gc`s.
+    /// Attach the owned edges of this value to its containing allocation.
+    ///
+    /// # Safety
+    /// Data must be rooted, under the collector's ownership traversal,
+    /// and no contained edge may subsequently escape without re-rooting.
     unsafe fn unroot(&self);
 
-    /// Runs `Finalize::finalize()` on this object and all
-    /// contained subobjects
+    /// Run `Finalize::finalize()` on this value and its owned subobjects.
     fn finalize_glue(&self);
 }
 
@@ -360,7 +380,7 @@ unsafe impl<T: Trace> Trace for VecDeque<T> {
     });
 }
 
-impl<'a, T: ToOwned + ?Sized> Finalize for Cow<'a, T>{}
+impl<'a, T: ToOwned + ?Sized> Finalize for Cow<'a, T> {}
 unsafe impl<'a, T: ToOwned + ?Sized> Trace for Cow<'a, T>
 where
     T::Owned: Trace,
