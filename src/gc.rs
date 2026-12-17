@@ -6,6 +6,14 @@
 //! See docs/design.md for invariants, including panic and TLS handling.
 
 mod budget;
+#[cfg(feature = "concurrent")]
+mod concurrent;
+#[cfg(feature = "concurrent")]
+mod worker;
+#[cfg(feature = "concurrent")]
+pub(crate) use concurrent::changed;
+#[cfg(feature = "concurrent")]
+pub use concurrent::set_concurrent_marking;
 mod incremental;
 mod nursery;
 mod page;
@@ -131,6 +139,10 @@ pub(crate) fn insert_edge(parent: Option<Slot>, target: Slot) {
 
 #[inline]
 pub(crate) fn mark(slot: Slot) {
+    #[cfg(feature = "concurrent")]
+    if concurrent::record(slot) {
+        return;
+    }
     if incremental::scanning() {
         return incremental::shade(slot);
     }
@@ -266,6 +278,8 @@ struct Heap {
     nursery: Vec<Block>,
     pending: sweep::Pending,
     policy: nursery::Policy,
+    #[cfg(feature = "concurrent")]
+    marker: concurrent::Marker,
     work: Work,
     nursery_bytes: usize,
     since_full: usize,
@@ -468,6 +482,8 @@ impl Heap {
         let full = requested_full || FULL_REQUIRED.get();
         if full {
             incremental::cancel();
+            #[cfg(feature = "concurrent")]
+            self.marker.cancel();
             self.next_slice = 0;
             if !self.pending.is_empty() {
                 self.sweep_step(Budget::drain());
@@ -775,6 +791,27 @@ pub struct GcMetrics {
     pub page_allocations: usize,
     /// Incremental old-generation marking slices executed.
     pub mark_slices: usize,
+    #[cfg(feature = "concurrent")]
+    /// Owner-thread captures of new or invalidated pages.
+    pub captured_pages: usize,
+    #[cfg(feature = "concurrent")]
+    /// Snapshot pages reused without calling Trace again.
+    pub cached_pages: usize,
+    #[cfg(feature = "concurrent")]
+    /// Integer snapshot graphs submitted to the worker.
+    pub concurrent_jobs: usize,
+    #[cfg(feature = "concurrent")]
+    /// Completed background traversals incorporated into owner marks.
+    pub concurrent_marks: usize,
+    #[cfg(feature = "concurrent")]
+    /// Integer vertices visited in completed background traversals.
+    pub concurrent_visits: usize,
+    #[cfg(feature = "concurrent")]
+    /// Replays due to an unavailable or late worker.
+    pub concurrent_fallbacks: usize,
+    #[cfg(feature = "concurrent")]
+    /// Majors kept local because too many snapshot pages changed.
+    pub concurrent_skipped: usize,
     /// Slices that yielded early after observing the soft time target.
     pub timed_yields: usize,
     /// Deferred destruction slices (including explicit drains).

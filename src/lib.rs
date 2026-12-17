@@ -95,6 +95,8 @@ pub use ygc_derive::{Finalize, Trace};
 
 // We re-export the Trace method, as well as some useful internal methods for
 // managing collections or configuring the garbage collector.
+#[cfg(feature = "concurrent")]
+pub use crate::gc::set_concurrent_marking;
 pub use crate::gc::{collect_step, collect_step_for, collect_young, finalizer_safe, force_collect};
 pub use crate::trace::{Finalize, Trace};
 
@@ -760,6 +762,8 @@ impl<T: Trace + ?Sized> GcCell<T> {
         {
             return Err(BorrowMutError);
         }
+        #[cfg(feature = "concurrent")]
+        gc::changed(self.owner.get());
         self.flags.set(self.flags.get().set_writing());
 
         unsafe {
@@ -1152,6 +1156,9 @@ impl<'a, T: Trace + ?Sized, U: ?Sized> Drop for GcCellRefMut<'a, T, U> {
         // During the lifetime of the GcCellRefMut, the GcCell's contents are rooted.
         if !self.gc_cell.flags.get().rooted() {
             let parent = self.gc_cell.owner.get();
+            // A snapshot may have observed this cell as already writing.
+            #[cfg(feature = "concurrent")]
+            gc::changed(parent);
             gc::remember(parent);
             // SAFETY: the projected reference has expired and this guard
             // still holds the exclusive dynamic borrow of the entire cell.

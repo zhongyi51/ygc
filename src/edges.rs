@@ -22,6 +22,9 @@ impl<T> GcCell<T> {
             flags.borrowed() == BorrowState::Unused && (flags.rooted() || gc::finalizer_safe()),
             "cannot edit a borrowed or dropping GcCell"
         );
+        // Even removal-only edits invalidate cached outgoing rows.
+        #[cfg(feature = "concurrent")]
+        gc::changed(self.owner.get());
         let _restore = Restore(&self.flags, flags);
         self.flags.set(flags.set_writing());
         gc::edit_edges(|| {

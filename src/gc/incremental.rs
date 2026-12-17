@@ -43,12 +43,16 @@ fn enqueue(page: Block, bits: u64) {
 
 #[inline]
 pub(super) fn shade(slot: Slot) {
-    let page = slot.block();
-    let bit = slot.bit();
+    shade_bits(slot.block(), slot.bit());
+}
+
+#[inline]
+pub(super) fn shade_bits(page: Block, bits: u64) {
     let white = page.white.get();
-    if white & bit != 0 {
-        page.white.set(white & !bit);
-        enqueue(page, bit);
+    let new = bits & white;
+    if new != 0 {
+        page.white.set(white & !new);
+        enqueue(page, new);
     }
 }
 
@@ -81,10 +85,16 @@ impl Heap {
         self.next_slice = self.nursery_bytes.saturating_add(distance);
     }
 
-    fn start_marking(&self) {
+    fn start_marking(&mut self) {
         debug_assert!(self.pending.is_empty());
         debug_assert!(!active() && GRAY.get().is_none());
         debug_assert!(self.nursery.is_empty());
+        #[cfg(feature = "concurrent")]
+        if self.marker.enabled {
+            self.marker.begin(&self.pages, &mut self.metrics);
+            ACTIVE.set(true);
+            return;
+        }
         for &p in &self.pages {
             p.prune_roots(u64::MAX);
             let roots = p.roots.get();
@@ -124,6 +134,16 @@ impl Heap {
             self.start_marking();
         }
         let mut visited = 0;
+        #[cfg(feature = "concurrent")]
+        let waiting = self.marker.advance(
+            &self.pages,
+            &mut self.metrics,
+            &mut budget,
+            &mut visited,
+            automatic,
+        );
+        #[cfg(not(feature = "concurrent"))]
+        let waiting = false;
         {
             let _reset = Reset::enter(&SCANNING, true);
             while GRAY.get().is_some() && budget.remaining(visited) {
@@ -141,7 +161,7 @@ impl Heap {
             self.metrics.max_mark_slice = self.metrics.max_mark_slice.max(elapsed);
         }
         FULL_REQUIRED.set(false);
-        if GRAY.get().is_none() {
+        if !waiting && GRAY.get().is_none() {
             ACTIVE.set(false);
             // No mutator runs between exhaustion of gray and the last
             // nursery scan. Keep all post-snapshot promotions.

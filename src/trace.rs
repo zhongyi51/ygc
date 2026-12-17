@@ -42,6 +42,9 @@ pub trait Finalize {
 /// allocate GC objects, change the graph, run user callbacks or reenter GC.
 /// Destructors must not follow collected edges or move them out. Put cleanup
 /// needing access to the object graph in [`Finalize`] instead.
+/// The collector can cache outgoing edges until the next cell write. The
+/// hidden `__ygc_*` hooks are reserved for the library and its derives.
+/// Handwritten implementations should leave them at their defaults.
 pub unsafe trait Trace: Finalize {
     // Type-wide proofs used only to skip *finalization*, never Rust Drop.
     // Both answers must be conservative for ALL values of this type,

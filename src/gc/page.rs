@@ -56,6 +56,8 @@ pub(super) struct Page {
     pub next_dirty: Cell<Option<Block>>,
     pub needs_drop: bool,
     pub needs_finalize: bool,
+    #[cfg(feature = "concurrent")]
+    pub cache: super::concurrent::PageCache,
 }
 
 impl Deref for Block {
@@ -118,6 +120,8 @@ impl Block {
             next_dirty: Cell::new(None),
             needs_drop,
             needs_finalize,
+            #[cfg(feature = "concurrent")]
+            cache: super::concurrent::PageCache::default(),
         };
         // SAFETY: the prefix is aligned and exclusively owned.
         unsafe { raw.as_ptr().write(page) };
@@ -163,6 +167,8 @@ impl Block {
                 location,
             });
         }
+        #[cfg(feature = "concurrent")]
+        self.cache.invalidate();
         self.occupied.set(occupied | mask);
         self.roots.set(self.roots.get() | mask);
         self.young.set(self.young.get() | mask);

@@ -300,3 +300,40 @@ fn automatic_collections_interleaved_with_random_edits() {
     world.collect(true, seed, 80001);
     assert_eq!(metrics().live_objects, 0);
 }
+
+// Reachability is checked on the owner after every partial snapshot,
+// interleaved nursery, cancellation and sweep. The oracle has no access
+// to the background integer graph or its cached page IDs.
+#[cfg(feature = "concurrent")]
+#[test]
+fn concurrent_cached_graph_keeps_every_survivor_closed() {
+    configure(|c| c.threshold = usize::MAX);
+    ygc::set_concurrent_marking(true);
+    let steps = if cfg!(miri) { 120 } else { 3200 };
+    for seed in 1..=seeds(12) {
+        let mut rng = Random(0x84335b5de1ca0375_u64.wrapping_mul(seed));
+        let mut world = World::default();
+        for i in 0..steps {
+            world.mutate(&mut rng);
+            if rng.pick(10) != 0 {
+                continue;
+            }
+            match rng.pick(16) {
+                0 => world.collect(true, seed, i),
+                1 => {
+                    ygc::set_concurrent_marking(false);
+                    ygc::set_concurrent_marking(true);
+                }
+                2..=4 => collect_young(),
+                _ => {
+                    ygc::collect_step(1 + rng.pick(8));
+                }
+            }
+            world.check_after_slice(seed, i);
+        }
+        world.roots.clear();
+        world.collect(true, seed, steps);
+        assert_eq!(metrics().reserved_bytes, 0);
+    }
+    ygc::set_concurrent_marking(false);
+}
