@@ -38,11 +38,20 @@ def dependency_check():
         names = {line.split()[0] for line in tree.splitlines()}
         assert expected | {"ygc"} <= names, (mode, tree)
         if mode in ("", "derive"):
-            assert "ygc-shared" not in names and "tokio" not in names, tree
+            assert names.isdisjoint({"ygc-shared", "tokio", "parking_lot"}), tree
         if mode == "":
             assert names == {"ygc"}, tree
         if mode == "concurrent":
-            assert names == {"ygc", "ygc-shared"}, tree
+            # Only parking_lot may be added by the shared runtime. Its own
+            # transitive dependencies differ across supported platforms.
+            direct = require_ok(cargo(
+                "tree", "--locked", "--no-default-features", "--features", mode,
+                "--edges", "normal", "--prefix", "none", "--format", "{p}", "--depth", "2",
+            ))
+            assert {line.split()[0] for line in direct.splitlines()} == {
+                "ygc", "ygc-shared", "parking_lot"
+            }, direct
+            assert names.isdisjoint({"tokio", "serde", "ygc-shared-derive"}), tree
         if mode == "tokio":
             assert "ygc-shared-derive" not in names, tree
 

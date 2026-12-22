@@ -8,7 +8,7 @@ case "$kind" in
         flags="-Zmiri-strict-provenance -Zmiri-symbolic-alignment-check"
         if [[ "$kind" == tree ]]; then flags="$flags -Zmiri-tree-borrows"; fi
         export MIRIFLAGS="$flags ${MIRIFLAGS:-}"
-        cargo miri test --locked --lib --test guard --test lifetime --test once --test oracle --test pages --test publication --test race
+        cargo miri test --locked --lib --test cohort --test guard --test lifetime --test once --test oracle --test pages --test publication --test race
         ;;
     thread|address)
         export RUSTFLAGS="-Zsanitizer=$kind -Cforce-frame-pointers=yes"

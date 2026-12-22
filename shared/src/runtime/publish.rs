@@ -11,13 +11,13 @@ use super::{Runtime, SHARDS};
 use crate::pool::Cache;
 use crate::raw::{Gc, Owner};
 use crate::Trace;
+use parking_lot::Mutex;
 use std::cell::{RefCell, UnsafeCell};
 use std::mem;
 use std::sync::atomic::{
     AtomicUsize,
     Ordering::{Acquire, Relaxed, Release},
 };
-use std::sync::Mutex;
 
 const BLOCK: usize = 128;
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -44,7 +44,7 @@ impl Lease {
         let start = NEXT.fetch_add(1, Relaxed) % SHARDS;
         for offset in 0..SHARDS {
             let shard = &runtime.shards[(start + offset) % SHARDS];
-            let mut idle = shard.idle.lock().unwrap();
+            let mut idle = shard.idle.lock();
             if let Some(writer) = idle.take() {
                 return Some(Lease { shard, writer });
             }
@@ -55,7 +55,7 @@ impl Lease {
 
 impl Drop for Lease {
     fn drop(&mut self) {
-        let mut idle = self.shard.idle.lock().unwrap();
+        let mut idle = self.shard.idle.lock();
         debug_assert!(idle.is_none());
         *idle = Some(mem::take(&mut self.writer));
     }
@@ -129,7 +129,7 @@ impl Shard {
 
     #[cold]
     fn rollover(&self) {
-        let mut buffer = self.staging.lock().unwrap();
+        let mut buffer = self.staging.lock();
         self.pack(&mut buffer);
         debug_assert_eq!(buffer.read, BLOCK);
         buffer.read = 0;
@@ -142,7 +142,15 @@ impl Shard {
         staged: &mut usize,
         in_flight: &AtomicUsize,
     ) -> bool {
-        let mut buffer = self.staging.lock().unwrap();
+        // A single serialized consumer advances drained. Undrained
+        // records occupy distinct, nonempty allocations, so their total
+        // cannot span a full usize wrap. A racing publication can fall
+        // on either side of this check. Never use the byte count to read
+        // slots: pack still acquires the published prefix under the lock.
+        if self.pending() == 0 {
+            return false;
+        }
+        let mut buffer = self.staging.lock();
         self.pack(&mut buffer);
         if buffer.entries.is_empty() {
             return false;
@@ -189,7 +197,7 @@ impl Shard {
 #[cold]
 fn fallback<T: Trace>(rt: &Runtime, value: T) -> (Gc<T>, bool) {
     let shard = &rt.shards[SHARDS];
-    let mut idle = shard.idle.lock().unwrap();
+    let mut idle = shard.idle.lock();
     shard.push(idle.as_mut().unwrap(), value, rt.config.nursery_bytes)
 }
 

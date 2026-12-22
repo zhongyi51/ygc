@@ -22,8 +22,8 @@
 //! keeps handle decrements safe even on cycles and avoids recursive sweeping.
 use crate::raw::{Owner, COUNT, OUT};
 use crate::trace::Visitor;
+use parking_lot::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 pub(crate) use crate::runtime::publish;
@@ -95,7 +95,7 @@ pub(crate) fn invalidate(ticket: u64) {
 
 #[cold]
 fn record_write(barrier: &Barrier, epoch: u64, row: u32) {
-    let mut rows = barrier.dirty.lock().unwrap();
+    let mut rows = barrier.dirty.lock();
     if barrier.active.load(SeqCst) == epoch {
         rows.push(row);
     }
@@ -213,7 +213,7 @@ impl Pass {
         crate::hooks::at(crate::hooks::Phase::Scanned);
         self.dirty.clear();
         {
-            let mut dirt = barrier.dirty.lock().unwrap();
+            let mut dirt = barrier.dirty.lock();
             barrier.active.swap(0, SeqCst);
             std::mem::swap(&mut *dirt, &mut self.dirty);
         }
@@ -274,7 +274,12 @@ impl Pass {
     fn mark(&mut self, cohort: &[Owner], report: &mut Report) {
         self.protect_dirty(0..self.dirty.len());
         self.roots(0, cohort, report);
-        self.propagate(cohort.len());
+        if self.gray.len() == cohort.len() || self.edges.is_empty() {
+            // All vertices are live, or there are no edges to follow.
+            self.gray.clear();
+        } else {
+            self.propagate(cohort.len());
+        }
         debug_assert!(self.gray.is_empty());
     }
 }
@@ -369,13 +374,22 @@ impl Heap {
         report.mark = mark.elapsed();
 
         let sweep = Instant::now();
-        for (owner, trial) in cohort.drain(..).zip(&self.pass.trials) {
-            if trial.live() {
-                owner.set_index(OUT);
-                self.old.push(owner);
-            } else {
-                report.reclaimed_bytes += owner.bytes();
-                self.dead.push(owner);
+        if report.roots == 0 && !cohort.is_empty() {
+            // Dirty targets and changed stamps count as roots too. With
+            // none present, the whole snapshot goes to the normal two-phase
+            // destructor and retirement path, in the original order.
+            debug_assert!(self.dead.is_empty());
+            std::mem::swap(cohort, &mut self.dead);
+            report.reclaimed_bytes = if full { self.bytes } else { bytes };
+        } else {
+            for (owner, trial) in cohort.drain(..).zip(&self.pass.trials) {
+                if trial.live() {
+                    owner.set_index(OUT);
+                    self.old.push(owner);
+                } else {
+                    report.reclaimed_bytes += owner.bytes();
+                    self.dead.push(owner);
+                }
             }
         }
         report.reclaimed = self.dead.len();

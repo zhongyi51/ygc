@@ -102,7 +102,7 @@ fn main() {
 
 ## 可选功能和迁移
 
-- 默认开启 `derive`。关闭默认特性后仍可用内建类型，线程本地运行时只依赖标准库。两种模式都支持 `serde`，按值编解码，不保存身份和环。
+- 默认开启 `derive`。关闭默认特性后仍可用内建类型，线程本地运行时只依赖标准库。共享堆使用 `parking_lot` 保护发布分片和失效队列。两种模式都支持 `serde`，按值编解码，不保存身份和环。
 - 本地堆有 `collect_step`、`collect_step_for`，可选 `unstable-config`、`unstable-stats`、`profile`。这些调优开关只作用于本地堆。实验特性 `local-mark` 搭配 `set_concurrent_marking(true)` 只把整数邻接表发给辅助标记线程，句柄仍属于原线程。
 - 共享堆可在首次使用前调用 `configure` 选择 `Schedule`，默认 `Background`。低延迟异步场景可对照 `Sliced` 和任务限流。具体策略与边界见[共享堆说明](shared/README.md)。简单使用 `tokio::spawn` 传递句柄只需要 `concurrent`。
 - 从 0.1 迁移时删除 `Finalize` 派生，单独检查带回调和手写 `Trace` 的类型。依赖旧语义时请使用 `gc = { package = "ygc-local", path = "../ygc/local", features = ["derive"] }`。该兼容包仍使用旧名称 `concurrent` 表示辅助标记，与 0.2 的特性不同。两个包的句柄和裸指针不能混用。

@@ -44,7 +44,7 @@ async fn main() {
 }
 ```
 
-运行 `cargo run --locked --features tokio --example async_graph` 可以看到两个任务通过有界通道传递 128 对带环节点的例子。[栈借用与逃逸闭包](examples/borrowed_vm.rs) 用 `cargo run --locked --example borrowed_vm` 运行，展示 4,096 次调用只捕获 256 个闭包的方式。默认特性只有派生宏。同步应用可以省略 Tokio，关闭所有特性时收集器本身只依赖标准库。
+运行 `cargo run --locked --features tokio --example async_graph` 可以看到两个任务通过有界通道传递 128 对带环节点的例子。[栈借用与逃逸闭包](examples/borrowed_vm.rs) 用 `cargo run --locked --example borrowed_vm` 运行，展示 4,096 次调用只捕获 256 个闭包的方式。默认特性只有派生宏。同步应用可以省略 Tokio。共享堆的失效队列和发布分片使用 `parking_lot::Mutex`，关闭默认特性后也保留这个依赖。`GcCell` 仍使用标准库读写锁。
 
 [有界请求处理](examples/bounded_service.rs) 可以用 `cargo run --locked --features tokio --example bounded_service` 运行。它将入口队列、同时在途的请求数和回收器积压分开控制，验证 4,096 份响应以及带环的最近请求缓存。
 
