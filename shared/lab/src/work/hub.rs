@@ -75,7 +75,7 @@ fn array_read<T>(slot: &GcCell<Option<Edges<T>>>, f: impl FnOnce(&[Gc<T>]) -> u3
 vertex!(Inline, GcCell<Option<Edges<Inline>>>, array_set, array_read);
 
 #[cfg(feature = "shared")]
-use std::sync::OnceLock;
+use ys::OnceLock;
 #[cfg(feature = "shared")]
 fn frozen_set<T>(slot: &OnceLock<Edges<T>>, items: Edges<T>) {
     assert!(slot.set(items).is_ok());

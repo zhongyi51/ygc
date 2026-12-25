@@ -5,13 +5,13 @@ use crate::collector::{Generation, Heap, Report, Slicing};
 use crate::pool;
 use crate::raw::Owner;
 mod publish;
+use crate::{mailbox, OnceLock};
+use parking_lot::{Condvar, Mutex, Once};
 pub(crate) use publish::publish;
 use publish::Shard;
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-use std::sync::mpsc;
-use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -168,7 +168,8 @@ struct Runtime {
     heap: Mutex<State>,
     metrics: Mutex<Metrics>,
     batch: Mutex<Batch>,
-    worker: OnceLock<thread::Thread>,
+    worker: Once,
+    wake: Condvar,
     in_flight: AtomicUsize,
 }
 
@@ -206,7 +207,8 @@ impl Runtime {
             heap: Mutex::default(),
             metrics: Mutex::default(),
             batch: Mutex::default(),
-            worker: OnceLock::new(),
+            worker: Once::new(),
+            wake: Condvar::new(),
             in_flight: AtomicUsize::new(0),
         }
     }
@@ -226,27 +228,28 @@ impl Runtime {
 
     #[cold]
     fn notify(&'static self) {
-        let thread = self.worker.get_or_init(|| {
-            let handle = thread::Builder::new()
+        self.worker.call_once_force(|_| {
+            thread::Builder::new()
                 .name("ygc-collector".to_owned())
                 .spawn(move || self.run())
                 .expect("failed to start ygc worker");
-            handle.thread().clone()
         });
-        thread.unpark();
+        self.wake.notify_one();
     }
 
     fn run(&'static self) {
         let mut old_active = false;
         loop {
             let batch = {
-                let mut pending = self.batch.lock().unwrap();
+                let mut pending = self.batch.lock();
                 if !pending.pending && !pending.has_progress() {
-                    drop(pending);
                     if old_active {
+                        drop(pending);
                         old_active = self.advance_old(false);
                     } else {
-                        thread::park();
+                        // Test the same predicate under the mutex used by
+                        // publishers. A notify before wait cannot be lost.
+                        self.wake.wait(&mut pending);
                     }
                     continue;
                 }
@@ -274,7 +277,7 @@ impl Runtime {
 
     #[cfg(feature = "tokio")]
     fn take_progress(&self) -> VecDeque<tokio::sync::oneshot::Sender<Report>> {
-        let mut pending = self.batch.lock().unwrap();
+        let mut pending = self.batch.lock();
         let queue = &mut pending.progress;
         let limit = self.config.pace_wake_limit;
         if queue.len() <= limit {
@@ -302,7 +305,7 @@ impl Runtime {
     // An explicit full pass may finish our pending cycle between calls.
     fn advance_old(&self, may_start: bool) -> bool {
         let _scope = Scope::enter();
-        let mut state = self.heap.lock().unwrap();
+        let mut state = self.heap.lock();
         let State { heap, slicing, .. } = &mut *state;
         if may_start && heap.due(self.config.min_old_growth) {
             let worker = slicing.get_or_insert_with(Box::default);
@@ -325,7 +328,7 @@ impl Runtime {
     fn automatic(&'static self) {
         match self.config.schedule {
             Schedule::Background | Schedule::Overlap | Schedule::Sliced => {
-                let mut batch = self.batch.lock().unwrap();
+                let mut batch = self.batch.lock();
                 if !batch.pending {
                     batch.pending = true;
                     drop(batch);
@@ -341,7 +344,7 @@ impl Runtime {
 
     fn collect(&self, explicit: Option<bool>) -> Report {
         let _scope = Scope::enter();
-        let mut state = self.heap.lock().unwrap();
+        let mut state = self.heap.lock();
         let State {
             heap,
             spare,
@@ -443,14 +446,14 @@ impl Runtime {
                     .iter()
                     .any(|s| s.pending() >= self.config.nursery_bytes))
         {
-            self.batch.lock().unwrap().pending = true;
+            self.batch.lock().pending = true;
         }
         self.record(report)
     }
 
     fn record(&self, mut report: Report) -> Report {
         let (drained, bytes) = (report.new_objects, report.new_bytes);
-        let mut metrics = self.metrics.lock().unwrap();
+        let mut metrics = self.metrics.lock();
         let s = &mut metrics.stats;
         s.cycles += 1;
         report.sequence = s.cycles;
@@ -495,14 +498,14 @@ impl Runtime {
 // collector holds an endpoint to submit it. A forced pass takes the same
 // heap lock and rejoins a pending result before sampling the whole heap.
 struct Secondary {
-    tx: mpsc::Sender<Generation>,
-    ready: mpsc::Receiver<Generation>,
+    tx: mailbox::Sender<Generation>,
+    ready: mailbox::Receiver<Generation>,
     running: bool,
 }
 impl Secondary {
     fn start() -> Self {
-        let (tx, rx) = mpsc::channel();
-        let (done, ready) = mpsc::channel();
+        let (tx, rx) = mailbox::channel();
+        let (done, ready) = mailbox::channel();
         thread::Builder::new()
             .name("ygc-old".into())
             .spawn(move || {
@@ -535,8 +538,8 @@ impl Secondary {
             } else {
                 match self.ready.try_recv() {
                     Ok(result) => result,
-                    Err(mpsc::TryRecvError::Empty) => return,
-                    Err(mpsc::TryRecvError::Disconnected) => panic!("old worker stopped"),
+                    Err(mailbox::TryRecvError::Empty) => return,
+                    Err(mailbox::TryRecvError::Disconnected) => panic!("old worker stopped"),
                 }
             };
             heap.merge(result);
@@ -574,7 +577,7 @@ pub fn collect_young() -> Report {
 /// Snapshot of the last completed collection and an estimate of current debt.
 pub fn stats() -> Stats {
     let runtime = Runtime::global();
-    let mut s = runtime.metrics.lock().unwrap().stats;
+    let mut s = runtime.metrics.lock().stats;
     s.pending_bytes = runtime.pending();
     s.paced = PACED.load(Relaxed);
     (s.pool_reserved_bytes, s.pages_created) = pool::usage();
@@ -586,7 +589,6 @@ pub fn history() -> Vec<Report> {
     Runtime::global()
         .metrics
         .lock()
-        .unwrap()
         .history
         .iter()
         .copied()
@@ -602,7 +604,7 @@ fn request(full: bool) -> tokio::sync::oneshot::Receiver<Report> {
     let runtime = Runtime::global();
     let (tx, rx) = tokio::sync::oneshot::channel();
     {
-        let mut batch = runtime.batch.lock().unwrap();
+        let mut batch = runtime.batch.lock();
         if full {
             batch.full = true;
             batch.pending = true;

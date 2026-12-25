@@ -35,7 +35,10 @@ fn tls_delta(before: &heap::GcMetrics, after: &heap::GcMetrics) -> [usize; 6] {
 }
 
 use std::hint::black_box;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
+#[path = "../../src/once.rs"]
+pub mod once;
+use once::OnceLock;
 use std::time::{Duration, Instant};
 use tokio::runtime::{Builder, Runtime};
 use tokio::sync::{mpsc, watch, Barrier};

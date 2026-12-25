@@ -1,6 +1,6 @@
 //! Stack evaluation and explicit capture for an escaping closure.
 //! Run with cargo run --example borrowed_vm
-use std::sync::OnceLock;
+use ygc_shared::OnceLock;
 use ygc_shared::{force_collect, stats, Gc, Trace};
 
 #[derive(Clone, Copy, Trace)]

@@ -4,7 +4,9 @@
 use super::{
     cpu, heap, line, ns, task, watch, Arc, Barrier, Builder, Instant, Output, Params, Shared,
 };
-use std::sync::Barrier as Gate;
+#[path = "../../tests/support/barrier.rs"]
+mod barrier;
+use barrier::Barrier as Gate;
 
 struct Partial {
     lanes: Vec<(u32, Output)>,

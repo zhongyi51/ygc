@@ -7,11 +7,15 @@ pub(crate) enum Phase {
     Cut,
 }
 
+#[cfg(feature = "derive")]
+#[path = "../tests/support/barrier.rs"]
+mod barrier;
+
 type Hook = (Phase, Box<dyn FnOnce() + Send>);
-static HOOK: std::sync::Mutex<Option<Hook>> = std::sync::Mutex::new(None);
+static HOOK: parking_lot::Mutex<Option<Hook>> = parking_lot::Mutex::new(None);
 
 pub(crate) fn at(phase: Phase) {
-    let mut hook = HOOK.lock().unwrap();
+    let mut hook = HOOK.lock();
     if hook.as_ref().is_some_and(|h| h.0 == phase) {
         let (_, invoke) = hook.take().unwrap();
         drop(hook);
@@ -21,9 +25,10 @@ pub(crate) fn at(phase: Phase) {
 
 #[cfg(feature = "derive")]
 mod interleavings {
+    use super::barrier::Barrier;
     use super::{Phase, HOOK};
     use crate::{configure, force_collect, Config, Gc, GcCell, Schedule, Trace};
-    use std::sync::{Arc, Barrier};
+    use std::sync::Arc;
 
     #[derive(Trace)]
     struct Node {
@@ -43,7 +48,7 @@ mod interleavings {
         let start = Arc::new(Barrier::new(2));
         let done = Arc::new(Barrier::new(2));
         let (a, b) = (start.clone(), done.clone());
-        *HOOK.lock().unwrap() = Some((
+        *HOOK.lock() = Some((
             phase,
             Box::new(move || {
                 a.wait();

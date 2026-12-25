@@ -21,6 +21,7 @@ local = ["dep:ygc", "api?/unstable-config", "api?/unstable-stats"]
 upstream = ["dep:gc"]
 
 [dependencies]
+parking_lot = "0.12"
 api = {package = "ygc", path = "../..", optional = true}
 libc="=0.2.175"
 ys = {package = "ygc-shared", path = "..", features = ["tokio"], optional = true}

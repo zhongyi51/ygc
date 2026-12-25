@@ -1,7 +1,8 @@
 #![cfg(all(feature = "derive", feature = "tokio", not(miri)))]
+use parking_lot::Mutex;
 use std::sync::{
     atomic::{AtomicUsize, Ordering::SeqCst},
-    mpsc, Arc, Mutex,
+    mpsc, Arc,
 };
 use std::time::Duration;
 use ygc_shared::*;
@@ -21,7 +22,6 @@ impl Drop for Pause {
             .unwrap();
         self.1
             .get_mut()
-            .unwrap()
             .recv_timeout(Duration::from_secs(10))
             .unwrap();
     }

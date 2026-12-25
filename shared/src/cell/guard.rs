@@ -1,13 +1,13 @@
 //! Projected borrows own the original lock, not a new read acquisition.
 //! In particular, re-locking with a writer queued can deadlock. The simple
 //! borrow and map paths allocate nothing. Clone/split share a read token.
+use parking_lot::{RwLockReadGuard, RwLockWriteGuard};
 use std::cell::{Cell, OnceCell};
 use std::fmt;
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 use std::ptr::NonNull;
 use std::rc::Rc;
-use std::sync::{RwLockReadGuard, RwLockWriteGuard};
 
 type Slot<'a> = Cell<Option<RwLockReadGuard<'a, ()>>>;
 

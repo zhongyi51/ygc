@@ -5,7 +5,9 @@
 #![forbid(unsafe_code)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, SyncSender};
+#[path = "../../shared/src/mailbox.rs"]
+pub(super) mod mailbox;
+use mailbox::{Receiver, Sender};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
@@ -26,7 +28,7 @@ struct Job {
     graph: Graph,
     roots: Vec<u64>,
     cancel: Arc<AtomicBool>,
-    result: SyncSender<ResultSet>,
+    result: Sender<ResultSet>,
 }
 
 pub(super) struct Ticket {
@@ -87,13 +89,13 @@ impl Job {
 }
 
 pub(super) struct Worker {
-    submit: Option<SyncSender<Job>>,
+    submit: Option<Sender<Job>>,
     handle: Option<JoinHandle<()>>,
 }
 
 impl Worker {
     pub fn start() -> Option<Self> {
-        let (tx, rx) = mpsc::sync_channel::<Job>(1);
+        let (tx, rx) = mailbox::channel::<Job>();
         let handle = thread::Builder::new()
             .name("ygc-mark".to_owned())
             .spawn(move || {
@@ -111,7 +113,7 @@ impl Worker {
     }
 
     pub fn submit(&self, graph: &Graph, roots: &[u64]) -> Option<Ticket> {
-        let (tx, result) = mpsc::sync_channel(1);
+        let (tx, result) = mailbox::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let job = Job {
             graph: graph.clone(),
@@ -119,7 +121,7 @@ impl Worker {
             cancel: Arc::clone(&cancel),
             result: tx,
         };
-        self.submit.as_ref()?.try_send(job).ok()?;
+        self.submit.as_ref()?.send(job).ok()?;
         Some(Ticket { result, cancel })
     }
 }

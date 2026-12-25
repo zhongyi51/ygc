@@ -323,6 +323,7 @@ version = "0.1.0"
 dependencies = [
  "gc",
  "libc",
+ "parking_lot",
  "tokio",
  "ygc",
  "ygc-local",

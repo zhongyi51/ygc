@@ -1,8 +1,9 @@
 //! A large herd waiting for progress should not be broadcast on every pass.
 #![cfg(all(feature = "tokio", not(miri)))]
 
+use parking_lot::Mutex;
 use std::future::Future;
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc};
 use std::task::{Context, Wake, Waker};
 use std::time::Duration;
 use ygc_shared::*;
@@ -12,7 +13,7 @@ struct Stop(mpsc::Sender<()>, Mutex<mpsc::Receiver<()>>);
 impl Drop for Stop {
     fn drop(&mut self) {
         self.0.send(()).unwrap();
-        self.1.get_mut().unwrap().recv_timeout(TIMEOUT).unwrap();
+        self.1.get_mut().recv_timeout(TIMEOUT).unwrap();
     }
 }
 fn pause_next() -> (mpsc::Receiver<()>, mpsc::Sender<()>) {

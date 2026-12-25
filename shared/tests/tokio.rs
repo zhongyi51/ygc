@@ -119,14 +119,13 @@ fn migration_cancellation_backpressure_and_stalled_destructor() {
         // to allocate, cancel a waiter and subsequently collect again.
         struct Slow(
             Option<oneshot::Sender<()>>,
-            std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
+            parking_lot::Mutex<std::sync::mpsc::Receiver<()>>,
         );
         impl Drop for Slow {
             fn drop(&mut self) {
                 self.0.take().unwrap().send(()).unwrap();
                 self.1
                     .get_mut()
-                    .unwrap()
                     .recv_timeout(Duration::from_secs(5))
                     .unwrap();
             }
@@ -135,7 +134,7 @@ fn migration_cancellation_backpressure_and_stalled_destructor() {
         let (release, wait) = std::sync::mpsc::channel();
         drop(Gc::new(Leaf(Slow(
             Some(ready),
-            std::sync::Mutex::new(wait),
+            parking_lot::Mutex::new(wait),
         ))));
         let canceled = tokio::spawn(collect_async());
         start.await.unwrap();

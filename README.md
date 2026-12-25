@@ -95,14 +95,14 @@ fn main() {
 ## 选择数据结构
 
 - 对跨调用、跨任务或形成环的边保留句柄。遍历时使用 `&T` 和短期读守卫。修改单条边可用 `push_ref`、`set_edge`，避免在本地堆对整个邻接表做临时根转换。
-- `GcCell` 的本地实现做动态借用检查，共享实现用同步读写锁。并发端的冲突借用可能阻塞，包括同线程重入。需要快速失败时使用 `try_borrow`、`try_borrow_mut`。先释放守卫再 `.await`，也避免持锁递归。共享堆支持一次写入的 `OnceLock<Gc<T>>`。两种后端通用的可写边用 `GcCell<Option<Gc<T>>>`。
+- `GcCell` 的本地实现做动态借用检查，共享实现用 `parking_lot::RwLock`。并发端的冲突借用可能阻塞，包括同线程重入。需要快速失败时使用 `try_borrow`、`try_borrow_mut`。先释放守卫再 `.await`，也避免持锁递归。共享堆的一次写入边用 `ygc::OnceLock<Gc<T>>`。原先使用标准库同名类型的代码需要调整导入。两种后端通用的可写边用 `GcCell<Option<Gc<T>>>`。
 - 同一套 `#[derive(Trace)]` 检查拥有的字段，不允许跳过单个字段或为跟踪边的类型编写自定义 `Drop`。文件、缓存等独立资源使用 `Leaf<T>` 或整类型 `#[trace(leaf)]`，可实现 Rust `Drop`。隐藏的 `Gc` 仍算外部根，可能让环一直存活。共享堆即使对不透明资源也强制 `Send + Sync`。
 - 析构发生的时间没有保证，共享堆可能在回收线程上析构。不要在析构器中重新进入收集器。对必须及时关闭的资源，显式关闭或交给普通 Rust 所有权。
 - `force_collect()`、`collect_young()` 在两个后端都同步返回 `()`。共享堆有并行写入时可能需要后续轮次才能回收全部垃圾。`stats().last` 和 `history()` 提供共享堆报告。
 
 ## 可选功能和迁移
 
-- 默认开启 `derive`。关闭默认特性后仍可用内建类型，线程本地运行时只依赖标准库。共享堆使用 `parking_lot` 保护发布分片和失效队列。两种模式都支持 `serde`，按值编解码，不保存身份和环。
+- 默认开启 `derive`。关闭默认特性后仍可用内建类型，默认线程本地运行时只依赖标准库。共享堆和可选的 `local-mark` 工作线程用 `parking_lot` 同步。两种模式都支持 `serde`，按值编解码，不保存身份和环。
 - 本地堆有 `collect_step`、`collect_step_for`，可选 `unstable-config`、`unstable-stats`、`profile`。这些调优开关只作用于本地堆。实验特性 `local-mark` 搭配 `set_concurrent_marking(true)` 只把整数邻接表发给辅助标记线程，句柄仍属于原线程。
 - 共享堆可在首次使用前调用 `configure` 选择 `Schedule`，默认 `Background`。低延迟异步场景可对照 `Sliced` 和任务限流。具体策略与边界见[共享堆说明](shared/README.md)。简单使用 `tokio::spawn` 传递句柄只需要 `concurrent`。
 - 从 0.1 迁移时删除 `Finalize` 派生，单独检查带回调和手写 `Trace` 的类型。依赖旧语义时请使用 `gc = { package = "ygc-local", path = "../ygc/local", features = ["derive"] }`。该兼容包仍使用旧名称 `concurrent` 表示辅助标记，与 0.2 的特性不同。两个包的句柄和裸指针不能混用。

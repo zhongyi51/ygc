@@ -1,8 +1,8 @@
 use crate::collector;
 use crate::trace::{Layout, Trace, Visitor};
 use crate::Gc;
+use parking_lot::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::sync::{LockResult, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
 use std::{cell::UnsafeCell, fmt, ptr::NonNull};
 
 mod guard;
@@ -19,13 +19,9 @@ impl fmt::Display for WouldBlock {
 }
 impl std::error::Error for WouldBlock {}
 
-fn recover<T>(result: LockResult<T>) -> T {
-    result.unwrap_or_else(PoisonError::into_inner)
-}
-
-/// A synchronous readers/writer lock for graph edges. A guard is !Send.
+/// A synchronous `parking_lot::RwLock` for graph edges. A guard is !Send.
 /// Keep critical sections short and release guards before suspending a task.
-/// Acquisition recovers the inner guard after a panic, like RefCell access.
+/// A panic does not poison the lock.
 /// The collector only tries to read and never waits for a user's guard.
 #[derive(Default)]
 pub struct GcCell<T: ?Sized> {
@@ -61,7 +57,7 @@ impl<T: ?Sized> GcCell<T> {
 
     #[inline]
     pub fn borrow(&self) -> GcCellRef<'_, T> {
-        self.read_guard(recover(self.gate.read()))
+        self.read_guard(self.gate.read())
     }
 
     #[inline]
@@ -72,17 +68,13 @@ impl<T: ?Sized> GcCell<T> {
 
     #[inline]
     pub fn try_borrow(&self) -> Result<GcCellRef<'_, T>, WouldBlock> {
-        let guard = match self.gate.try_read() {
-            Ok(g) => g,
-            Err(TryLockError::Poisoned(e)) => e.into_inner(),
-            Err(TryLockError::WouldBlock) => return Err(WouldBlock),
-        };
+        let guard = self.gate.try_read().ok_or(WouldBlock)?;
         Ok(self.read_guard(guard))
     }
 
     #[inline]
     pub fn borrow_mut(&self) -> GcCellRefMut<'_, T> {
-        self.write_guard(recover(self.gate.write()))
+        self.write_guard(self.gate.write())
     }
 
     #[inline]
@@ -95,11 +87,7 @@ impl<T: ?Sized> GcCell<T> {
 
     #[inline]
     pub fn try_borrow_mut(&self) -> Result<GcCellRefMut<'_, T>, WouldBlock> {
-        let guard = match self.gate.try_write() {
-            Ok(g) => g,
-            Err(TryLockError::Poisoned(e)) => e.into_inner(),
-            Err(TryLockError::WouldBlock) => return Err(WouldBlock),
-        };
+        let guard = self.gate.try_write().ok_or(WouldBlock)?;
         Ok(self.write_guard(guard))
     }
 

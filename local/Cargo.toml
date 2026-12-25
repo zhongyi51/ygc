@@ -21,13 +21,14 @@ resolver = "2"
 [features]
 nightly = []
 concurrent = ["local-mark"]
-local-mark = []
+local-mark = ["dep:parking_lot"]
 derive = ["dep:ygc_derive"]
 unstable-config = []
 unstable-stats = []
 profile = ["unstable-stats"]
 
 [dependencies]
+parking_lot = { version = "0.12", optional = true }
 ygc_derive = { path = "ygc_derive", version = "=0.1.0", optional = true }
 serde = { version = "1.0", optional = true }
 

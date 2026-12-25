@@ -1,6 +1,6 @@
 //! Run with cargo run --example tokio_graph --features tokio
-use std::sync::OnceLock;
 use tokio::sync::mpsc;
+use ygc::OnceLock;
 use ygc::{budgeted, collect_async, configure, stats, Config, Gc, GcCell, Schedule, Trace};
 
 #[derive(Trace)]

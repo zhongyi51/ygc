@@ -74,7 +74,7 @@
 //! ```compile_fail
 //! use ygc_shared::{Gc, Trace};
 //! #[derive(Trace)]
-//! struct Wrong(std::sync::Mutex<Gc<u32>>);
+//! struct Wrong(parking_lot::Mutex<Gc<u32>>);
 //! ```
 //!
 //! A projected guard cannot outlive its source.
@@ -103,6 +103,8 @@ mod cell;
 mod collector;
 #[cfg(test)]
 mod hooks;
+mod mailbox;
+mod once;
 mod pool;
 mod raw;
 mod runtime;
@@ -116,6 +118,7 @@ pub use collector::{collect_async, pace};
 pub use collector::{
     collect_young, configure, force_collect, stats, Config, Report, Schedule, Stats,
 };
+pub use once::OnceLock;
 pub use raw::Gc;
 #[cfg(feature = "tokio")]
 pub use runtime::budgeted;

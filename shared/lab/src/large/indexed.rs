@@ -2,7 +2,7 @@
 //! The task owns the table. Neither an anchor ID nor an owned pair may
 //! outlive it. This restriction would not work for arbitrary shared graphs.
 use super::work::{Lane, Shared, INITIAL, SEED};
-use std::sync::OnceLock;
+use ys::OnceLock;
 use ys::{Gc, Trace};
 
 const PEER: u32 = u32::MAX;

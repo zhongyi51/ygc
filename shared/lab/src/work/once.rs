@@ -1,7 +1,7 @@
 //! A one-time back edge is immutable after initialization. All intermediate
 //! evaluation still borrows Rust parameters. This is a layout ablation.
 use super::{execute, Gc, Trace};
-use std::sync::OnceLock;
+use ys::OnceLock;
 
 #[derive(Trace)]
 struct Env {

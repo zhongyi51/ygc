@@ -7,10 +7,10 @@
 
 #![forbid(unsafe_code)]
 
+use super::worker::mailbox::TryRecvError;
 use super::worker::{Graph, Rows, Ticket, Worker};
 use super::{incremental, Block, Budget, GcMetrics, Heap, Reset, Slot, EDITING, HEAP};
 use std::cell::{Cell, RefCell};
-use std::sync::mpsc::TryRecvError;
 use std::sync::Arc;
 
 thread_local! {

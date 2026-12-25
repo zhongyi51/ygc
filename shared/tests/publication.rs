@@ -1,7 +1,10 @@
 //! Concurrent partial-block drains, reuse after thread exit, excess producers,
 //! and an allocation from a TLS destructor registered before the GC lease.
 use std::cell::OnceCell;
-use std::sync::{mpsc, Barrier};
+use std::sync::mpsc;
+#[path = "support/barrier.rs"]
+mod barrier;
+use barrier::Barrier;
 use ygc_shared::*;
 
 struct AtExit(OnceCell<mpsc::Sender<()>>);

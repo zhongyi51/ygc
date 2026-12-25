@@ -4,10 +4,10 @@
 //! The cache and collector never access one another's slot bytes. Reserved
 //! bits prevent freeing the page even when a shard goes idle. Oversized or
 //! over-aligned records use their own allocation.
+use parking_lot::Mutex;
 use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
-use std::sync::Mutex;
 
 const STEP: usize = 16;
 const CLASSES: usize = 16;
@@ -97,7 +97,7 @@ impl Reservation {
 
     #[cold]
     fn refill(&mut self, class: usize) {
-        let mut bin = BINS[class].lock().unwrap();
+        let mut bin = BINS[class].lock();
         if let Some(page) = bin.pop() {
             // SAFETY: under the bin lock the linked page cannot be freed.
             let meta = unsafe { page.meta() };
@@ -192,7 +192,7 @@ impl Recycle {
             // Bound contention on cache refill. One lock per page group,
             // never one per returned slot.
             for group in pages.chunks(16) {
-                let mut bin = BINS[class].lock().unwrap();
+                let mut bin = BINS[class].lock();
                 for &page in group {
                     // SAFETY: a bit in retired keeps the page allocated.
                     let meta = unsafe { page.meta() };

@@ -1,8 +1,11 @@
 #![cfg(feature = "derive")]
 use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
-    Arc, Barrier,
+    Arc,
 };
+#[path = "support/barrier.rs"]
+mod barrier;
+use barrier::Barrier;
 use ygc_shared::*;
 
 const CHECK: u64 = 0x4599_67bb_d439_9912;

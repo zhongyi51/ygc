@@ -99,7 +99,7 @@ pub use ygc_shared::__private::Trace;
 #[cfg(feature = "concurrent")]
 pub use ygc_shared::{
     __private, configure, history, stats, BorrowError, BorrowMutError, Config, Gc, GcCell,
-    GcCellRef, GcCellRefMut, Leaf, Report, Schedule, Stats, WouldBlock,
+    GcCellRef, GcCellRefMut, Leaf, OnceLock, Report, Schedule, Stats, WouldBlock,
 };
 /// Synchronously collect the current shared cohort. Concurrent writes can
 /// retain garbage until a later pass. Never call from a GC destructor.

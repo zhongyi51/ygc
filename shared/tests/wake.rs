@@ -2,8 +2,9 @@
 //! hold collection locks, and a full request made mid-cycle needs a new pass.
 #![cfg(all(feature = "tokio", not(miri)))]
 
+use parking_lot::Mutex;
 use std::future::Future;
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc};
 use std::task::{Context, Wake, Waker};
 use std::time::Duration;
 use ygc_shared::*;
@@ -14,7 +15,7 @@ struct Hold(mpsc::Sender<()>, Mutex<mpsc::Receiver<()>>);
 impl Drop for Hold {
     fn drop(&mut self) {
         self.0.send(()).unwrap();
-        self.1.get_mut().unwrap().recv_timeout(LIMIT).unwrap();
+        self.1.get_mut().recv_timeout(LIMIT).unwrap();
     }
 }
 

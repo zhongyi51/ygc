@@ -44,7 +44,7 @@ async fn main() {
 }
 ```
 
-运行 `cargo run --locked --features tokio --example async_graph` 可以看到两个任务通过有界通道传递 128 对带环节点的例子。[栈借用与逃逸闭包](examples/borrowed_vm.rs) 用 `cargo run --locked --example borrowed_vm` 运行，展示 4,096 次调用只捕获 256 个闭包的方式。默认特性只有派生宏。同步应用可以省略 Tokio。共享堆的失效队列和发布分片使用 `parking_lot::Mutex`，关闭默认特性后也保留这个依赖。`GcCell` 仍使用标准库读写锁。
+运行 `cargo run --locked --features tokio --example async_graph` 可以看到两个任务通过有界通道传递 128 对带环节点的例子。[栈借用与逃逸闭包](examples/borrowed_vm.rs) 用 `cargo run --locked --example borrowed_vm` 运行，展示 4,096 次调用只捕获 256 个闭包的方式。默认特性只有派生宏。同步应用可以省略 Tokio。共享堆使用 `parking_lot` 的互斥锁、读写锁、条件变量和一次初始化。关闭默认特性后也保留这个依赖。
 
 [有界请求处理](examples/bounded_service.rs) 可以用 `cargo run --locked --features tokio --example bounded_service` 运行。它将入口队列、同时在途的请求数和回收器积压分开控制，验证 4,096 份响应以及带环的最近请求缓存。
 
@@ -55,7 +55,7 @@ async fn main() {
 | `#[derive(Trace, Finalize)]` | 改为 `#[derive(Trace)]`，删除终结回调 |
 | `Gc::new`、`clone`、`&*x`、`Gc::ptr_eq` | 同样使用，分配必须满足 `Trace + Send + Sync + 'static` |
 | `GcCell` 读写、投影、拆分读借用 | 仍有 `borrow`、`borrow_mut`、`try_*`、`map`、`filter_map`、`map_split` 等入口。冲突时普通借用会阻塞 |
-| 初始化一次的闭包回边或邻接表 | 使用标准库 `OnceLock<Gc<Node>>` 或 `OnceLock<[Gc<Node>; 4]>` |
+| 初始化一次的闭包回边或邻接表 | 使用本库的 `OnceLock<Gc<Node>>` 或 `OnceLock<[Gc<Node>; 4]>` |
 | 可反复改写的边 | 使用 `GcCell`。固定度图优先考虑内联数组，热点计数用原子类型 |
 | 自定义 `Trace` 或忽略部分字段 | 安全接口只支持结构化派生和库内实现。没有逐字段跳过功能 |
 | 普通 Rust 资源的 `Drop` | 把资源放进 `Leaf<Resource>`，或给资源类型整体加 `#[trace(leaf)]`。资源持有的 GC 句柄算外部根，可能保住整个环 |
