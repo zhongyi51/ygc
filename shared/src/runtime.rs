@@ -3,12 +3,11 @@
 //! of native stacks, thread locals, async frames or runtime queues.
 use crate::collector::{Generation, Heap, Report, Slicing};
 use crate::pool;
-use crate::raw::Owner;
 mod publish;
 use crate::{mailbox, OnceLock};
 use parking_lot::{Condvar, Mutex, Once};
 pub(crate) use publish::publish;
-use publish::Shard;
+use publish::{Pending, Shard};
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -119,9 +118,7 @@ struct Metrics {
 #[derive(Default)]
 struct State {
     heap: Heap,
-    spare: Vec<Owner>,
-    staged: Vec<Owner>,
-    staged_bytes: usize,
+    staged: Pending,
     secondary: Option<Secondary>,
     slicing: Option<Box<Slicing>>,
 }
@@ -347,9 +344,7 @@ impl Runtime {
         let mut state = self.heap.lock();
         let State {
             heap,
-            spare,
             staged,
-            staged_bytes,
             secondary,
             slicing,
         } = &mut *state;
@@ -385,31 +380,15 @@ impl Runtime {
         // Finish the entire previous snapshot before taking another one.
         // Each remaining handle in staged is an outside root for this pass.
         if staged.is_empty() || !bounded {
-            for shard in &self.shards {
-                if !shard.drain(spare, staged_bytes, &self.in_flight) {
-                    continue;
-                }
-                if staged.is_empty() {
-                    std::mem::swap(staged, spare);
-                } else {
-                    staged.append(spare);
-                }
-            }
+            staged.gather(self);
         }
-        self.in_flight.store(*staged_bytes, Relaxed);
+        self.in_flight.store(staged.bytes(), Relaxed);
         let mut credit = slicing.as_mut().filter(|w| bounded && w.active());
         let batch_objects = credit.as_mut().map_or(self.config.batch_objects, |w| {
             w.grant(self.config.old_slice_objects, self.config.batch_objects)
         });
-        let bytes = if bounded && staged.len() > batch_objects {
-            let from = staged.len() - batch_objects;
-            heap.new.extend(staged.drain(from..));
-            heap.new.iter().map(Owner::bytes).sum()
-        } else {
-            std::mem::swap(&mut heap.new, staged);
-            *staged_bytes
-        };
-        *staged_bytes -= bytes;
+        let limit = if bounded { batch_objects } else { usize::MAX };
+        let bytes = staged.take(&mut heap.new, limit);
         let drained = heap.new.len();
         let mut report = Report {
             explicit: explicit.is_some(),
@@ -428,15 +407,10 @@ impl Runtime {
             worker.charge(report.retained);
         }
         if explicit == Some(true) {
-            if spare.capacity() > 65536 {
-                *spare = Vec::new();
-            }
-            if staged.capacity() > 65536 {
-                *staged = Vec::new();
-            }
+            staged.trim();
         }
         report.total = start.elapsed();
-        self.in_flight.store(*staged_bytes, Relaxed);
+        self.in_flight.store(staged.bytes(), Relaxed);
         // A threshold crossing while working on an older snapshot may
         // already have been coalesced. Do not strand a full shard.
         if bounded

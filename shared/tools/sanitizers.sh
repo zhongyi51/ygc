@@ -11,7 +11,7 @@ case "$kind" in
         # parking_lot_core 0.9.12 word_lock.rs casts a queue word back
         # to a pointer on park. Keep strict provenance for the GC itself,
         # and Miri's default provenance for tests that park OS threads.
-        MIRIFLAGS="-Zmiri-strict-provenance $MIRIFLAGS" cargo miri test --locked --lib --test cohort --test guard --test lifetime --test once --test oracle --test pages --test publication --test race -- --skip mailbox::tests
+        MIRIFLAGS="-Zmiri-strict-provenance $MIRIFLAGS" cargo miri test --locked --lib --test closed --test cohort --test guard --test lifetime --test once --test oracle --test pages --test publication --test race -- --skip mailbox::tests
         if [[ "$kind" == miri ]]; then
             cargo miri test --locked --lib mailbox::tests
         fi

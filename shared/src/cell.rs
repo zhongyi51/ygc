@@ -188,6 +188,8 @@ impl<T> GcCell<Option<Gc<T>>> {
 // obtain a mutable reference until the source row has been invalidated.
 // A busy cell contributes no subtractions, leaving its targets as roots.
 unsafe impl<T: Trace> Layout for GcCell<T> {
+    // A busy guard or a write invalidation prevents wholesale retirement.
+    const EDGE_DROP_ONLY: bool = T::EDGE_DROP_ONLY && !std::mem::needs_drop::<RwLock<()>>();
     const HAS_EDGES: bool = T::HAS_EDGES;
     #[inline]
     fn edges(&self, v: &mut Visitor<'_>) {

@@ -36,6 +36,7 @@ struct Record<T> {
 }
 
 struct Ops {
+    edge_drop_only: bool,
     bytes: usize,
     visit: Option<unsafe fn(NonNull<Header>, &mut Visitor<'_>)>,
     destroy: Option<unsafe fn(NonNull<Header>)>,
@@ -44,6 +45,7 @@ struct Ops {
 
 impl<T: Trace> Record<T> {
     const OPS: Ops = Ops {
+        edge_drop_only: T::EDGE_DROP_ONLY,
         bytes: mem::size_of::<Self>(),
         visit: if T::HAS_EDGES {
             Some(Self::visit)
@@ -149,6 +151,22 @@ impl Owner {
         if let Some(destroy) = self.ops.destroy {
             unsafe { destroy(self.head) }
         }
+    }
+
+    #[inline]
+    pub(crate) fn edge_drop_only(&self) -> bool {
+        self.ops.edge_drop_only
+    }
+
+    /// # Safety
+    /// The entire unreachable set has been logically forgotten together.
+    /// All outgoing handles point back into the set and there are no
+    /// other destructors to run. No payload in it may ever be read again.
+    #[inline]
+    pub(crate) unsafe fn release_closed(self, pool: &mut Recycle) {
+        debug_assert!(self.edge_drop_only());
+        // The only remaining counts belonged to those forgotten payloads.
+        unsafe { (self.ops.release)(self.head, pool) };
     }
 
     /// # Safety

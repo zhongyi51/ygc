@@ -194,6 +194,93 @@ impl Shard {
     }
 }
 
+/// A finite snapshot of the producers' published prefixes. Keep each
+/// shard's Vec intact until a pass actually needs those owners. In
+/// particular, backlogged workers need not join a whole burst into one
+/// huge Vec just to split it up again on the next line.
+#[derive(Default)]
+pub(super) struct Pending {
+    parts: [Vec<Owner>; SHARDS + 1],
+    len: usize,
+    bytes: usize,
+}
+
+impl Pending {
+    pub(super) fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    pub(super) fn bytes(&self) -> usize {
+        self.bytes
+    }
+
+    pub(super) fn gather(&mut self, rt: &Runtime) {
+        let mut extra = Vec::new();
+        for (part, shard) in self.parts.iter_mut().zip(&rt.shards) {
+            if part.is_empty() {
+                // The shard receives our spare capacity for its next burst.
+                shard.drain(part, &mut self.bytes, &rt.in_flight);
+                self.len += part.len();
+            } else if shard.drain(&mut extra, &mut self.bytes, &rt.in_flight) {
+                // Only explicit requests can extend a still-pending snapshot.
+                // Never grow the destination while holding the staging lock.
+                self.len += extra.len();
+                part.append(&mut extra);
+            }
+        }
+    }
+
+    pub(super) fn take(&mut self, into: &mut Vec<Owner>, limit: usize) -> usize {
+        let count = self.len.min(limit);
+        take_tail(&mut self.parts, into, count);
+        self.len -= count;
+        if self.is_empty() {
+            mem::take(&mut self.bytes)
+        } else {
+            let bytes = into.iter().map(Owner::bytes).sum();
+            self.bytes -= bytes;
+            bytes
+        }
+    }
+
+    pub(super) fn trim(&mut self) {
+        debug_assert!(self.is_empty());
+        // Limit retained capacity across all shards, not per shard.
+        if self.parts.iter().map(Vec::capacity).sum::<usize>() > 65536 {
+            self.parts = std::array::from_fn(|_| Vec::new());
+        }
+    }
+}
+
+// Equivalent to draining the suffix of a concatenation. Preserve order
+// across shard boundaries and move a whole single-part batch in O(1).
+fn take_tail<T>(parts: &mut [Vec<T>], into: &mut Vec<T>, count: usize) {
+    debug_assert!(into.is_empty());
+    if count == 0 {
+        return;
+    }
+    let mut first = parts.len();
+    let mut need = count;
+    loop {
+        first -= 1;
+        if parts[first].len() >= need {
+            break;
+        }
+        need -= parts[first].len();
+    }
+    let (head, rest) = parts[first..].split_first_mut().unwrap();
+    if need == count && head.len() == count {
+        mem::swap(into, head);
+        return;
+    }
+    into.reserve(count);
+    into.extend(head.drain(head.len() - need..));
+    for v in rest {
+        into.append(v);
+    }
+    debug_assert_eq!(into.len(), count);
+}
+
 #[cold]
 fn fallback<T: Trace>(rt: &Runtime, value: T) -> (Gc<T>, bool) {
     let shard = &rt.shards[SHARDS];
@@ -230,4 +317,49 @@ pub(crate) fn publish<T: Trace>(value: T) -> Gc<T> {
         rt.automatic();
     }
     gc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::take_tail;
+
+    #[test]
+    fn all_suffixes_match_one_flat_snapshot() {
+        let limit = if cfg!(miri) { 2 } else { 5 };
+        for x in 0..=limit {
+            for y in 0..=limit {
+                for z in 0..=limit {
+                    let n = x + y + z;
+                    for count in 0..=n {
+                        let mut parts =
+                            [(0..x).collect(), (x..x + y).collect(), (x + y..n).collect()];
+                        let mut dst = Vec::new();
+                        take_tail(&mut parts, &mut dst, count);
+                        assert!(dst.into_iter().eq(n - count..n));
+                        assert!(parts.into_iter().flatten().eq(0..n - count));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn suffixes_preserve_owner_order_and_move_the_backing_allocation() {
+        let mut parts = [vec![1, 2], vec![], vec![3, 4, 5], vec![], vec![6, 7]];
+        let last = parts[4].as_ptr();
+        let mut dst = Vec::new();
+        take_tail(&mut parts, &mut dst, 2);
+        assert_eq!(last, dst.as_ptr());
+        assert_eq!(dst, [6, 7]);
+        dst.clear();
+        parts[4].push(8);
+        take_tail(&mut parts, &mut dst, 5);
+        assert_eq!(dst, [2, 3, 4, 5, 8]);
+        dst.clear();
+        take_tail(&mut parts, &mut dst, 0);
+        assert!(dst.is_empty());
+        take_tail(&mut parts, &mut dst, 1);
+        assert_eq!(dst, [1]);
+        assert!(parts.iter().all(Vec::is_empty));
+    }
 }

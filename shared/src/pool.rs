@@ -14,7 +14,9 @@ const CLASSES: usize = 16;
 const EMPTY_LIMIT: usize = 8;
 const SLOTS: usize = 64;
 
-#[repr(C, align(64))]
+// Align for the strongest pooled type. Requesting over-aligned storage
+// here can turn every fresh 64-slot page into an aligned allocator call.
+#[repr(C, align(16))]
 struct Meta {
     // Private to each collection domain, merged under the bin lock.
     retired: [AtomicU64; 2],
@@ -23,6 +25,7 @@ struct Meta {
     position: AtomicUsize,
 }
 const OFFSET: usize = std::mem::size_of::<Meta>();
+const _: () = assert!(std::mem::align_of::<Meta>() >= STEP && OFFSET.is_multiple_of(STEP));
 
 #[derive(Clone, Copy)]
 struct Page(NonNull<Meta>);

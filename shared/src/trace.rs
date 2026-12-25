@@ -21,9 +21,16 @@ impl<T: Layout + ?Sized> Trace for T {}
 /// once. Never traverse aliases or mutate the graph. Interior mutation of
 /// reported fields requires a GcCell watch. No user destructor may observe
 /// a reported handle, even while unwinding. No callbacks or reentrancy.
+///
+/// `EDGE_DROP_ONLY` may be true only if dropping the value has no work
+/// except dropping exactly the owned handles reported by `edges`. This
+/// also requires that a change to those handles cannot go unobserved by
+/// the scan (busy cell or invalidated source). Containers with their own
+/// backing allocations and possibly uninitialized once cells opt out.
 #[doc(hidden)]
 pub unsafe trait Layout: Send + Sync + 'static {
     const HAS_EDGES: bool = true;
+    const EDGE_DROP_ONLY: bool = !std::mem::needs_drop::<Self>();
     fn edges(&self, v: &mut Visitor<'_>);
 }
 
@@ -113,6 +120,7 @@ unsafe impl<T: Send + Sync + 'static + ?Sized> Layout for std::marker::PhantomDa
 
 // SAFETY: each Gc owns one count. Traversal stops at the handle.
 unsafe impl<T: Send + Sync + 'static> Layout for Gc<T> {
+    const EDGE_DROP_ONLY: bool = true;
     #[inline]
     fn edges(&self, v: &mut Visitor<'_>) {
         v.pass.link(self.index());
@@ -142,6 +150,7 @@ collection!(std::collections::LinkedList<T>);
 collection!(std::collections::BTreeSet<T>);
 collection!(std::collections::HashSet<T>);
 unsafe impl<T: Trace, const N: usize> Layout for [T; N] {
+    const EDGE_DROP_ONLY: bool = T::EDGE_DROP_ONLY;
     const HAS_EDGES: bool = T::HAS_EDGES;
     #[inline]
     fn edges(&self, v: &mut Visitor<'_>) {
@@ -153,6 +162,7 @@ unsafe impl<T: Trace, const N: usize> Layout for [T; N] {
     }
 }
 unsafe impl<T: Trace> Layout for Option<T> {
+    const EDGE_DROP_ONLY: bool = T::EDGE_DROP_ONLY;
     const HAS_EDGES: bool = T::HAS_EDGES;
     #[inline]
     fn edges(&self, v: &mut Visitor<'_>) {
@@ -162,6 +172,7 @@ unsafe impl<T: Trace> Layout for Option<T> {
     }
 }
 unsafe impl<T: Trace, E: Trace> Layout for Result<T, E> {
+    const EDGE_DROP_ONLY: bool = T::EDGE_DROP_ONLY && E::EDGE_DROP_ONLY;
     const HAS_EDGES: bool = T::HAS_EDGES || E::HAS_EDGES;
     #[inline]
     fn edges(&self, v: &mut Visitor<'_>) {
@@ -208,6 +219,7 @@ macro_rules! tuple {
     ($($typ:ident:$i:tt),*) => {
         unsafe impl<$($typ:Trace),*> Layout for ($($typ,)*) {
             const HAS_EDGES: bool = false $(|| $typ::HAS_EDGES)*;
+            const EDGE_DROP_ONLY: bool = true $(&& $typ::EDGE_DROP_ONLY)*;
             #[inline] fn edges(&self,v:&mut Visitor<'_>){$(self.$i.edges(v);)*}
         }
     }

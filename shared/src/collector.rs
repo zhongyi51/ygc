@@ -18,8 +18,9 @@
 //! outside that cohort for the purpose of deciding reachability. Transfers
 //! reset survivor indices before publication through a synchronized channel.
 //!
-//! All dead payloads are destroyed before any dead header is freed. This
-//! keeps handle decrements safe even on cycles and avoids recursive sweeping.
+//! All dead payloads are destroyed before any dead header is freed. When
+//! the entire dead set owns only internal handles and no other resources,
+//! the set can instead be forgotten as a unit. Neither path recurses.
 use crate::raw::{Owner, COUNT, OUT};
 use crate::trace::Visitor;
 use parking_lot::Mutex;
@@ -123,6 +124,7 @@ impl Trial {
 
 #[derive(Default)]
 pub(crate) struct Pass {
+    outside: bool,
     trials: Vec<Trial>,
     edges: Vec<u32>,
     gray: Vec<u32>,
@@ -142,6 +144,9 @@ impl Pass {
             let trial = &mut self.trials[index];
             trial.remaining -= usize::from(trial.remaining & COUNT != 0);
             self.edges.push(index as u32);
+        } else {
+            // Even an old-generation target needs its normal decrement.
+            self.outside = true;
         }
     }
 
@@ -170,6 +175,7 @@ impl Pass {
         self.trials.reserve(cohort.len());
         self.edges.clear();
         self.busy = 0;
+        self.outside = false;
     }
 
     fn sample(&mut self, cohort: &[Owner]) {
@@ -269,6 +275,25 @@ impl Pass {
                 self.shade(self.edges[k]);
             }
         }
+    }
+
+    // The root proof excludes edges *into* the dead set. To elide the
+    // corresponding decrements we must also prove no edge goes *out*.
+    // The row numbers and live bits remain valid after partitioning.
+    fn closed(&self, dead: &[Owner], report: &Report) -> bool {
+        if self.outside || self.busy != 0 || !self.dirty.is_empty() || dead.is_empty() {
+            return false;
+        }
+        if !dead.iter().all(Owner::edge_drop_only) {
+            return false;
+        }
+        report.roots == 0
+            || self.trials.iter().enumerate().all(|(row, trial)| {
+                trial.live()
+                    || self.edges[self.range(row)]
+                        .iter()
+                        .all(|&to| !self.trials[to as usize].live())
+            })
     }
 
     fn mark(&mut self, cohort: &[Owner], report: &mut Report) {
@@ -399,9 +424,21 @@ impl Heap {
             self.last_full = self.bytes;
         }
 
-        destroy(&self.dead, report);
-        for owner in self.dead.drain(..) {
-            release(owner, &mut self.recycle, &mut self.quarantine, report);
+        if self.pass.closed(&self.dead, report) {
+            #[cfg(test)]
+            crate::hooks::at(crate::hooks::Phase::Closed);
+            // SAFETY: the cut makes every dead payload inaccessible. The
+            // closed-set check covers every outgoing handle (including any
+            // in a mutable field), and no resource or user Drop is omitted.
+            // Forget the entire set before returning the first slot.
+            for owner in self.dead.drain(..) {
+                unsafe { owner.release_closed(&mut self.recycle) };
+            }
+        } else {
+            destroy(&self.dead, report);
+            for owner in self.dead.drain(..) {
+                release(owner, &mut self.recycle, &mut self.quarantine, report);
+            }
         }
         self.recycle.flush();
         if full {

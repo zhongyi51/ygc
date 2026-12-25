@@ -64,6 +64,7 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
     let (impl_args, _, where_clause) = bounds.split_for_impl();
 
     let mut by_value = Vec::new();
+    let mut types = Vec::new();
     let mut fields_by_arm = Vec::new();
     let mut arm = |path: Tokens, fields: &Fields| -> syn::Result<Tokens> {
         let mut names = Vec::new();
@@ -76,6 +77,9 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
                         "field-level tracing overrides are not supported",
                     ));
                 }
+            }
+            if !local && !leaf {
+                types.push(field.ty.clone());
             }
             locals.push(format_ident!("__ygc_field_{i}"));
             if let Some(id) = &field.ident {
@@ -173,10 +177,19 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
             }
         });
     }
+    // The coherence guard rules out a custom destructor on a structural
+    // type. Every field of every variant must qualify. Opaque leaves keep
+    // the conservative default, including leaves that own Rust resources.
+    let drop_check = (!leaf).then(|| {
+        quote! {
+            const EDGE_DROP_ONLY: bool = true #(&& <#types as #layout>::EDGE_DROP_ONLY)*;
+        }
+    });
     Ok(quote! {
         #guard
         unsafe impl #impl_args #layout for #name #args #where_clause {
             const HAS_EDGES: bool = !#leaf;
+            #drop_check
             #[inline]
             fn edges(&self, __ygc_visitor: &mut ::#krate::__private::Visitor<'_>) {
                 #body

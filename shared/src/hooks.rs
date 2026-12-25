@@ -5,6 +5,7 @@ pub(crate) enum Phase {
     AfterRow(usize),
     Scanned,
     Cut,
+    Closed,
 }
 
 #[cfg(feature = "derive")]
@@ -162,8 +163,41 @@ mod interleavings {
         drop((a, b));
         assert_eq!(force_collect().reclaimed, 3);
 
+        closed_cycles();
         simultaneous_domains();
         interleaved_slices();
+    }
+
+    fn closed_cycles() {
+        fn collect(closed: bool, reclaimed: usize) {
+            *HOOK.lock() = Some((Phase::Closed, Box::new(|| {})));
+            let report = force_collect();
+            assert_eq!(HOOK.lock().take().is_none(), closed);
+            assert_eq!(report.reclaimed, reclaimed);
+        }
+
+        let root = new(61);
+        let pair = new(62);
+        pair.edge.replace(Some(new(63)));
+        pair.edge
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .edge
+            .set_edge(Some(&pair));
+        drop(pair);
+        collect(true, 2); // closed dead pair alongside an independent live node
+
+        let child = new(64);
+        child.edge.set_edge(Some(&root));
+        drop(child);
+        collect(false, 1); // target in the same cohort is still live
+        drop(root);
+        collect(true, 1);
+        drop(Gc::new(vec![new(65)]));
+        collect(false, 2); // a Vec owns a separate allocation
+        drop(Gc::new(crate::OnceLock::from(new(66))));
+        collect(false, 2); // a once cell can finish initializing after its scan
     }
 
     // A bounded version of the two-worker protocol for both Miri borrow
