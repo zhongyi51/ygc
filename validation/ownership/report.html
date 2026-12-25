@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ygc · 共享堆与 Tokio 性能对照</title>
+<style>
+:root{--ink:#172e40;--muted:#526474;--paper:#f1f4f1;--line:#d8e1df;--teal:#076d68;--red:#a34225;--tint:#ddf0eb;--warm:#faebe1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.63 system-ui,"Noto Sans SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#112e42;color:#fff}
+.inner,main{width:min(1160px,94%);margin:auto}
+.inner{padding:36px 0 32px}
+.brand,small,dt,.label,summary,nav{font-size:13px;font-weight:650;letter-spacing:.04em}
+.brand{color:#87dfcd;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,4.3vw,44px);line-height:1.25;margin:18px 0 8px}
+h2{font-size:23px;line-height:1.4}h3{font-size:17px}
+p{max-width:92ch;color:var(--muted);margin:7px 0 14px}header p{color:#c2d7e2}
+nav{display:flex;gap:12px 24px;flex-wrap:wrap;margin-top:20px}
+a{color:inherit;text-underline-offset:5px}a:hover{color:#8debd7}
+section,details{background:#fff;border:1px solid var(--line);border-radius:14px;margin:22px 0;padding:clamp(14px,3vw,28px);scroll-margin-top:16px}
+section section{margin:0}
+.num{font:600 14px monospace;color:var(--teal);padding-right:12px}
+.controls,.panels{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.controls{grid-template-columns:1fr 1fr 1.5fr}
+label{display:block;color:var(--muted);font-size:13px;font-weight:600;min-width:0}
+select{display:block;width:100%;padding:11px 10px;margin-top:5px;color:var(--ink);background:#f7faf9;border:1px solid #b4c7c5;border-radius:7px;font:600 15px system-ui}
+:focus-visible{outline:3px solid #ca6618;outline-offset:3px}
+.card{border:1px solid var(--line);border-radius:10px;padding:15px 19px;min-width:0}
+.card p{margin:5px 0 0;font-size:13px}
+.card strong{display:inline-block;font-size:clamp(25px,3vw,34px);letter-spacing:-.03em;line-height:1.4;margin:2px 0}
+.good{color:var(--teal)}.bad{color:var(--red)}.unsure{color:var(--muted)}
+.scroll{overflow-x:auto;max-width:100%;margin:12px 0 6px}
+table{border-collapse:collapse;white-space:nowrap;text-align:right;width:100%;font-size:14px}
+td,th{padding:10px 11px;border-bottom:1px solid #e3eae8}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:inherit;z-index:2}
+thead tr{background:#edf3f2;font-size:12px;color:#455b68}
+tbody tr{background:white}
+tr.ref{background:#ecf0f7}tr.trial{background:#e1f2ed}tbody tr:hover{background:#fff6dc}
+.cell{min-width:95px;position:relative;isolation:isolate}
+.cell i{display:block;height:46%;position:absolute;top:27%;left:0;background:#c7e8df;z-index:-1;border-radius:2px}
+.cell.lag i{background:#f9dfcc}
+.hint{font-size:13px;color:var(--muted)}code,.id{font:600 13px/1.5 ui-monospace,monospace}
+.legend{display:inline-block;border:1px solid var(--line);border-radius:4px;margin-right:8px;padding:1px 6px}
+ol{margin:10px 0;padding-left:22px}li{padding:3px 0}
+summary{cursor:pointer;color:var(--teal)}
+footer{padding:0 0 32px;color:var(--muted);overflow-wrap:anywhere;font-size:13px}
+footer a:hover{color:var(--teal)}
+@media(max-width:740px){.controls,.panels{grid-template-columns:1fr;gap:10px}td,th{padding:8px 9px}table{font-size:13px}h2{font-size:20px}.inner{padding:24px 0}section,details{margin:14px 0}.id{font-size:12px}}
+@media print{body{background:white;font-size:12px}header{background:white;color:var(--ink)}.brand,header p{color:var(--muted)}nav{display:none}section{break-inside:avoid}.scroll{overflow:visible}td,th{padding:3px 4px;font-size:10px}}
+</style>
+<header><div class="inner">
+<div class="brand"><span>ygc &nbsp; / &nbsp; RUST</span><span id="count"></span></div>
+<h1>共享堆与 Tokio 性能对照</h1>
+<p>图内短访问用 parking_lot。持续争用的发布槽可在图外异步等待。切换下方对照组，分别查看内核改动、借用策略和调度成本。</p>
+<nav><a href="#work">应用负载</a><a href="#stall">等待与调度</a><a href="#size">对象大小</a><a href="#copies">共享句柄</a><a href="#cpu">CPU 热点</a><a href="#locks">拆分内部锁</a><a href="#mechanism">优化命中率</a><a href="#pacing">异步节流</a><a href="#staging">分片发布</a><a href="#method">如何读数</a></nav>
+</div></header>
+<main>
+<noscript>请启用 JavaScript 查看离线数据，或阅读仓库中的 docs/ownership.zh-CN.md。</noscript>
+<section id="work">
+<h2><span class="num">01</span>应用负载</h2>
+<div class="controls">
+<label>运行方式<select id="group"></select></label>
+<label>工作负载<select id="scenario"></select></label>
+<label>对照组 → 实验组<select id="pair"></select></label>
+</div>
+<div id="desc"></div>
+<div class="panels" id="cards" aria-live="polite"></div>
+<div class="hint"><span class="legend" style="background:#ecf0f7">对照组</span><span class="legend" style="background:#e1f2ed">实验组</span>各列色条从零开始，最长值为本列最大值。时间单位见表头。</div>
+<div id="matrix"></div>
+<div class="hint" id="tail"></div>
+</section>
+<section id="stall">
+<h2><span class="num">02</span>一个锁等待能否拖住无关任务</h2>
+<p>外部线程持有写锁，16 个读任务竞争 3 个工作线程。至少 3 个读任务启动后，再投递完全不访问 GC 的探针，约 1 ms 后解锁。越多探针在解锁前运行，说明执行器越能调度其他任务。</p>
+<div id="probe"></div>
+<div class="hint">时间从投递探针开始计算。线程数是 Tokio 启动的线程总数，含临时接替的线程。此实验专门制造持续争用。</div>
+<h3 style="margin-top:24px">没有竞争时，任务需要被轮询几次</h3>
+<p>单个任务在自己的锁上交替写入和读取，不使用 GC 或定时器。每组 32 个任务依次执行。表格按任务显示外层 Future 的轮询次数。</p>
+<div id="cooperate"></div>
+<div class="hint">Tokio 的协作预算可能让没有竞争的任务主动交还执行权。轮询次数有助于理解调度行为，不能直接换算成耗时。</div>
+</section>
+<section id="size">
+<h2><span class="num">03</span>锁占了多少字节</h2>
+<p>帧和节点包含 GC 记录头及内联值。节点的 Vec 缓冲区另计。等大小组只给 parking_lot 增加填充，便于检查布局变化的影响。</p>
+<div id="layout"></div>
+</section>
+<section id="copies">
+<h2><span class="num">04</span>共享句柄的成本</h2>
+<p>4 个线程分别借用同一个句柄或 4 个独立句柄，反复执行 clone 和 drop。每批 256 对操作，计时期间没有自动 GC。</p>
+<div id="handles"></div>
+<h3>单线程基本操作 · ns / 次</h3>
+<div id="operations"></div>
+</section>
+<section id="cpu">
+<h2><span class="num">05</span>CPU 时间花在哪里</h2>
+<p>用独立构建按线程 CPU 时间采样，符号归类有误差。每列是该角色的样本占比，空闲等待不会增加 CPU 样本。主线程执行的最终回收另计。</p>
+<div class="panels"><label>版本<select id="prof"></select></label><label>负载<select id="profcase"></select></label></div>
+<div id="profiles" class="panels"></div>
+</section>
+<section id="locks">
+<h2><span class="num">06</span>哪一把内部锁在等待</h2>
+<p>独立的 21 轮配对实验，保持 GcCell 原样。只换页池和保留页池两组互为补充。遇忙新建只在分配线程补页时尝试一次，失败就新建 64 个槽的页，不读取空闲列表。</p>
+<div class="panels"><label>运行方式与负载<select id="isolated"></select></label></div>
+<div id="lockdata"></div>
+<div class="hint">变化率相对本表的对照组，括号内为 95% 区间。定速请求的 p99 从计划到达算起。不同组的调度会改变积压量和最终收尾时间。</div>
+<h3 style="margin-top:24px">哪些位置获取 Tokio 互斥锁时需要等待</h3>
+<p>另用 7 轮插桩观察全换内部锁的版本。只统计首次尝试失败以及随后返回过 Pending 的次数。一次唤醒可能早于线程休眠，这两个数字都不能当作系统调用次数。</p>
+<div id="diagnostic"></div>
+</section>
+<section id="mechanism">
+<h2><span class="num">07</span>哪些优化真正生效了</h2>
+<p>9 轮独立插桩，使用优化内核。整批回收列给出省略逐边析构的对象占比，整段交换列统计最后交接时随整个向量一起移交的对象占比。复用率按补页次数计算，复用一个空位或整张页都记一次。</p>
+<div id="counters"></div>
+</section>
+<section id="pacing">
+<h2><span class="num">08</span>把等待放在任务或服务入口</h2>
+<p>同一优化内核，独立运行 21 轮。budgeted 只在任务分配过对象且待处理记录达到阈值时等待回收进度。分片把老代扫描拆开。入口限流用 Tokio 信号量控制同时处理的请求数，所有等待都记入端到端 p99。</p>
+<div class="panels"><label>到达方式与负载<select id="pacecase"></select></label><label>对照组 → 实验组<select id="pacepair"></select></label></div>
+<div id="pacecards" class="panels" aria-live="polite"></div>
+<div id="pacedata"></div>
+<p class="hint">多线程负载每轮 128 步，定速负载每个请求 512 步解释器或 192 步共享图。两档定速实验的每个请求工作量相同。峰值内存为进程 RSS。进度请求数含同一任务可能多次等待的情况。</p>
+</section>
+<section id="staging">
+<h2><span class="num">09</span>把发布记录移入向量</h2>
+<p>分配线程在分片中发布一个已初始化的前缀。21 轮独立实验比较原有逐个移入、迭代器扩展和按连续内存整段移入。两个实验版本都在整块写满时复用已有的字节计数。</p>
+<div class="panels"><label>运行方式与负载<select id="packcase"></select></label></div>
+<div id="packdata"></div>
+<div class="hint">缺页次数来自操作系统对整个子进程的统计，含启动和预热，不代表某一条指令触发了缺页。吞吐和 p99 变化相对本组优化内核，括号为 95% 区间。</div>
+</section>
+<details id="method" open>
+<summary>如何读数与复核</summary>
+<ol>
+<li>各版本分别运行。吞吐分母包含末尾强制全量回收。请求或批次 p99 不含该次回收。自动 GC p99 统计非空的后台回收周期，这段时间可与应用重叠。周期数少于 100 时，自动 GC 的 p99 为样本最大值。两种 p99 都不能直接解释成应用暂停时长。</li>
+<li>每个进程内取最近秩 p99，再跨进程取中位数。百分比用两组中位数之比计算。按成对轮次重采样 5,000 次，显示逐项 95% 区间。区间跨零时方向不确定，未做多重比较校正。</li>
+<li>所有版本对照同一个整数参考实现。逃逸组改动了调用方的数据表示，只有对比内核版本才能评价用户零改动的收益。RSS 是进程峰值。</li>
+</ol>
+<div class="hint" id="hardware"></div>
+</details>
+<footer><a href="https://github.com/zhongyi51/ygc/tree/main/validation/ownership">复现脚本</a> · <a href="https://github.com/zhongyi51/ygc/tree/main/docs/ownership-results">数据与区间</a> · <a href="https://github.com/zhongyi51/ygc/blob/main/docs/ownership.zh-CN.md">中文报告</a></footer>
+</main>
+<script id="data" type="application/json">__YGC_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const [meta, packed] = JSON.parse($("data").textContent);
+const data = Object.fromEntries(Object.entries(packed).map(([key,[keys,...rows]]) =>
+    [key,rows.map(row => Object.fromEntries(keys.map((k,i) => [k,row[i]])))]));
+const captions = {
+    base:"合并后的原版", parking:"只迁移锁", core:"优化内核", escape:"调用方优化",
+    cell:"只换 GcCell", internal:"只换内部锁", both:"同时替换",
+    await:"异步借用", "both-await":"内部锁与异步借用", "fast-await":"先尝试再等待",
+    block:"Tokio 锁移交线程", handoff:"原锁移交线程", padded:"等大小填充",
+    outer:"应用层同步锁", "outer-await":"应用层异步锁"
+};
+const modes = {
+    multi:"Tokio 多线程", service:"定速请求", light:"定速 · 短请求", local:"Tokio 单线程",
+    paced:"节流与分片", sync:"同步 · 带诊断", direct:"同步 · 直接调用"
+};
+const cases = {
+    timer:"空请求与定时器", vm:"解释器", "vm-borrow":"借用式解释器", graph:"复杂图", "graph-hot":"高频改边图",
+    hub:"共享图", "vm-send":"跨任务解释器"
+};
+const tips = {
+    timer:"只等待定时器，用于估计调度和计时本身的延迟。没有解释器、图或托管分配。",
+    vm:"每步构造两个互相引用的帧，每 16 步保存一次闭包。逃逸组只给保留的环境分配 GC 对象。",
+    "vm-borrow":"已用 Rust 借用处理 15/16 的临时调用。所有版本保留相同的堆分配策略。",
+    graph:"每 8 步把一对新节点留在图中。逃逸组在其他步骤用栈上的索引和借用完成同样的六跳遍历。",
+    "graph-hot":"每步都把新节点留在图中。逃逸组保留所有分配，借助移动所有权减少重复克隆。",
+    hub:"共享图表和 64 个交换槽。逃逸组将不再变化的邻接表改为一次初始化的定长数组。",
+    "vm-send":"每轮通过邮箱传递闭包，等待另一任务的计算结果。已使用借用式调用帧。"
+};
+const runtimes = {
+    multi:"16 个任务，3 个工作线程。每次计时覆盖 128 步和一次让出或消息往返。",
+    local:"共享堆，单线程 Tokio，16 个任务。每轮含 128 步和重新调度。",
+    paced:"16 个任务，3 个工作线程。每轮计时含 128 步、节流和重新调度。",
+    light:"相同到达率和定时器，每个请求只做四分之一的计算。p99 从计划到达时刻算起。",
+    service:"每 2.56 ms 投递 16 个请求，每个请求中途等待 1 ms。p99 从计划到达时刻算起，含排队。",
+    sync:"开启 Tokio 功能和 GC 诊断，没有启动执行器。每批计时 256 步。",
+    direct:"并发功能，默认配置，无执行器和 GC 历史。每批计时 256 步。"
+};
+const number = (x,n=2) => x == null ? "—" : (+x).toLocaleString("zh-CN",{minimumFractionDigits:n,maximumFractionDigits:n});
+const pct = x => (x>0?"+":"") + number(x,1) + "%";
+const title = k => captions[k] + " · " + k;
+const versions = v => '<span class="id">' + v + "</span>　" + captions[v];
+function choose(id, names, format, first) {
+    const el = $(id);
+    el.innerHTML = names.map(v => '<option value="'+v+'">'+format(v)+"</option>").join("");
+    el.value = names.includes(first) ? first : names[0];
+}
+function table(id, headers, rows, classes=[]) {
+    $(id).innerHTML = '<div class="scroll" role="region" tabindex="0" aria-label="'+headers.join("、")+
+        '"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join("")+
+        '</tr></thead><tbody>'+rows.map(([first,...cells],i)=>
+            '<tr class="'+(classes[i]||"")+'"><th scope="row">'+first+"</th>"+
+            cells.map(cell=>"<td>"+cell+"</td>").join("")+"</tr>").join("")+
+        "</tbody></table></div>";
+}
+function bar(label, ratio, lag=false) {
+    return '<div class="cell'+(lag?" lag":"")+'"><i aria-hidden="true" style="width:'+
+        (100*ratio).toFixed(1)+'%"></i>'+label+"</div>";
+}
+function card(label, r, unit, scale=1) {
+    const good = (r.change_pct>0)===(r.metric==="mops");
+    const style = r.lo95_pct<=0 && r.hi95_pct>=0 ? "unsure" : good ? "good" : "bad";
+    return '<div class="card"><span class="label">'+label+'</span><br><strong class="'+style+'">'+pct(r.change_pct)+
+        "</strong><div>"+number(r.before*scale)+" → "+number(r.after*scale)+" "+unit+
+        '</div><p>95% 区间　'+pct(r.lo95_pct)+" 至 "+pct(r.hi95_pct)+(style==="unsure"?" · 方向不确定":"")+"</p></div>";
+}
+function selection(r) {
+    return r.group===$("group").value && r.scenario===$("scenario").value;
+}
+function show() {
+    const rows=data.summary.filter(selection), g=$("group").value, c=$("scenario").value;
+    const [ref,v]=$("pair").value.split("/");
+    const stat=k=>data.paired.find(r=>selection(r)&&r.metric===k&&r.reference===ref&&r.variant===v);
+    const service=g==="service"||g==="light", batch=g==="direct"||g==="sync";
+    const rate=r=>service?r.requests_per_s:r.mops;
+    const rateMax=Math.max(...rows.map(rate)), pMax=Math.max(...rows.map(r=>r.p99_us));
+    const steps=c==="timer"?1:(c==="hub"?192:512)/(g==="light"?4:1);
+    const throughput=stat("mops");
+    const speed={...throughput,before:rate(rows.find(r=>r.variant===ref)),after:rate(rows.find(r=>r.variant===v))};
+    const latency=service?"请求":batch?"批次":"轮次";
+    $("desc").innerHTML="<p>"+runtimes[g]+(service&&c!=="timer"?" 每个请求 "+steps+" 步。":"")+" "+tips[c]+"</p>";
+    $("cards").innerHTML=card("吞吐量 ↑",speed,service?"请求 / 秒":"百万步 / 秒")+
+        card(latency+" p99 ↓",stat("p99_us"),"ms",0.001);
+    const header=["版本",service?"请求 / 秒":"百万步 / 秒",latency+" p99 · ms","峰值 MiB"];
+    if(g!=="direct") header.push("CPU · ms","回收数","新建页","自动 GC p99 · ms","自动周期数","收尾 · ms");
+    if(g==="paced") header.push("进度请求数","老代分片数");
+    if(!batch) header.push(service?"排队 p99 · ms":"心跳 p99 · ms");
+    table("matrix",header,rows.map(r=>{
+        const cells=[versions(r.variant), bar(number(rate(r),service?0:3),rate(r)/rateMax),
+            bar(number(r.p99_us/1000,3),r.p99_us/pMax,true),number(r.rss_mib,1)];
+        if(g!=="direct") cells.push(number(r.cpu_ms,1),number(r.reclaimed,0),number(r.pages,0),
+            r.automatic_p99_us==null?"—":number(r.automatic_p99_us/1000,2),number(r.automatic_n,0),number(r.drain_ms,1));
+        if(g==="paced") cells.push(number(r.pace_requests,0),number(r.slices,0));
+        if(!batch) {
+            const p=service?r.queue_p99_us:r.deadline_p99_us;
+            cells.push(p==null?"—":number(p/1000,3));
+        }
+        return cells;
+    }),rows.map(r=>r.variant===ref?"ref":r.variant===v?"trial":""));
+    $("tail").textContent=service?"请求速率含末次全收。目标到达率为 6,250 请求/秒，不能据此推断饱和吞吐。":
+        batch?"同步批次不含初始化和最后清理。":"心跳独立于应用任务，每 200 µs 一个计划时间点。";
+}
+function scenario() {
+    const pairs=data.paired.filter(r=>selection(r)&&r.metric==="mops").map(r=>r.reference+"/"+r.variant);
+    const previous=$("pair").value;
+    const preferred=pairs.includes("core/cell")?"core/cell":"parking/core";
+    choose("pair",pairs,p=>p.split("/").map(k=>captions[k]).join(" → "),pairs.includes(previous)?previous:preferred);
+    show();
+}
+function group() {
+    const options=[...new Set(data.summary.filter(r=>r.group===$("group").value).map(r=>r.scenario))];
+    choose("scenario",options,k=>cases[k]+" · "+k,$("scenario").value);
+    scenario();
+}
+const categories={
+    "handle clone/drop":"句柄克隆与释放","Tokio synchronization":"Tokio 同步",
+    "cell and lock":"单元与锁","drop glue":"析构路径","other collector":"其余 GC",
+    "libc allocator":"系统分配器","libc syscall":"libc 系统调用入口","libc copies":"内存复制","other libc":"其余 libc",
+    "page management":"页管理","publication":"分配与发布","handle read":"句柄读取",
+    "once initialization/read":"一次初始化与读取","other runtime":"其余 ygc 运行时",
+    "bytecode":"字节码","other application":"其他应用代码","tokio":"Tokio 运行时",
+    "other code":"其他代码","other module":"其他模块"
+};
+function profile() {
+    const match=(r,role)=>r.role===role && r.variant===$("prof").value && r.scenario===$("profcase").value;
+    $("profiles").innerHTML=["worker","collector"].map(role=>{
+        const p=data["cpu-threads"].find(r=>match(r,role));
+        const items=data["cpu-profile"].filter(r=>match(r,role)).slice(0,7);
+        const total=items.reduce((a,x)=>a+x.samples,0);
+        if(total<p.samples)items.push({category:"其余样本",pct:100*(p.samples-total)/p.samples});
+        return '<div class="card"><h3>'+(role==="worker"?"应用工作线程":"后台回收线程")+'</h3><p>'+
+            number(p.samples,0)+" 个样本，计时器漏采 "+number(p.missed,0)+" 次</p>"+
+            items.map(r=>'<div style="display:flex;justify-content:space-between;margin-top:8px">'+
+                '<span>'+(categories[r.category]||r.category)+'</span><b>'+number(r.pct,1)+'%</b></div>'+
+                '<div style="height:5px;background:#edf1f1"><div style="background:#147c77;height:100%;width:'+r.pct+'%"></div></div>').join("")+"</div>";
+    }).join("");
+}
+const lockNames = {
+    core:"优化内核", internal:"换内部锁", pool:"只换页池", "except-pool":"只保留页池原锁",
+    "internal-try":"换内部锁，遇忙新建", "core-try":"优化内核，遇忙新建",
+    "internal-spin":"换内部锁，额外尝试 16 次"
+};
+const caseTitle = (group, scenario) => modes[group]+" / "+cases[scenario];
+function effectSize(series,matches,v,m) {
+    const r=data[series+"-paired"].find(x=>matches(x)&&x.variant===v&&x.metric===m);
+    if(!r)return "—";
+    const style=r.lo95_pct<=0&&r.hi95_pct>=0?"unsure":(r.change_pct>0)===(m==="mops")?"good":"bad";
+    return '<span class="'+style+'">'+pct(r.change_pct)+' ('+pct(r.lo95_pct)+' ~ '+pct(r.hi95_pct)+')</span>';
+}
+function lockBreakdown() {
+    const matches=r=>r.group+"/"+r.scenario===$("isolated").value;
+    const rows=data.isolate.filter(matches), events=data.misses.find(matches);
+    const rate=r=>r.group==="service"?1e6*r.mops/512:r.group==="light"?1e6*r.mops/128:r.mops;
+    const service=events.group==="service"||events.group==="light";
+    const max=Math.max(...rows.map(rate)), pmax=Math.max(...rows.map(r=>r.p99_us));
+    table("lockdata",["内部锁", service?"请求 / 秒":"百万步 / 秒","p99 · ms","新建页","峰值 MiB","收尾 · ms",
+            "对照组","吞吐变化","p99 变化"],
+        rows.map(r=>[lockNames[r.variant],bar(number(rate(r),service?0:3),rate(r)/max),
+            bar(number(r.p99_us/1000,3),r.p99_us/pmax,true),number(r.pages,0),number(r.rss_mib,1),
+            number(r.drain_ms,1),r.variant==="core"?"—":r.variant.startsWith("internal-")?"换内部锁":"优化内核",
+            effectSize("isolate",matches,r.variant,"mops"),effectSize("isolate",matches,r.variant,"p99_us")]));
+    const sites={refill:"补充空位",flush:"归还空位",trim:"回收空页",publish:"分片发布",runtime:"堆与调度",dirty:"写入失效"};
+    table("diagnostic",["位置","首次尝试失败","出现过 Pending"],
+        Object.entries(sites).map(([k,title])=>[title,number(events[k],0),number(events[k+"_pending"],0)]));
+}
+function secondary() {
+    choose("isolated",data.misses.map(r=>r.group+"/"+r.scenario),v=>caseTitle(...v.split("/")),"multi/vm");
+    $("isolated").onchange=lockBreakdown;
+    lockBreakdown();
+    table("counters",["运行方式与负载","整批回收","整段交换","新建页","复用整页","复用部分空位","复用率"],
+        data.counters.map(r=>[caseTitle(r.group,r.scenario),number(r.closed_pct,1)+"%",number(r.swapped_pct,1)+"%",
+            number(r.fresh,0),number(r.empty,0),number(r.partial,0),number(r.reuse_pct,1)+"%"]));
+}
+const scheduleNames={
+    bg:"默认后台回收", budget:"只用 budgeted", sliced:"只分片", "paced-slice":"budgeted 加分片",
+    limit16:"入口限 16", limit64:"入口限 64", paced64:"限 64 加 budgeted 与分片"
+};
+const arrivalNames={multi:"多线程",service:"6,250 请求/秒",half:"3,125 请求/秒"};
+function sameRate(r) {return r.group+"/"+r.scenario===$("pacecase").value}
+function pacing() {
+    const rows=data.pacing.filter(sameRate);
+    const multi=rows[0].group==="multi", rateUnit=multi?"百万步 / 秒":"请求 / 秒";
+    const [a,b]=$("pacepair").value.split("/");
+    const value=name=>rows.find(r=>r.variant===name);
+    function comparison(k) {
+        const r=data["pacing-paired"].find(x=>sameRate(x)&&x.reference===a&&x.variant===b&&x.metric===k);
+        return {...r,before:value(a)[k],after:value(b)[k],metric:k==="rate"?"mops":k};
+    }
+    $("pacecards").innerHTML=card("吞吐量 ↑",comparison("rate"),rateUnit)+
+        card((multi?"轮次":"请求")+" p99 ↓",comparison("p99_us"),"ms",0.001);
+    const max=Math.max(...rows.map(r=>r.rate)), pmax=Math.max(...rows.map(r=>r.p99_us));
+    table("pacedata",["策略",rateUnit,"p99 · ms","峰值 MiB","积压 MiB","收尾 · ms",multi?"心跳 p99 · ms":"排队 p99 · ms",
+          "进度请求数","老代分片数"],
+        rows.map(r=>[scheduleNames[r.variant],bar(number(r.rate,multi?3:0),r.rate/max),
+            bar(number(r.p99_us/1000,3),r.p99_us/pmax,true),number(r.rss_mib,1),number(r.pending_mib,2),
+            number(r.drain_ms,1),number((multi?r.deadline_p99_us:r.queue_p99_us)/1000,3),
+            number(r.pace_requests,0),number(r.slices,0)]),
+        rows.map(r=>r.variant===a?"ref":r.variant===b?"trial":""));
+}
+function pacecase() {
+    const pairs=data["pacing-paired"].filter(r=>sameRate(r)&&r.metric==="rate").map(r=>r.reference+"/"+r.variant);
+    const previous=$("pacepair").value;
+    choose("pacepair",pairs,p=>p.split("/").map(k=>scheduleNames[k]).join(" → "),
+        pairs.includes(previous)?previous:"bg/budget");
+    pacing();
+}
+function initPacing() {
+    choose("pacecase",[...new Set(data.pacing.map(r=>r.group+"/"+r.scenario))],s=>{
+        const [g,c]=s.split("/");return arrivalNames[g]+" / "+cases[c];
+    },"multi/hub");
+    $("pacecase").onchange=pacecase;
+    $("pacepair").onchange=pacing;
+    pacecase();
+}
+function packing() {
+    const match=r=>r.group+"/"+r.scenario===$("packcase").value;
+    const rows=data.packing.filter(match), group=rows[0].group;
+    const service=group==="service"||group==="light";
+    const rate=r=>service?1e6*r.mops/(group==="light"?128:512):r.mops;
+    const names={core:"优化内核",extend:"迭代器扩展",copy:"整段移入"};
+    const max=Math.max(...rows.map(rate)), pmax=Math.max(...rows.map(r=>r.p99_us));
+    table("packdata",["实现",service?"请求 / 秒":"百万步 / 秒","p99 · ms","轻微缺页","重大缺页","峰值 MiB","吞吐变化","p99 变化"],
+        rows.map(r=>[names[r.variant],bar(number(rate(r),service?0:3),rate(r)/max),
+            bar(number(r.p99_us/1000,3),r.p99_us/pmax,true),number(r.minflt,0),number(r.majflt,0),
+            number(r.rss_mib,1),effectSize("packing",match,r.variant,"mops"),effectSize("packing",match,r.variant,"p99_us")]));
+}
+function initPacking() {
+    choose("packcase",[...new Set(data.packing.map(r=>r.group+"/"+r.scenario))],
+        v=>caseTitle(...v.split("/")),"multi/vm");
+    $("packcase").onchange=packing;
+    packing();
+}
+function init() {
+    initPacking();
+    initPacing();
+    secondary();
+    $("count").textContent=(meta.quick?"预检 · ":"")+ "主实验 "+meta.reps+" 轮 · "+number(meta.reps*meta.per_rep,0)+" 个独立进程";
+    $("hardware").textContent=[meta.host.cpu,meta.host.os+" "+meta.host.kernel,"CPU "+meta.cpus,meta.rustc,
+        ...Object.entries(meta.revisions).map(([k,v])=>k+" "+v.slice(0,7))].join(" · ");
+    choose("group",Object.keys(modes),k=>modes[k],"multi");
+    $("group").onchange=group;
+    $("scenario").onchange=scenario;
+    $("pair").onchange=show;
+    group();
+    const max=Math.max(...data.convoy.map(r=>r.probe_p99_us));
+    table("probe",["策略","解锁前运行","探针 p99 · µs","最后读者 p99 · µs","解锁 p99 · µs","启动线程数"],
+        data.convoy.map(r=>[versions(r.variant),bar(number(r.early_pct,1)+"%",r.early_pct/100),
+            bar(number(r.probe_p99_us,1),r.probe_p99_us/max,true),number(r.readers_p99_us,1),number(r.hold_p99_us,1),r.started_threads]));
+    const counts = data.cooperation;
+    const runs = counts.filter(r=>r.method==="parking").map(({runtime,pairs})=>{
+        const result = ["parking","await","fast-await"].map(m=>{
+            const row=counts.find(r=>r.runtime===runtime && r.method===m && r.pairs===pairs);
+            return row.min_polls===row.max_polls?row.min_polls:row.min_polls+"–"+row.max_polls;
+        });
+        return [modes[runtime],number(pairs,0),...result];
+    });
+    table("cooperate",["执行器","每任务读写对","parking_lot","Tokio 每次等待","Tokio 先尝试"],runs);
+    table("layout",["版本","句柄","空 GcCell","可选边单元","Vec 单元","OnceLock 单边","帧","图节点","帧可省略逐边析构"],
+        Object.entries(meta.layout).map(([k,r])=>[versions(k),r.handle,r.empty_cell,r.optional_edge,r.vec_cell,
+            r.once_edge,r.frame_bytes,r.node_bytes,r.frame_edge_drop_only?"是":"否"]));
+    table("handles",["版本","共享 · 百万对/秒","共享 p99 · µs","独立 · 百万对/秒","独立 p99 · µs"],
+        ["base","parking","core"].map(v=>[versions(v),...["one","many"].flatMap(k=>{
+            const r=data.sharing.find(x=>x.variant===v&&x.scenario===k);
+            return [number(r.mops),number(r.p99_us,1)];
+        })]));
+    table("operations",["版本","借用","解引用","克隆与释放","读单元","写单元","更新边"],
+        data.ops.map(r=>[versions(r.variant),...["borrowed","deref","clone_drop","cell_read","cell_write","set_edge"].map(k=>number(r[k]))]));
+    choose("prof",["parking","core","both","escape"],title,"core");
+    choose("profcase",["vm","graph","graph-hot","hub"],k=>cases[k],"vm");
+    $("prof").onchange=$("profcase").onchange=profile;
+    profile();
+}
+init();
+</script>
+</html>

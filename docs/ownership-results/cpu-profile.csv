@@ -1,0 +1,554 @@
+variant,scenario,role,category,samples,pct
+parking,graph,collector,other collector,931,27.033
+parking,graph,collector,cell and lock,782,22.706
+parking,graph,collector,drop glue,746,21.661
+parking,graph,collector,libc allocator,397,11.527
+parking,graph,collector,libc copies,314,9.117
+parking,graph,collector,handle clone/drop,134,3.891
+parking,graph,collector,page management,78,2.265
+parking,graph,collector,other libc,33,0.958
+parking,graph,collector,libc syscall,25,0.726
+parking,graph,collector,other module,2,0.058
+parking,graph,collector,other runtime,2,0.058
+parking,graph,main,other collector,310,45.790
+parking,graph,main,cell and lock,135,19.941
+parking,graph,main,drop glue,91,13.442
+parking,graph,main,libc allocator,63,9.306
+parking,graph,main,libc copies,46,6.795
+parking,graph,main,other libc,12,1.773
+parking,graph,main,handle clone/drop,11,1.625
+parking,graph,main,page management,9,1.329
+parking,graph,worker,libc allocator,2339,22.647
+parking,graph,worker,other application,2158,20.895
+parking,graph,worker,handle read,1659,16.063
+parking,graph,worker,cell and lock,1420,13.749
+parking,graph,worker,handle clone/drop,1407,13.623
+parking,graph,worker,publication,448,4.338
+parking,graph,worker,other libc,398,3.854
+parking,graph,worker,other runtime,210,2.033
+parking,graph,worker,page management,81,0.784
+parking,graph,worker,libc syscall,59,0.571
+parking,graph,worker,tokio,50,0.484
+parking,graph,worker,other code,41,0.397
+parking,graph,worker,libc copies,26,0.252
+parking,graph,worker,other module,19,0.184
+parking,graph,worker,drop glue,9,0.087
+parking,graph,worker,other collector,4,0.039
+parking,graph-hot,collector,drop glue,654,23.004
+parking,graph-hot,collector,other collector,626,22.019
+parking,graph-hot,collector,cell and lock,515,18.115
+parking,graph-hot,collector,libc copies,406,14.281
+parking,graph-hot,collector,libc allocator,379,13.331
+parking,graph-hot,collector,libc syscall,86,3.025
+parking,graph-hot,collector,handle clone/drop,82,2.884
+parking,graph-hot,collector,page management,54,1.899
+parking,graph-hot,collector,other libc,41,1.442
+parking,graph-hot,main,other collector,246,44.165
+parking,graph-hot,main,cell and lock,87,15.619
+parking,graph-hot,main,drop glue,75,13.465
+parking,graph-hot,main,libc allocator,53,9.515
+parking,graph-hot,main,libc copies,53,9.515
+parking,graph-hot,main,other libc,26,4.668
+parking,graph-hot,main,page management,10,1.795
+parking,graph-hot,main,handle clone/drop,7,1.257
+parking,graph-hot,worker,libc allocator,2012,22.976
+parking,graph-hot,worker,handle clone/drop,1867,21.320
+parking,graph-hot,worker,cell and lock,1369,15.633
+parking,graph-hot,worker,other application,1283,14.651
+parking,graph-hot,worker,handle read,869,9.923
+parking,graph-hot,worker,publication,378,4.317
+parking,graph-hot,worker,other libc,366,4.180
+parking,graph-hot,worker,other runtime,200,2.284
+parking,graph-hot,worker,libc syscall,127,1.450
+parking,graph-hot,worker,libc copies,94,1.073
+parking,graph-hot,worker,tokio,63,0.719
+parking,graph-hot,worker,page management,58,0.662
+parking,graph-hot,worker,other code,44,0.502
+parking,graph-hot,worker,other module,13,0.148
+parking,graph-hot,worker,other collector,8,0.091
+parking,graph-hot,worker,drop glue,6,0.069
+parking,hub,collector,drop glue,574,25.022
+parking,hub,collector,other collector,460,20.052
+parking,hub,collector,cell and lock,410,17.873
+parking,hub,collector,libc allocator,337,14.690
+parking,hub,collector,libc copies,258,11.247
+parking,hub,collector,libc syscall,104,4.534
+parking,hub,collector,other libc,80,3.487
+parking,hub,collector,page management,50,2.180
+parking,hub,collector,handle clone/drop,18,0.785
+parking,hub,collector,other runtime,2,0.087
+parking,hub,collector,other module,1,0.044
+parking,hub,main,other collector,175,50.725
+parking,hub,main,cell and lock,47,13.623
+parking,hub,main,drop glue,38,11.014
+parking,hub,main,libc allocator,36,10.435
+parking,hub,main,libc copies,20,5.797
+parking,hub,main,other libc,19,5.507
+parking,hub,main,handle clone/drop,6,1.739
+parking,hub,main,page management,4,1.159
+parking,hub,worker,other application,1818,23.908
+parking,hub,worker,cell and lock,1719,22.607
+parking,hub,worker,libc allocator,1419,18.661
+parking,hub,worker,handle clone/drop,1039,13.664
+parking,hub,worker,publication,522,6.865
+parking,hub,worker,other libc,323,4.248
+parking,hub,worker,libc syscall,233,3.064
+parking,hub,worker,other runtime,179,2.354
+parking,hub,worker,handle read,144,1.894
+parking,hub,worker,tokio,50,0.658
+parking,hub,worker,libc copies,44,0.579
+parking,hub,worker,page management,41,0.539
+parking,hub,worker,other code,36,0.473
+parking,hub,worker,other module,18,0.237
+parking,hub,worker,drop glue,17,0.224
+parking,hub,worker,other collector,2,0.026
+parking,vm,collector,libc copies,747,40.118
+parking,vm,collector,other collector,436,23.416
+parking,vm,collector,cell and lock,335,17.991
+parking,vm,collector,drop glue,150,8.056
+parking,vm,collector,page management,63,3.383
+parking,vm,collector,other libc,55,2.954
+parking,vm,collector,libc syscall,54,2.900
+parking,vm,collector,libc allocator,15,0.806
+parking,vm,collector,other module,4,0.215
+parking,vm,collector,handle clone/drop,3,0.161
+parking,vm,main,other collector,911,68.087
+parking,vm,main,cell and lock,161,12.033
+parking,vm,main,libc copies,114,8.520
+parking,vm,main,drop glue,95,7.100
+parking,vm,main,other libc,27,2.018
+parking,vm,main,page management,25,1.868
+parking,vm,main,libc allocator,4,0.299
+parking,vm,main,libc syscall,1,0.075
+parking,vm,worker,libc allocator,1970,35.317
+parking,vm,worker,cell and lock,800,14.342
+parking,vm,worker,other runtime,672,12.047
+parking,vm,worker,other libc,448,8.032
+parking,vm,worker,other application,323,5.791
+parking,vm,worker,handle clone/drop,320,5.737
+parking,vm,worker,publication,231,4.141
+parking,vm,worker,libc copies,226,4.052
+parking,vm,worker,libc syscall,193,3.460
+parking,vm,worker,bytecode,141,2.528
+parking,vm,worker,other code,104,1.864
+parking,vm,worker,tokio,56,1.004
+parking,vm,worker,page management,40,0.717
+parking,vm,worker,drop glue,28,0.502
+parking,vm,worker,other module,24,0.430
+parking,vm,worker,handle read,1,0.018
+parking,vm,worker,other collector,1,0.018
+core,graph,collector,other collector,1052,29.912
+core,graph,collector,cell and lock,884,25.135
+core,graph,collector,drop glue,831,23.628
+core,graph,collector,libc allocator,472,13.421
+core,graph,collector,handle clone/drop,153,4.350
+core,graph,collector,page management,84,2.388
+core,graph,collector,libc copies,18,0.512
+core,graph,collector,libc syscall,10,0.284
+core,graph,collector,other libc,9,0.256
+core,graph,collector,Tokio synchronization,1,0.028
+core,graph,collector,other code,1,0.028
+core,graph,collector,other module,1,0.028
+core,graph,collector,other runtime,1,0.028
+core,graph,main,other collector,326,39.515
+core,graph,main,libc copies,139,16.848
+core,graph,main,libc allocator,117,14.182
+core,graph,main,cell and lock,110,13.333
+core,graph,main,drop glue,84,10.182
+core,graph,main,other libc,25,3.030
+core,graph,main,handle clone/drop,17,2.061
+core,graph,main,page management,7,0.848
+core,graph,worker,other application,2147,20.899
+core,graph,worker,libc allocator,2141,20.841
+core,graph,worker,handle read,1617,15.740
+core,graph,worker,handle clone/drop,1615,15.721
+core,graph,worker,cell and lock,1505,14.650
+core,graph,worker,other libc,410,3.991
+core,graph,worker,other runtime,322,3.134
+core,graph,worker,libc copies,136,1.324
+core,graph,worker,publication,121,1.178
+core,graph,worker,page management,81,0.788
+core,graph,worker,tokio,53,0.516
+core,graph,worker,other code,43,0.419
+core,graph,worker,libc syscall,38,0.370
+core,graph,worker,other module,24,0.234
+core,graph,worker,drop glue,17,0.165
+core,graph,worker,other collector,3,0.029
+core,graph-hot,collector,other collector,936,29.059
+core,graph-hot,collector,drop glue,817,25.365
+core,graph-hot,collector,cell and lock,776,24.092
+core,graph-hot,collector,libc allocator,481,14.933
+core,graph-hot,collector,handle clone/drop,94,2.918
+core,graph-hot,collector,page management,85,2.639
+core,graph-hot,collector,libc copies,15,0.466
+core,graph-hot,collector,other libc,12,0.373
+core,graph-hot,collector,other runtime,3,0.093
+core,graph-hot,collector,libc syscall,1,0.031
+core,graph-hot,collector,other module,1,0.031
+core,graph-hot,main,other collector,262,40.000
+core,graph-hot,main,libc copies,103,15.725
+core,graph-hot,main,libc allocator,94,14.351
+core,graph-hot,main,cell and lock,85,12.977
+core,graph-hot,main,drop glue,69,10.534
+core,graph-hot,main,other libc,22,3.359
+core,graph-hot,main,handle clone/drop,11,1.679
+core,graph-hot,main,page management,9,1.374
+core,graph-hot,worker,handle clone/drop,2543,25.684
+core,graph-hot,worker,libc allocator,2048,20.685
+core,graph-hot,worker,cell and lock,1719,17.362
+core,graph-hot,worker,other application,1424,14.382
+core,graph-hot,worker,handle read,1017,10.272
+core,graph-hot,worker,other runtime,336,3.394
+core,graph-hot,worker,other libc,324,3.272
+core,graph-hot,worker,publication,143,1.444
+core,graph-hot,worker,libc copies,131,1.323
+core,graph-hot,worker,page management,59,0.596
+core,graph-hot,worker,tokio,53,0.535
+core,graph-hot,worker,other code,41,0.414
+core,graph-hot,worker,other module,23,0.232
+core,graph-hot,worker,libc syscall,17,0.172
+core,graph-hot,worker,drop glue,16,0.162
+core,graph-hot,worker,other collector,7,0.071
+core,hub,collector,drop glue,861,31.128
+core,hub,collector,other collector,707,25.560
+core,hub,collector,cell and lock,578,20.897
+core,hub,collector,libc allocator,469,16.956
+core,hub,collector,page management,62,2.242
+core,hub,collector,handle clone/drop,39,1.410
+core,hub,collector,other libc,28,1.012
+core,hub,collector,libc copies,14,0.506
+core,hub,collector,other module,3,0.108
+core,hub,collector,libc syscall,2,0.072
+core,hub,collector,other runtime,2,0.072
+core,hub,collector,other code,1,0.036
+core,hub,main,other collector,131,38.192
+core,hub,main,libc allocator,51,14.869
+core,hub,main,cell and lock,50,14.577
+core,hub,main,drop glue,48,13.994
+core,hub,main,libc copies,38,11.079
+core,hub,main,other libc,13,3.790
+core,hub,main,handle clone/drop,6,1.749
+core,hub,main,page management,6,1.749
+core,hub,worker,cell and lock,2371,27.647
+core,hub,worker,other application,2062,24.044
+core,hub,worker,handle clone/drop,1662,19.380
+core,hub,worker,libc allocator,1342,15.648
+core,hub,worker,publication,330,3.848
+core,hub,worker,other runtime,213,2.484
+core,hub,worker,other libc,207,2.414
+core,hub,worker,handle read,126,1.469
+core,hub,worker,page management,54,0.630
+core,hub,worker,tokio,50,0.583
+core,hub,worker,other code,46,0.536
+core,hub,worker,libc syscall,35,0.408
+core,hub,worker,libc copies,26,0.303
+core,hub,worker,drop glue,25,0.292
+core,hub,worker,other module,25,0.292
+core,hub,worker,other collector,2,0.023
+core,vm,collector,other collector,824,52.119
+core,vm,collector,cell and lock,561,35.484
+core,vm,collector,page management,92,5.819
+core,vm,collector,drop glue,78,4.934
+core,vm,collector,other libc,14,0.886
+core,vm,collector,libc syscall,7,0.443
+core,vm,collector,libc allocator,2,0.127
+core,vm,collector,libc copies,2,0.127
+core,vm,collector,other code,1,0.063
+core,vm,main,other collector,583,54.486
+core,vm,main,libc copies,266,24.860
+core,vm,main,cell and lock,120,11.215
+core,vm,main,page management,65,6.075
+core,vm,main,other libc,27,2.523
+core,vm,main,libc allocator,9,0.841
+core,vm,worker,libc allocator,1124,21.561
+core,vm,worker,cell and lock,986,18.914
+core,vm,worker,other runtime,897,17.207
+core,vm,worker,handle clone/drop,499,9.572
+core,vm,worker,other application,393,7.539
+core,vm,worker,other libc,341,6.541
+core,vm,worker,libc copies,225,4.316
+core,vm,worker,publication,214,4.105
+core,vm,worker,bytecode,129,2.475
+core,vm,worker,page management,114,2.187
+core,vm,worker,other code,111,2.129
+core,vm,worker,tokio,69,1.324
+core,vm,worker,libc syscall,49,0.940
+core,vm,worker,other module,38,0.729
+core,vm,worker,drop glue,20,0.384
+core,vm,worker,other collector,4,0.077
+both,graph,collector,other collector,1379,27.842
+both,graph,collector,Tokio synchronization,1068,21.563
+both,graph,collector,drop glue,1021,20.614
+both,graph,collector,cell and lock,535,10.802
+both,graph,collector,libc allocator,430,8.682
+both,graph,collector,handle clone/drop,276,5.572
+both,graph,collector,page management,110,2.221
+both,graph,collector,libc syscall,82,1.656
+both,graph,collector,libc copies,19,0.384
+both,graph,collector,handle read,14,0.283
+both,graph,collector,other libc,11,0.222
+both,graph,collector,other module,4,0.081
+both,graph,collector,other code,3,0.061
+both,graph,collector,other runtime,1,0.020
+both,graph,main,other collector,135,26.733
+both,graph,main,libc allocator,95,18.812
+both,graph,main,Tokio synchronization,78,15.446
+both,graph,main,drop glue,76,15.050
+both,graph,main,libc copies,48,9.505
+both,graph,main,cell and lock,25,4.950
+both,graph,main,other libc,25,4.950
+both,graph,main,handle clone/drop,18,3.564
+both,graph,main,page management,4,0.792
+both,graph,main,handle read,1,0.198
+both,graph,worker,Tokio synchronization,3098,23.388
+both,graph,worker,other application,2423,18.292
+both,graph,worker,libc allocator,2037,15.378
+both,graph,worker,handle clone/drop,1912,14.435
+both,graph,worker,handle read,1868,14.102
+both,graph,worker,libc syscall,431,3.254
+both,graph,worker,cell and lock,363,2.740
+both,graph,worker,publication,343,2.589
+both,graph,worker,other runtime,238,1.797
+both,graph,worker,other libc,220,1.661
+both,graph,worker,page management,79,0.596
+both,graph,worker,tokio,61,0.461
+both,graph,worker,other code,59,0.445
+both,graph,worker,drop glue,42,0.317
+both,graph,worker,libc copies,40,0.302
+both,graph,worker,other module,28,0.211
+both,graph,worker,other collector,4,0.030
+both,graph-hot,collector,other collector,1767,29.020
+both,graph-hot,collector,Tokio synchronization,1327,21.793
+both,graph-hot,collector,drop glue,1139,18.706
+both,graph-hot,collector,cell and lock,812,13.336
+both,graph-hot,collector,libc allocator,470,7.719
+both,graph-hot,collector,handle clone/drop,368,6.044
+both,graph-hot,collector,page management,84,1.380
+both,graph-hot,collector,libc syscall,70,1.150
+both,graph-hot,collector,libc copies,28,0.460
+both,graph-hot,collector,handle read,11,0.181
+both,graph-hot,collector,other libc,11,0.181
+both,graph-hot,collector,other module,2,0.033
+both,graph-hot,main,other collector,51,28.333
+both,graph-hot,main,Tokio synchronization,27,15.000
+both,graph-hot,main,drop glue,26,14.444
+both,graph-hot,main,libc allocator,24,13.333
+both,graph-hot,main,cell and lock,22,12.222
+both,graph-hot,main,libc copies,16,8.889
+both,graph-hot,main,other libc,9,5.000
+both,graph-hot,main,handle clone/drop,5,2.778
+both,graph-hot,worker,Tokio synchronization,3593,25.253
+both,graph-hot,worker,handle clone/drop,3235,22.737
+both,graph-hot,worker,libc allocator,2288,16.081
+both,graph-hot,worker,other application,1803,12.672
+both,graph-hot,worker,handle read,1475,10.367
+both,graph-hot,worker,cell and lock,492,3.458
+both,graph-hot,worker,libc syscall,461,3.240
+both,graph-hot,worker,publication,268,1.884
+both,graph-hot,worker,other libc,185,1.300
+both,graph-hot,worker,other runtime,168,1.181
+both,graph-hot,worker,page management,67,0.471
+both,graph-hot,worker,tokio,57,0.401
+both,graph-hot,worker,other code,53,0.373
+both,graph-hot,worker,drop glue,49,0.344
+both,graph-hot,worker,other module,25,0.176
+both,graph-hot,worker,libc copies,7,0.049
+both,graph-hot,worker,other collector,2,0.014
+both,hub,collector,drop glue,885,26.924
+both,hub,collector,Tokio synchronization,806,24.521
+both,hub,collector,other collector,768,23.365
+both,hub,collector,libc allocator,526,16.002
+both,hub,collector,cell and lock,121,3.681
+both,hub,collector,other libc,57,1.734
+both,hub,collector,page management,44,1.339
+both,hub,collector,handle clone/drop,43,1.308
+both,hub,collector,libc syscall,13,0.395
+both,hub,collector,libc copies,11,0.335
+both,hub,collector,handle read,7,0.213
+both,hub,collector,other runtime,5,0.152
+both,hub,collector,other module,1,0.030
+both,hub,main,handle clone/drop,10,34.483
+both,hub,main,libc allocator,8,27.586
+both,hub,main,drop glue,3,10.345
+both,hub,main,other libc,3,10.345
+both,hub,main,Tokio synchronization,2,6.897
+both,hub,main,libc syscall,1,3.448
+both,hub,main,other application,1,3.448
+both,hub,main,other collector,1,3.448
+both,hub,worker,Tokio synchronization,5117,43.287
+both,hub,worker,other application,2881,24.372
+both,hub,worker,handle clone/drop,1664,14.077
+both,hub,worker,libc allocator,1055,8.925
+both,hub,worker,publication,223,1.886
+both,hub,worker,handle read,132,1.117
+both,hub,worker,other runtime,122,1.032
+both,hub,worker,libc syscall,116,0.981
+both,hub,worker,cell and lock,113,0.956
+both,hub,worker,other libc,103,0.871
+both,hub,worker,drop glue,85,0.719
+both,hub,worker,tokio,66,0.558
+both,hub,worker,other code,65,0.550
+both,hub,worker,page management,48,0.406
+both,hub,worker,other module,28,0.237
+both,hub,worker,other collector,2,0.017
+both,hub,worker,libc copies,1,0.008
+both,vm,collector,other collector,1250,38.832
+both,vm,collector,Tokio synchronization,1057,32.836
+both,vm,collector,libc syscall,496,15.409
+both,vm,collector,page management,228,7.083
+both,vm,collector,drop glue,63,1.957
+both,vm,collector,cell and lock,55,1.709
+both,vm,collector,libc copies,36,1.118
+both,vm,collector,libc allocator,14,0.435
+both,vm,collector,other libc,8,0.249
+both,vm,collector,other runtime,6,0.186
+both,vm,collector,other module,4,0.124
+both,vm,collector,other code,2,0.062
+both,vm,main,Tokio synchronization,2,50.000
+both,vm,main,libc copies,1,25.000
+both,vm,main,other libc,1,25.000
+both,vm,worker,libc syscall,5770,59.718
+both,vm,worker,Tokio synchronization,1050,10.867
+both,vm,worker,cell and lock,477,4.937
+both,vm,worker,handle clone/drop,456,4.720
+both,vm,worker,publication,360,3.726
+both,vm,worker,other application,328,3.395
+both,vm,worker,page management,236,2.443
+both,vm,worker,bytecode,218,2.256
+both,vm,worker,libc allocator,163,1.687
+both,vm,worker,other code,148,1.532
+both,vm,worker,other runtime,142,1.470
+both,vm,worker,tokio,114,1.180
+both,vm,worker,drop glue,79,0.818
+both,vm,worker,other module,65,0.673
+both,vm,worker,other libc,44,0.455
+both,vm,worker,other collector,6,0.062
+both,vm,worker,handle read,5,0.052
+both,vm,worker,libc copies,1,0.010
+escape,graph,collector,other collector,432,44.217
+escape,graph,collector,cell and lock,261,26.714
+escape,graph,collector,drop glue,145,14.841
+escape,graph,collector,libc allocator,58,5.937
+escape,graph,collector,handle clone/drop,47,4.811
+escape,graph,collector,libc copies,17,1.740
+escape,graph,collector,page management,11,1.126
+escape,graph,collector,other libc,4,0.409
+escape,graph,collector,libc syscall,1,0.102
+escape,graph,collector,other code,1,0.102
+escape,graph,main,libc allocator,37,33.636
+escape,graph,main,other collector,23,20.909
+escape,graph,main,cell and lock,18,16.364
+escape,graph,main,drop glue,15,13.636
+escape,graph,main,other libc,10,9.091
+escape,graph,main,handle clone/drop,5,4.545
+escape,graph,main,libc copies,1,0.909
+escape,graph,main,page management,1,0.909
+escape,graph,worker,other application,1179,31.182
+escape,graph,worker,cell and lock,1113,29.437
+escape,graph,worker,handle read,831,21.978
+escape,graph,worker,libc allocator,262,6.929
+escape,graph,worker,handle clone/drop,174,4.602
+escape,graph,worker,other libc,55,1.455
+escape,graph,worker,tokio,37,0.979
+escape,graph,worker,other code,28,0.741
+escape,graph,worker,publication,24,0.635
+escape,graph,worker,other runtime,22,0.582
+escape,graph,worker,other module,20,0.529
+escape,graph,worker,libc syscall,14,0.370
+escape,graph,worker,drop glue,12,0.317
+escape,graph,worker,libc copies,5,0.132
+escape,graph,worker,page management,4,0.106
+escape,graph,worker,other collector,1,0.026
+escape,graph-hot,collector,other collector,867,27.887
+escape,graph-hot,collector,cell and lock,793,25.507
+escape,graph-hot,collector,drop glue,777,24.992
+escape,graph-hot,collector,libc allocator,454,14.603
+escape,graph-hot,collector,handle clone/drop,106,3.409
+escape,graph-hot,collector,page management,68,2.187
+escape,graph-hot,collector,libc copies,19,0.611
+escape,graph-hot,collector,other libc,18,0.579
+escape,graph-hot,collector,other module,3,0.096
+escape,graph-hot,collector,libc syscall,2,0.064
+escape,graph-hot,collector,other runtime,2,0.064
+escape,graph-hot,main,other collector,276,42.202
+escape,graph-hot,main,libc copies,99,15.138
+escape,graph-hot,main,libc allocator,97,14.832
+escape,graph-hot,main,cell and lock,79,12.080
+escape,graph-hot,main,drop glue,67,10.245
+escape,graph-hot,main,other libc,16,2.446
+escape,graph-hot,main,handle clone/drop,13,1.988
+escape,graph-hot,main,page management,7,1.070
+escape,graph-hot,worker,other application,2218,23.394
+escape,graph-hot,worker,libc allocator,1901,20.051
+escape,graph-hot,worker,cell and lock,1870,19.724
+escape,graph-hot,worker,handle clone/drop,1334,14.070
+escape,graph-hot,worker,handle read,1011,10.663
+escape,graph-hot,worker,other runtime,312,3.291
+escape,graph-hot,worker,other libc,280,2.953
+escape,graph-hot,worker,publication,197,2.078
+escape,graph-hot,worker,libc copies,133,1.403
+escape,graph-hot,worker,page management,54,0.570
+escape,graph-hot,worker,tokio,52,0.548
+escape,graph-hot,worker,other code,46,0.485
+escape,graph-hot,worker,other module,27,0.285
+escape,graph-hot,worker,drop glue,21,0.221
+escape,graph-hot,worker,libc syscall,21,0.221
+escape,graph-hot,worker,other collector,4,0.042
+escape,hub,collector,drop glue,674,48.074
+escape,hub,collector,other collector,633,45.150
+escape,hub,collector,page management,49,3.495
+escape,hub,collector,cell and lock,29,2.068
+escape,hub,collector,libc copies,5,0.357
+escape,hub,collector,other libc,5,0.357
+escape,hub,collector,handle clone/drop,3,0.214
+escape,hub,collector,libc allocator,3,0.214
+escape,hub,collector,libc syscall,1,0.071
+escape,hub,main,other collector,205,56.787
+escape,hub,main,libc copies,81,22.438
+escape,hub,main,drop glue,45,12.465
+escape,hub,main,cell and lock,12,3.324
+escape,hub,main,other libc,10,2.770
+escape,hub,main,page management,4,1.108
+escape,hub,main,libc allocator,2,0.554
+escape,hub,main,libc syscall,2,0.554
+escape,hub,worker,handle clone/drop,1476,35.930
+escape,hub,worker,cell and lock,1104,26.874
+escape,hub,worker,other application,594,14.460
+escape,hub,worker,libc allocator,274,6.670
+escape,hub,worker,other runtime,265,6.451
+escape,hub,worker,libc copies,73,1.777
+escape,hub,worker,other libc,73,1.777
+escape,hub,worker,publication,60,1.461
+escape,hub,worker,other code,55,1.339
+escape,hub,worker,tokio,29,0.706
+escape,hub,worker,page management,28,0.682
+escape,hub,worker,handle read,23,0.560
+escape,hub,worker,other module,23,0.560
+escape,hub,worker,libc syscall,22,0.536
+escape,hub,worker,drop glue,7,0.170
+escape,hub,worker,other collector,2,0.049
+escape,vm,collector,other collector,92,56.442
+escape,vm,collector,cell and lock,44,26.994
+escape,vm,collector,other libc,13,7.975
+escape,vm,collector,page management,9,5.521
+escape,vm,collector,drop glue,5,3.067
+escape,vm,main,other libc,4,44.444
+escape,vm,main,libc copies,2,22.222
+escape,vm,main,other collector,2,22.222
+escape,vm,main,cell and lock,1,11.111
+escape,vm,worker,bytecode,276,38.547
+escape,vm,worker,other application,99,13.827
+escape,vm,worker,cell and lock,63,8.799
+escape,vm,worker,handle clone/drop,41,5.726
+escape,vm,worker,other libc,38,5.307
+escape,vm,worker,tokio,38,5.307
+escape,vm,worker,libc allocator,37,5.168
+escape,vm,worker,other runtime,26,3.631
+escape,vm,worker,other code,24,3.352
+escape,vm,worker,other module,22,3.073
+escape,vm,worker,publication,20,2.793
+escape,vm,worker,drop glue,10,1.397
+escape,vm,worker,libc syscall,10,1.397
+escape,vm,worker,page management,10,1.397
+escape,vm,worker,libc copies,1,0.140
+escape,vm,worker,other collector,1,0.140

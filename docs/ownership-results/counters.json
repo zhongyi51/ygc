@@ -1,0 +1,7 @@
+{
+  "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+  "binaries": {
+    "lab-counters": "356f9dd7b0a96e20d4a28c5dc086300b29867639becee7a62723efa7c1e7b5dc"
+  },
+  "rust_inputs": "590b598c7664198e60917924f8e4e761e7d31f13de00f6723680f352582c0536"
+}

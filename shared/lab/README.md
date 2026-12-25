@@ -2,6 +2,10 @@
 
 本目录是隔离的基准工作区。所有命令从 `shared/` 运行。保留整个源码目录，两个旧 Rust 基线和跨语言的参照程序在父目录下。程序只做本地计算，异步等待由 Tokio 计时器模拟。
 
+## 锁和调度
+
+比较多种共享堆、借用策略和 Tokio 原语时，请从仓库根目录按[独立版本构建步骤](../../validation/ownership/README.md)操作。只想复现协作调度现象，可以在 `shared/` 下运行 `cargo run --manifest-path lab/Cargo.toml --locked --release --example cooperation`。它记录单个任务完成无争用读写需要的轮询次数。
+
 ## 先运行小规模检查
 
 使用 Linux、Rust 1.89、C 编译器、Python 3.11+ 和 util-linux 的 `taskset`。Python 脚本不需要第三方包，请保留断言。不要给实验设置额外的 `CARGO_TARGET_DIR`。构建时需要 Cargo 依赖，离线包已经附带依赖。

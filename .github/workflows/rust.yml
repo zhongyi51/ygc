@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Recreate benchmark inputs from the pinned commits.
       - run: rustup toolchain install 1.89.0 --profile minimal --component clippy,rustfmt
       - run: validation/check.sh
         env:
@@ -16,6 +18,17 @@ jobs:
         run: |
           python3 validation/direct.py --verify-tables --out docs/feature-results
           python3 validation/compare.py verify-tables --out docs/feature-results
+          python3 validation/ownership/tables.py verify-tables --out docs/ownership-results
+          python3 validation/ownership/counters.py verify --out docs/ownership-results
+          python3 validation/ownership/isolate.py verify-tables --out docs/ownership-results
+          python3 validation/ownership/pacing.py verify-tables --out docs/ownership-results
+          python3 validation/ownership/packing.py verify-tables --out docs/ownership-results
+          python3 validation/ownership/check.py
+          python3 validation/ownership/report.py --check
+          node validation/ownership/test_report.js
+          rustfmt +1.89.0 --edition 2021 --check validation/ownership/*.rs shared/lab/examples/cooperation.rs
+          cargo +1.89.0 run --locked --manifest-path shared/lab/Cargo.toml --example cooperation > "$RUNNER_TEMP/cooperation.csv"
+          diff -u docs/ownership-results/cooperation.csv "$RUNNER_TEMP/cooperation.csv"
       - name: Rust benchmark smoke test
         working-directory: benchmarks
         run: |

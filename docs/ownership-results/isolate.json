@@ -1,0 +1,84 @@
+{
+  "core": {
+    "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+    "binaries": {
+      "lab-core": "511a7567f4504383b6d4e8f46d419be95a95cd90a483336ebf996e54ec35947f",
+      "convoy-core": "eb47148872331dc490d3fb67defe955a144b5700d02f6978e36884e0285b8e40",
+      "sharing-core": "330fb746633432cc9e8c38473408bd6681d27578e9556a9d1ac0f22a07591e20",
+      "direct-core": "cf6700b2467dd2fa7c99ddf2021ac551b00203970e65875f3b6ef1c68fc963e5",
+      "ops-core": "ef38e26e5660bc5939af3d7f7355b6ef32e044af963ca6f223bce826b718c820",
+      "sample-core": "6a20dddd9ea641c099237e8896c07ecd3a79adf9a6cbd5641bc2092573790cf8"
+    },
+    "rust_inputs": "af837811aa26fd4b5db1ae57f641b2cd54a08bf277802a46e220280a467bafa0",
+    "layout": {
+      "handle": 8,
+      "empty_cell": 16,
+      "optional_edge": 24,
+      "vec_cell": 40,
+      "once_edge": 16,
+      "frame_bytes": 56,
+      "node_bytes": 64,
+      "frame_edge_drop_only": 1
+    }
+  },
+  "internal": {
+    "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+    "binaries": {
+      "lab-internal": "34a997a7ffdb4f244e676b3418c78775531b39078590134daa5dbe749c438b8e",
+      "convoy-internal": "2ca1d5117063cbb58442727f8ad1dea33e7a52e45b668b2a52dae65defa19759"
+    },
+    "rust_inputs": "4f9278fd66e3698731ed7c0a15b044a416ca07c3e945bc412f5453f92466690d",
+    "layout": {
+      "handle": 8,
+      "empty_cell": 16,
+      "optional_edge": 24,
+      "vec_cell": 40,
+      "once_edge": 56,
+      "frame_bytes": 56,
+      "node_bytes": 64,
+      "frame_edge_drop_only": 1
+    }
+  },
+  "pool": {
+    "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+    "binaries": {
+      "lab-isolate-pool": "9d0b0aa08a11bfbfc2774919afcb5de9020ab5c8dcd16412e3efb71eab4f5a66"
+    },
+    "rust_inputs": "bd4277a8fc3eac5333f06f7e4eae40938b7d08b1629a27145f97939bf1a46b7c"
+  },
+  "except-pool": {
+    "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+    "binaries": {
+      "lab-isolate-except-pool": "27a67fb71903c873317d073b6dc3db4cbc8149868e5b88e8a9bc4560f9a2e63b"
+    },
+    "rust_inputs": "c6f06bafce03c7eb45ebb651b5afa3f51cf3714029a1181e87e4cc06fefa0345"
+  },
+  "internal-try": {
+    "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+    "binaries": {
+      "lab-isolate-internal-try": "008b93047eaf1f39d441d2a0597f333ed38ea614b6a3e8623b00f52abab5581f"
+    },
+    "rust_inputs": "90e3849a9a744951df53c573e47b2cd18b5a6afbc02f1714978a776f9c9b402a"
+  },
+  "core-try": {
+    "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+    "binaries": {
+      "lab-isolate-core-try": "7340a7b535f0c67f49cb3e017ba620c0d1e2b63826eba9b23a3807d91dcf1a5d"
+    },
+    "rust_inputs": "edb3671fd51b28a4a6a0cd9192fdb86e8242efd7eab4cb8453029d53e6cbbe6b"
+  },
+  "internal-spin": {
+    "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+    "binaries": {
+      "lab-isolate-internal-spin": "c4acea96c416c5fd657238039edd07ec1e1376c233691fd5584216fb3aadd30d"
+    },
+    "rust_inputs": "2b8216e8065d68e1f03ce7ca3453df91621bc6c49ecd183ea0a25605053b9d27"
+  },
+  "events": {
+    "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+    "binaries": {
+      "lab-isolate-events": "469af0347e253b82141e1568981cb0faf70ea821ae920b1ae71ff440c7ad820c"
+    },
+    "rust_inputs": "719693ea9bb6edc8743abcaa2f6e2b6d3d804ca6ac5bf5a373573090eac23aa1"
+  }
+}

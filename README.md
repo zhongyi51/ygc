@@ -2,7 +2,7 @@
 
 Rust 的非移动垃圾收集器，适合循环图、闭包和逃逸的解释器环境。临时访问直接借用 `&T`，持久边用 `Gc<T>`，修改边用 `GcCell<T>`。句柄自动保活对象。基于 [rust-gc 0.5.1](https://github.com/Manishearth/rust-gc/tree/292287d0adc537832713dad68d2eb71ef4d2bdd2)，保留上游历史和 [MPL-2.0](LICENSE) 许可。开发版 0.2 需要 Rust 1.89+，尚未发布到 crates.io。
 
-[两种模式实测](docs/features.zh-CN.md) · [解释器](examples/interpreter.rs) · [Tokio 通道](examples/tokio_graph.rs) · [共享堆算法](shared/docs/design.zh-CN.md) · [跨运行时与尾延迟实验](shared/docs/performance.zh-CN.md) · [0.1 兼容包](local/README.md)
+[共享堆与 Tokio 新实验](docs/ownership.zh-CN.md) · [两种模式实测](docs/features.zh-CN.md) · [解释器](examples/interpreter.rs) · [Tokio 通道](examples/tokio_graph.rs) · [共享堆算法](shared/docs/design.zh-CN.md) · [跨运行时与尾延迟实验](shared/docs/performance.zh-CN.md) · [0.1 兼容包](local/README.md)
 
 ## 切换方式
 
@@ -52,7 +52,13 @@ fn main() {
 }
 ```
 
-## 两种模式的耗时对照
+## 共享堆与 Tokio
+
+同步锁使用 `parking_lot`，共享模式下可追踪的写一次字段用 `ygc::OnceLock`。在 3 个 Tokio 工作线程上运行 16 个任务，相对迁移前的合并版本，优化内核使解释器吞吐提高 10.2%、复杂图提高 7.9%，每 128 步轮次的 p99 分别降低 12.4% 和 18.4%。共享图的 p99 降低 20.3%，吞吐方向不确定，峰值 RSS 从 20.7 升到 34.8 MiB。
+
+逐个图节点换用 Tokio 锁会增加单元体积。对需要长时间等待的应用发布槽，异步等待能让无关任务继续运行。详见[31 轮实测与区间](docs/ownership.zh-CN.md)、[离线交互报告](docs/ownership.html)和[异步发布示例](examples/tokio_slots.rs)。
+
+## 两种模式的历史对照
 
 | 同步负载 | 本地 ms | 共享 ms | 共享 / 本地 | 本地 p99 µs | 共享 p99 µs |
 |---|---:|---:|---:|---:|---:|
@@ -61,7 +67,7 @@ fn main() {
 | 每 8 步挂接新环 | 125.46 | 258.24 | 2.06× | 508.37 | 805.42 |
 | 每步挂接新环 | 187.32 | 261.42 | 1.40× | 673.63 | 1226.21 |
 
-以上是[只切换 `concurrent` 的 21 轮实验](docs/features.zh-CN.md)，一个业务线程，允许共享堆在其他 CPU 后台回收。每项取进程中位数，总时间含末次排空。p99 衡量每 256 次操作的业务批次。借用优先的实现只为每 16 次调用中的 1 次分配闭包环境，显著缩小了共享堆的额外开销。多线程 Tokio 的吞吐和尾延迟取决于工作线程数与对象能否分区，见[完整数据](docs/features.zh-CN.md#tokio)。
+以上是锁迁移前[只切换 `concurrent` 的 21 轮实验](docs/features.zh-CN.md)，一个业务线程，允许共享堆在其他 CPU 后台回收。每项取进程中位数，总时间含末次排空。p99 衡量每 256 次操作的业务批次。借用优先的实现只为每 16 次调用中的 1 次分配闭包环境，显著缩小了共享堆的额外开销。多线程 Tokio 的吞吐和尾延迟取决于工作线程数与对象能否分区，见[完整数据](docs/features.zh-CN.md#tokio)。
 
 ## 线程本地数据
 

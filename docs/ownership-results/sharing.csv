@@ -1,0 +1,7 @@
+group,scenario,variant,runs,throttled_runs,mops,p99_us
+sharing,one,base,31,3,13.777576,2010.356000
+sharing,one,parking,31,3,13.691580,1994.420000
+sharing,one,core,31,0,19.073326,1461.901000
+sharing,many,base,31,0,38.132209,166.869000
+sharing,many,parking,31,0,38.622909,127.298000
+sharing,many,core,31,0,40.988283,115.240000

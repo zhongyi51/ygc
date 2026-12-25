@@ -1,0 +1,42 @@
+{
+  "rss": "13d0f3720927f137f27bbce768b8072b7fbfcd1fabf47b3296bf7c4ce898efa7",
+  "source": "9d77e2da46f9bd22f8df8438d9a7a447e906dfe8d40565c889a1537e702e7a35",
+  "variants": {
+    "core": {
+      "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+      "binaries": {
+        "lab-core": "511a7567f4504383b6d4e8f46d419be95a95cd90a483336ebf996e54ec35947f",
+        "convoy-core": "eb47148872331dc490d3fb67defe955a144b5700d02f6978e36884e0285b8e40",
+        "sharing-core": "330fb746633432cc9e8c38473408bd6681d27578e9556a9d1ac0f22a07591e20",
+        "direct-core": "cf6700b2467dd2fa7c99ddf2021ac551b00203970e65875f3b6ef1c68fc963e5",
+        "ops-core": "ef38e26e5660bc5939af3d7f7355b6ef32e044af963ca6f223bce826b718c820",
+        "sample-core": "6a20dddd9ea641c099237e8896c07ecd3a79adf9a6cbd5641bc2092573790cf8"
+      },
+      "rust_inputs": "af837811aa26fd4b5db1ae57f641b2cd54a08bf277802a46e220280a467bafa0",
+      "layout": {
+        "handle": 8,
+        "empty_cell": 16,
+        "optional_edge": 24,
+        "vec_cell": 40,
+        "once_edge": 16,
+        "frame_bytes": 56,
+        "node_bytes": 64,
+        "frame_edge_drop_only": 1
+      }
+    },
+    "extend": {
+      "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+      "binaries": {
+        "lab-pack-extend": "19ae3896535c63fb817519569d6e38b038e0d5d0c650059cc9c1c15255f15962"
+      },
+      "rust_inputs": "3b5f130ae4f1ce77038365d0c1d7927bc3304d052befce2cb1b702f9985f9976"
+    },
+    "copy": {
+      "revision": "e787500f447469e237f6ac61d17f77abeb988f8f",
+      "binaries": {
+        "lab-pack-copy": "957e1208117258f38ffe781466dff1aedf53011b8745016886867228dad6d9a6"
+      },
+      "rust_inputs": "662258a963f2b55be8490decc9abda92dc28dbd57771440a59a436595bff2df7"
+    }
+  }
+}

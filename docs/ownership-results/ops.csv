@@ -1,0 +1,4 @@
+group,scenario,variant,runs,throttled_runs,borrowed,deref,clone_drop,cell_read,cell_write,set_edge
+ops,primitive,base,31,0,0.407089,0.667961,51.553928,39.681316,35.715843,58.386124
+ops,primitive,parking,31,0,0.421001,0.667812,50.116802,42.550781,34.052078,56.768757
+ops,primitive,core,31,0,0.417168,0.667870,45.636917,45.598782,39.309898,56.427532

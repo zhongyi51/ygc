@@ -1,0 +1,13 @@
+runtime,method,pairs,tasks,min_polls,max_polls,min_first_pairs,max_first_pairs
+local,parking,128,32,1,1,128,128
+local,await,128,32,2,2,64,64
+local,fast-await,128,32,1,1,128,128
+local,parking,4096,32,1,1,4096,4096
+local,await,4096,32,64,64,64,64
+local,fast-await,4096,32,1,1,4096,4096
+multi,parking,128,32,1,1,128,128
+multi,await,128,32,2,2,64,64
+multi,fast-await,128,32,1,1,128,128
+multi,parking,4096,32,1,1,4096,4096
+multi,await,4096,32,64,64,64,64
+multi,fast-await,4096,32,1,1,4096,4096
