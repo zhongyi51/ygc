@@ -4,7 +4,8 @@
 //! once per source, recording edges into the cohort. The linearization
 //! cut for this conservative snapshot is barrier.active.swap(0) under its dirty lock.
 //!
-//! * At the cut a count cannot exceed the sample unless its clone stamp changed.
+//! * At the cut a published count can exceed its sample only after a copy
+//!   notification. An in-progress clone still borrows its reachable source.
 //! * Every captured edge is still present at the cut, or its source was
 //!   invalidated by a writer, in which case all its targets are roots.
 //! * Thus a vertex with even one outside handle at the cut is a root.
@@ -21,7 +22,7 @@
 //! All dead payloads are destroyed before any dead header is freed. When
 //! the entire dead set owns only internal handles and no other resources,
 //! the set can instead be forgotten as a unit. Neither path recurses.
-use crate::raw::{Owner, COUNT, OUT};
+use crate::raw::{Owner, OUT};
 use crate::trace::Visitor;
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
@@ -139,10 +140,10 @@ impl Pass {
     pub(crate) fn link(&mut self, index: usize) {
         if index != OUT && index >> 31 == self.domain {
             let index = index & !DOMAIN;
-            // A moved, invalidated edge can be seen twice. Never borrow
-            // from the stamp: such targets are rooted through the dirty log.
+            // A moved, invalidated edge can be seen twice. The dirty
+            // log protects the targets even when subtraction saturates.
             let trial = &mut self.trials[index];
-            trial.remaining -= usize::from(trial.remaining & COUNT != 0);
+            trial.remaining = trial.remaining.saturating_sub(1);
             self.edges.push(index as u32);
         } else {
             // Even an old-generation target needs its normal decrement.
@@ -180,12 +181,24 @@ impl Pass {
 
     fn sample(&mut self, cohort: &[Owner]) {
         let tag = self.domain * DOMAIN;
-        for owner in cohort {
-            owner.set_index(self.trials.len() | tag);
-            self.trials.push(Trial {
-                remaining: owner.sample(),
-                end: 0,
-            });
+        // Install a watch before sampling each count. Amortize one SC
+        // fence over a group small enough to revisit the same hot headers.
+        // A clone increment ordered before the count load is included.
+        // Otherwise its SC flag check follows our fence, so it cannot
+        // observe an inactive flag from before the relaxed arming store.
+        // It sets the flag (or observes it already set) before returning.
+        // A copy still in progress at the cut has a live borrowed source.
+        for group in cohort.chunks(128) {
+            for (i, owner) in group.iter().enumerate() {
+                owner.set_index((self.trials.len() + i) | tag);
+            }
+            std::sync::atomic::fence(SeqCst);
+            for owner in group {
+                self.trials.push(Trial {
+                    remaining: owner.sample(),
+                    end: 0,
+                });
+            }
         }
     }
 
@@ -258,9 +271,9 @@ impl Pass {
         for (offset, owner) in cohort.iter().enumerate() {
             let i = start + offset;
             let trial = &self.trials[i];
-            let added = owner.added(trial.remaining);
+            let added = owner.added();
             report.added += added as usize;
-            if added || trial.remaining & COUNT != 0 {
+            if added || trial.remaining != 0 {
                 self.shade(i as u32);
             }
         }
@@ -294,6 +307,29 @@ impl Pass {
                         .iter()
                         .all(|&to| !self.trials[to as usize].live())
             })
+    }
+
+    // The optimized path does not run the usual zero-after-drop check.
+    // In debug and Miri builds require the exact stronger invariant: each
+    // remaining count is explained by an edge from another dead row.
+    #[cfg(debug_assertions)]
+    fn check_closed(&self, dead: &[Owner]) {
+        let mut internal = vec![0usize; self.trials.len()];
+        for (i, row) in self.trials.iter().enumerate() {
+            if !row.live() {
+                for &to in &self.edges[self.range(i)] {
+                    assert!(!self.trials[to as usize].live());
+                    internal[to as usize] += 1;
+                }
+            }
+        }
+        let mut owners = dead.iter();
+        for (trial, n) in self.trials.iter().zip(internal) {
+            if !trial.live() {
+                assert_eq!(owners.next().unwrap().sample(), n);
+            }
+        }
+        assert!(owners.next().is_none());
     }
 
     fn mark(&mut self, cohort: &[Owner], report: &mut Report) {
@@ -400,7 +436,7 @@ impl Heap {
 
         let sweep = Instant::now();
         if report.roots == 0 && !cohort.is_empty() {
-            // Dirty targets and changed stamps count as roots too. With
+            // Dirty targets and copies count as roots too. With
             // none present, the whole snapshot goes to the normal two-phase
             // destructor and retirement path, in the original order.
             debug_assert!(self.dead.is_empty());
@@ -425,6 +461,8 @@ impl Heap {
         }
 
         if self.pass.closed(&self.dead, report) {
+            #[cfg(debug_assertions)]
+            self.pass.check_closed(&self.dead);
             #[cfg(test)]
             crate::hooks::at(crate::hooks::Phase::Closed);
             // SAFETY: the cut makes every dead payload inaccessible. The

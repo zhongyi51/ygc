@@ -10,22 +10,19 @@ use std::mem::{self, ManuallyDrop};
 use std::ops::Deref;
 use std::ptr::{self, NonNull};
 use std::sync::atomic::{
-    AtomicU32, AtomicUsize,
+    AtomicBool, AtomicU32, AtomicUsize,
     Ordering::{Relaxed, SeqCst},
 };
 
 pub(crate) const OUT: usize = u32::MAX as usize;
-// Low bits count handles; high bits count increments, saturating until
-// the next sample. A sample with a non-saturated stamp needs no RMW.
-const STEP: usize = 1 << (usize::BITS - if usize::BITS >= 64 { 16 } else { 5 });
-pub(crate) const COUNT: usize = STEP - 1;
-const STAMP: usize = !COUNT;
-
 #[repr(C)]
 struct Header {
     refs: AtomicUsize,
-    // Only the serialized collector reads or writes this field.
+    // Only collectors access the cohort index.
     index: AtomicU32,
+    // True while inactive, or if a copy may have escaped since arming.
+    // Fits in header padding on both 32- and 64-bit platforms.
+    copied: AtomicBool,
     slot: u8,
 }
 
@@ -116,24 +113,17 @@ impl Owner {
     #[inline]
     pub(crate) fn set_index(&self, index: usize) {
         self.header().index.store(index as u32, Relaxed);
+        self.header().copied.store(index == OUT, Relaxed);
     }
 
     #[inline]
     pub(crate) fn sample(&self) -> usize {
-        let refs = &self.header().refs;
-        let observed = refs.load(SeqCst);
-        if observed & STAMP == STAMP {
-            // Reserve at least one distinguishable increment. Exactly one
-            // collector owns the record and can reset this stamp.
-            refs.fetch_and(COUNT, SeqCst) & COUNT
-        } else {
-            observed
-        }
+        self.header().refs.load(SeqCst)
     }
 
     #[inline]
-    pub(crate) fn added(&self, sample: usize) -> bool {
-        (self.header().refs.load(SeqCst) ^ sample) & STAMP != 0
+    pub(crate) fn added(&self) -> bool {
+        self.header().copied.load(SeqCst)
     }
 
     #[inline]
@@ -173,7 +163,7 @@ impl Owner {
     /// All payloads of the dead set must have been destroyed.
     #[inline]
     pub(crate) unsafe fn try_release(self, pool: &mut Recycle) -> Result<(), Self> {
-        if self.header().refs.load(SeqCst) & COUNT != 0 {
+        if self.header().refs.load(SeqCst) != 0 {
             // Some containers stop dropping elements after one unwinds.
             // Never recycle a slot with a nonzero count.
             return Err(self);
@@ -208,6 +198,7 @@ impl<T: Trace> Gc<T> {
             head: Header {
                 refs: AtomicUsize::new(1),
                 index: AtomicU32::new(OUT as u32),
+                copied: AtomicBool::new(true),
                 slot,
             },
             value: UnsafeCell::new(ManuallyDrop::new(value)),
@@ -273,21 +264,21 @@ impl<T> Deref for Gc<T> {
 impl<T> Clone for Gc<T> {
     #[inline]
     fn clone(&self) -> Self {
-        // SAFETY: the source itself is a strong reference. The stamp is
-        // advanced by the same atomic operation as the increment, with no window
-        // for the collector to see just one of the two.
-        let count = unsafe { &(*self.0.as_ptr()).head.refs };
-        let mut old = count.load(Relaxed);
-        loop {
-            if old & COUNT == COUNT {
-                std::process::abort();
-            }
-            let next = old + 1 + if old & STAMP == STAMP { 0 } else { STEP };
-            match count.compare_exchange_weak(old, next, SeqCst, Relaxed) {
-                Ok(_) => return Self(self.0),
-                Err(actual) => old = actual,
-            }
+        // SAFETY: the borrowed source keeps a strong handle accessible
+        // until this call returns. The new handle cannot be published,
+        // moved into a cell, or dropped until after the copy notification.
+        let header = unsafe { &(*self.0.as_ptr()).head };
+        if header.refs.fetch_add(1, SeqCst) >= isize::MAX as usize {
+            std::process::abort();
         }
+        #[cfg(test)]
+        crate::hooks::at(crate::hooks::Phase::Incremented);
+        // See Pass::sample for the ordering. The first copy in a sampling
+        // window sets a sticky flag. Later copies need only read it.
+        if !header.copied.load(SeqCst) {
+            header.copied.store(true, SeqCst);
+        }
+        Self(self.0)
     }
 }
 
@@ -297,7 +288,7 @@ impl<T> Drop for Gc<T> {
         // SAFETY: the header outlives the decrement, even when dropping a
         // cycle. Do not touch it after this instruction.
         let before = unsafe { (*self.0.as_ptr()).head.refs.fetch_sub(1, SeqCst) };
-        debug_assert_ne!(before & COUNT, 0);
+        debug_assert_ne!(before, 0);
     }
 }
 

@@ -1,6 +1,7 @@
 //! Deterministic interleavings at the boundaries of one collector pass.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Phase {
+    Incremented,
     Sampled,
     AfterRow(usize),
     Scanned,
@@ -79,8 +80,8 @@ mod interleavings {
         // a self-cycle. The new count must be sticky even without a write
         // notification, or the unmodified outside handle would be lost.
         let target = new(11);
-        // Exercise stamp saturation, reset on sample, and re-saturation
-        // during the scan. A wrapping counter could lose the only root.
+        // Many completed clones before and after arming must not erase
+        // the first copy notice or keep it across subsequent collections.
         if !cfg!(miri) {
             for _ in 0..65536 {
                 drop(target.clone());
@@ -113,7 +114,7 @@ mod interleavings {
         // Actual counterexample from the finite model. Reverse the only
         // edge by two pure moves after scanning A but before scanning B.
         // Both samples are 1, both captured incoming counts are 1, and
-        // neither clone stamp changes. The dirty log alone roots B.
+        // neither copy flag changes. The dirty log alone roots B.
         let a = new(23);
         a.edge.replace(Some(new(24)));
         let (pass, b) = during(Phase::AfterRow(0), move || {
@@ -163,9 +164,50 @@ mod interleavings {
         drop((a, b));
         assert_eq!(force_collect().reclaimed, 3);
 
+        pending_copy();
         closed_cycles();
         simultaneous_domains();
         interleaved_slices();
+    }
+
+    // Stop the copier *after* its increment and *before* its notification,
+    // for an entire cut and sweep. Only the borrowed source can protect it.
+    fn pending_copy() {
+        let parent = new(57);
+        parent.edge.replace(Some(new(58)));
+        let begin = Arc::new(Barrier::new(2));
+        let pause = Arc::new(Barrier::new(2));
+        let resume = Arc::new(Barrier::new(2));
+        let (start, paused, finish) = (begin.clone(), pause.clone(), resume.clone());
+        *HOOK.lock() = Some((
+            Phase::Sampled,
+            Box::new(move || {
+                *HOOK.lock() = Some((
+                    Phase::Incremented,
+                    Box::new(move || {
+                        paused.wait();
+                        finish.wait();
+                    }),
+                ));
+                start.wait();
+                pause.wait();
+            }),
+        ));
+        let (pass, child) = std::thread::scope(|scope| {
+            let worker = scope.spawn(|| {
+                begin.wait();
+                parent.edge.borrow().as_ref().unwrap().clone()
+            });
+            let pass = force_collect();
+            resume.wait();
+            (pass, worker.join().unwrap())
+        });
+        assert_eq!((pass.added, pass.roots, pass.retained), (0, 1, 2));
+        drop(parent);
+        assert_eq!(force_collect().reclaimed, 1);
+        assert_eq!(child.value, 58);
+        drop(child);
+        assert_eq!(force_collect().reclaimed, 1);
     }
 
     fn closed_cycles() {
