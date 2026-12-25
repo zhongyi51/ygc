@@ -36,6 +36,9 @@ fn partially_live_pages_reuse_holes_and_release_high_water() {
     drop(live);
     assert_eq!(force_collect().reclaimed, pages);
     assert!(stats().pool_reserved_bytes <= 8 * (64 + 32 * 64));
+    if !cfg!(miri) {
+        reuse_one_burst();
+    }
     // Dedicated large records, alignment padding and weakly aligned data.
     let large = Gc::new([42u8; 4096]);
     let array = Gc::new([7u128; 7]);
@@ -44,4 +47,35 @@ fn partially_live_pages_reuse_holes_and_release_high_water() {
     assert_eq!(large[4000], 42);
     drop((large, array));
     assert_eq!(force_collect().reclaimed, 2);
+}
+
+// Run in the same test so no other test can touch the process-global pool.
+fn reuse_one_burst() {
+    const SLOTS: usize = 64;
+    const CACHE: usize = 128;
+    const PAGE_BYTES: usize = 32 + 32 * SLOTS;
+    let survivor = Gc::new(41u64);
+    let mut first = HashSet::new();
+    for i in 1..SLOTS * (CACHE + 20) {
+        let item = Gc::new(i as u64);
+        if i < SLOTS {
+            first.insert(Gc::as_ptr(&item).addr());
+        }
+    }
+    assert_eq!(collect_young().retained, 1);
+    let warm = stats();
+    assert_eq!(warm.pool_reserved_bytes, (1 + CACHE) * PAGE_BYTES);
+    // Fill holes in the live page before touching any complete page.
+    for i in 1..SLOTS {
+        let item = Gc::new(i as u64);
+        assert!(first.remove(&Gc::as_ptr(&item).addr()));
+    }
+    for i in 0..SLOTS * CACHE {
+        drop(Gc::new(i as u64));
+    }
+    assert_eq!(stats().pages_created, warm.pages_created);
+    assert_eq!(*survivor, 41);
+    drop(survivor);
+    assert_eq!(force_collect().reclaimed, SLOTS * (1 + CACHE));
+    assert!(stats().pool_reserved_bytes <= 8 * PAGE_BYTES);
 }

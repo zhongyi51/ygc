@@ -408,6 +408,7 @@ impl Runtime {
         }
         if explicit == Some(true) {
             staged.trim();
+            pool::trim();
         }
         report.total = start.elapsed();
         self.in_flight.store(staged.bytes(), Relaxed);
