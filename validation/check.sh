@@ -26,6 +26,7 @@ done
 cargo test --locked --all-features
 cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo run --locked --example tokio_graph --features tokio
+cargo run --locked --example tokio_slots --features tokio
 python3 validation/consumer.py
 
 # Compatibility package for applications still using Finalize.

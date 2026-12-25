@@ -96,6 +96,7 @@ fn main() {
 
 - 对跨调用、跨任务或形成环的边保留句柄。遍历时使用 `&T` 和短期读守卫。修改单条边可用 `push_ref`、`set_edge`，避免在本地堆对整个邻接表做临时根转换。
 - `GcCell` 的本地实现做动态借用检查，共享实现用 `parking_lot::RwLock`。并发端的冲突借用可能阻塞，包括同线程重入。需要快速失败时使用 `try_borrow`、`try_borrow_mut`。先释放守卫再 `.await`，也避免持锁递归。共享堆的一次写入边用 `ygc::OnceLock<Gc<T>>`。原先使用标准库同名类型的代码需要调整导入。两种后端通用的可写边用 `GcCell<Option<Gc<T>>>`。
+- 如果需要异步等待整个图被替换，可以在应用层用 `Arc<tokio::sync::RwLock<Gc<T>>>` 保存当前版本。取出一个句柄快照，释放锁后再挂起。图内部的可变边仍由 `GcCell` 跟踪。[可运行示例](examples/tokio_slots.rs) 在单线程执行器上验证旧图的存活与回收。
 - 同一套 `#[derive(Trace)]` 检查拥有的字段，不允许跳过单个字段或为跟踪边的类型编写自定义 `Drop`。文件、缓存等独立资源使用 `Leaf<T>` 或整类型 `#[trace(leaf)]`，可实现 Rust `Drop`。隐藏的 `Gc` 仍算外部根，可能让环一直存活。共享堆即使对不透明资源也强制 `Send + Sync`。
 - 析构发生的时间没有保证，共享堆可能在回收线程上析构。不要在析构器中重新进入收集器。对必须及时关闭的资源，显式关闭或交给普通 Rust 所有权。
 - `force_collect()`、`collect_young()` 在两个后端都同步返回 `()`。共享堆有并行写入时可能需要后续轮次才能回收全部垃圾。`stats().last` 和 `history()` 提供共享堆报告。
@@ -116,6 +117,7 @@ cargo test --locked --features tokio,serde
 cargo run --locked --example interpreter
 cargo run --locked --example interpreter --features concurrent
 cargo run --locked --example tokio_graph --features tokio
+cargo run --locked --example tokio_slots --features tokio
 ```
 
 `validation/check.sh` 覆盖两个后端、别名、独立共享包与兼容包。`python3 validation/upstream.py` 对兼容包运行 gc 0.5.1 的原始测试文件。`validation/miri.sh` 需要带 Miri 和 rust-src 的 nightly。详细对照与复现命令见[实测记录](docs/features.zh-CN.md)。

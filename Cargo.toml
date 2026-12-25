@@ -48,6 +48,10 @@ required-features = ["derive"]
 name = "tokio_graph"
 required-features = ["derive", "tokio"]
 
+[[example]]
+name = "tokio_slots"
+required-features = ["derive", "tokio"]
+
 [[bench]]
 name = "operations"
 harness = false
