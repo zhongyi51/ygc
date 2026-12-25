@@ -56,7 +56,7 @@ pub(super) fn shade(slot: Slot) {
 }
 
 #[inline]
-pub(super) fn shade_bits(page: Block, bits: u64) {
+fn shade_bits(page: Block, bits: u64) {
     let white = page.white.get();
     let new = bits & white;
     if new != 0 {
@@ -87,7 +87,7 @@ pub(super) fn cancel() {
 // from coalescing many edges to a page before scanning it. For a few
 // roots (e.g. one owned tree), visiting newly discovered pages first
 // keeps related nodes close together. The choice affects order only.
-pub(super) fn seed(pages: &[Block]) {
+fn seed(pages: &[Block]) {
     debug_assert!(GRAY.get().is_none() && LAST_GRAY.get().is_none());
     let mut tail = None;
     let mut sources = 0usize;
@@ -120,7 +120,7 @@ impl Heap {
         if expired {
             // Repay work skipped by a short slice with an earlier next
             // slice. Otherwise a low target can let the heap outgrow GC.
-            self.metrics.timed_yields = self.metrics.timed_yields.saturating_add(1);
+            self.stats.timed_yields = self.stats.timed_yields.saturating_add(1);
             distance = (distance * work.min(AUTO_OBJECTS) / AUTO_OBJECTS).max(1);
         }
         self.next_slice = self.nursery_bytes.saturating_add(distance);
@@ -130,12 +130,6 @@ impl Heap {
         debug_assert!(self.pending.is_empty());
         debug_assert!(!active() && GRAY.get().is_none());
         debug_assert!(self.nursery.is_empty());
-        #[cfg(feature = "local-mark")]
-        if self.marker.enabled {
-            self.marker.begin(&self.pages, &mut self.metrics);
-            ACTIVE.set(true);
-            return;
-        }
         seed(&self.pages);
         ACTIVE.set(true);
     }
@@ -168,16 +162,6 @@ impl Heap {
             self.start_marking();
         }
         let mut visited = 0;
-        #[cfg(feature = "local-mark")]
-        let waiting = self.marker.advance(
-            &self.pages,
-            &mut self.metrics,
-            &mut budget,
-            &mut visited,
-            automatic,
-        );
-        #[cfg(not(feature = "local-mark"))]
-        let waiting = false;
         {
             let _reset = Reset::enter(&SCANNING, true);
             while GRAY.get().is_some() && budget.remaining(visited) {
@@ -186,16 +170,16 @@ impl Heap {
                 page.trace_bits(bits);
             }
         }
-        self.metrics.traced_objects = self.metrics.traced_objects.saturating_add(visited);
-        self.metrics.mark_slices = self.metrics.mark_slices.saturating_add(1);
+        self.stats.traced_objects = self.stats.traced_objects.saturating_add(visited);
+        self.stats.mark_slices = self.stats.mark_slices.saturating_add(1);
         #[cfg(feature = "profile")]
         {
             let elapsed = start.elapsed();
-            self.metrics.mark_time += elapsed;
-            self.metrics.max_mark_slice = self.metrics.max_mark_slice.max(elapsed);
+            self.stats.mark_time += elapsed;
+            self.stats.max_mark_slice = self.stats.max_mark_slice.max(elapsed);
         }
         FULL_REQUIRED.set(false);
-        if !waiting && GRAY.get().is_none() {
+        if GRAY.get().is_none() {
             ACTIVE.set(false);
             // No mutator runs between exhaustion of gray and the last
             // nursery scan. Keep all post-snapshot promotions.

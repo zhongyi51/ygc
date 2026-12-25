@@ -1,10 +1,10 @@
 //! Structural traversal for the thread-local heap. The same set of fields
 //! must be visited by all three operations. No user callback is invoked.
+use crate::Leaf;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet, LinkedList, VecDeque};
 use std::marker::PhantomData;
-use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
 /// A structurally traceable value. Use `#[derive(Trace)]` for managed data.
@@ -30,23 +30,6 @@ pub unsafe trait Layout {
     /// # Safety
     /// The object's handles must be rooted, with an owning slot installed.
     unsafe fn unroot(&self);
-}
-
-/// An opaque Rust resource. Its destructor runs on the owning thread.
-/// Any hidden Gc handles remain roots and can retain cycles.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
-#[repr(transparent)]
-pub struct Leaf<T>(pub T);
-impl<T> Deref for Leaf<T> {
-    type Target = T;
-    fn deref(&self) -> &T {
-        &self.0
-    }
-}
-impl<T> DerefMut for Leaf<T> {
-    fn deref_mut(&mut self) -> &mut T {
-        &mut self.0
-    }
 }
 
 macro_rules! opaque {

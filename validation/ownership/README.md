@@ -1,5 +1,7 @@
 # Reproducing the shared heap and Tokio comparisons
 
+> These scripts reproduce the published experiment. Pass `--rev "$rev"` as shown below so the source patches apply to the recorded revision. For workloads on the current checkout use the [current benchmark guide](../../benchmarks/README.md).
+
 Run these tools at the repository root with a full git history. Python 3.12,
 Linux x86-64 with taskset, a C compiler, tar and Rust 1.89.0 are sufficient
 for the timings. CPU profiling also needs binutils. The Python programs use

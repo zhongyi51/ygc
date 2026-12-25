@@ -14,7 +14,11 @@ from statistics import median
 
 from compare import CASES, LAB, SEED, TARGET, measure, p99, table
 
-FLAGS = {"local": "facade", "concurrent": "facade,api/concurrent"}
+FLAGS = {"local": "local", "concurrent": "local,api/concurrent"}
+FEATURES = {
+    "local": {"ygc": ["default", "derive"]},
+    "concurrent": {"ygc": ["concurrent", "default", "derive"], "ygc-shared": []},
+}
 
 
 def build():
@@ -28,16 +32,13 @@ def build():
         names = {p["id"]: p["name"] for p in meta["packages"]}
         resolved = {names[n["id"]]: n["features"] for n in meta["resolve"]["nodes"]
                     if names[n["id"]] in ("ygc", "ygc-shared")}
-        expected = {"ygc": ["default", "derive"]}
-        if mode == "concurrent":
-            expected = {"ygc": ["concurrent", "default", "derive"], "ygc-shared": []}
-        assert resolved == expected, resolved
+        assert resolved == FEATURES[mode], resolved
         subprocess.run(
             ["cargo", "build", "--release", "--example", "direct", *args],
-            cwd=LAB, env=dict(os.environ, CARGO_TARGET_DIR=str(LAB / "target")), check=True,
+            cwd=LAB, check=True,
         )
         dst = TARGET / f"direct-{mode}"
-        shutil.copy2(LAB / "target/release/examples/direct", dst)
+        shutil.copy2(Path(meta["target_directory"]) / "release/examples/direct", dst)
         binaries[mode] = dict(features=resolved, sha256=hashlib.sha256(dst.read_bytes()).hexdigest())
     return binaries
 
@@ -100,10 +101,8 @@ def check(out, verify, tables_only):
     jobs = {(job.case, mode): job for job, mode in plan()}
     if not tables_only:
         check_samples(out, jobs, verify)
-    assert env["binaries"]["local"]["features"] == {"ygc": ["default", "derive"]}
-    assert env["binaries"]["concurrent"]["features"] == {
-        "ygc": ["concurrent", "default", "derive"], "ygc-shared": [],
-    }
+    for mode, expected in FEATURES.items():
+        assert env["binaries"][mode]["features"] == expected
     missing = {(*k, r) for k in jobs for r in range(1, env["reps"] + 1)}
     groups = {}
     with (out / "direct.csv").open() as f:

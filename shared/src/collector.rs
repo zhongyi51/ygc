@@ -28,10 +28,13 @@ use parking_lot::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::time::{Duration, Instant};
 
-pub(crate) use crate::runtime::publish;
-#[cfg(feature = "tokio")]
-pub use crate::runtime::{collect_async, pace};
-pub use crate::runtime::{collect_young, configure, force_collect, stats, Config, Schedule, Stats};
+/// Automatic passes may expand to a full collection as the heap grows.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum Collection {
+    Auto,
+    Young,
+    Full,
+}
 
 /// Timings are for collector work on the calling or background thread.
 /// A background cycle is not a stop-the-world application pause.
@@ -397,14 +400,14 @@ impl Heap {
             ..Report::default()
         };
         self.merge(old);
-        self.collect(Some(true), 0, 0, &mut report);
+        self.collect(Collection::Full, 0, 0, &mut report);
         report.total = start.elapsed();
         (self.detach(), report)
     }
 
     pub(crate) fn collect(
         &mut self,
-        explicit: Option<bool>,
+        kind: Collection,
         min_growth: usize,
         bytes: usize,
         report: &mut Report,
@@ -412,7 +415,11 @@ impl Heap {
         // Growth means retained old bytes, not one transient allocation
         // burst. A churn limit still rechecks graphs that ceased to be live.
         self.churn = self.churn.saturating_add(bytes);
-        let full = explicit.unwrap_or_else(|| self.due(min_growth));
+        let full = match kind {
+            Collection::Auto => self.due(min_growth),
+            Collection::Young => false,
+            Collection::Full => true,
+        };
         self.bytes += bytes;
         if full {
             self.churn = 0;

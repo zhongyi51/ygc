@@ -23,12 +23,12 @@ fn common_api_works_without_macros() {
     let (a, b) = GcCellRef::map_split(list.borrow(), |v| (&v[0], &v[1]));
     force_collect();
     assert_eq!((**a, **b), (21, 42));
-    assert!(list.try_borrow_mut().is_err());
+    assert_eq!(list.try_borrow_mut().err(), Some(ygc::BorrowMutError));
     drop((a, b));
     {
         let mut target = GcCellRefMut::map(list.borrow_mut(), |v| &mut v[0]);
         *target = Gc::new(99);
-        assert!(list.try_borrow().is_err());
+        assert_eq!(list.try_borrow().err(), Some(ygc::BorrowError));
         force_collect();
         assert_eq!(**target, 99);
     }
@@ -41,6 +41,32 @@ fn common_api_works_without_macros() {
     assert_eq!(*list.take()[0], 99);
     drop(list);
     force_collect();
+}
+
+#[test]
+fn handles_compare_by_value_and_format_without_waiting_for_a_writer() {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    let a: Gc<u32> = 41.into();
+    let b = Gc::new(41u32);
+    assert!(!Gc::ptr_eq(&a, &b));
+    assert_eq!(a, b);
+    assert!(a < Gc::new(42));
+    assert_eq!(a.as_ref(), &41);
+    assert_eq!(format!("{a}"), "41");
+    assert_eq!(format!("{a:p}"), format!("{:p}", Gc::as_ptr(&a)));
+    let mut first = DefaultHasher::new();
+    let mut second = DefaultHasher::new();
+    a.hash(&mut first);
+    b.hash(&mut second);
+    assert_eq!(first.finish(), second.finish());
+
+    let cell = GcCell::new(a);
+    let copy = cell.clone();
+    let mut writer = cell.borrow_mut();
+    *writer = Gc::default();
+    assert_eq!(format!("{cell:?}"), "GcCell(<writing>)");
+    assert_eq!(format!("{copy:?}"), "GcCell(41)");
 }
 
 #[test]

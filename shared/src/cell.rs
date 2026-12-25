@@ -1,29 +1,17 @@
 use crate::collector;
 use crate::trace::{Layout, Trace, Visitor};
-use crate::Gc;
+use crate::{BorrowError, BorrowMutError, Gc};
 use parking_lot::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::{cell::UnsafeCell, fmt, ptr::NonNull};
+use std::{cell::UnsafeCell, ptr::NonNull};
 
 mod guard;
 pub use guard::{GcCellRef, GcCellRefMut};
-pub type BorrowError = WouldBlock;
-pub type BorrowMutError = WouldBlock;
-
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
-pub struct WouldBlock;
-impl fmt::Display for WouldBlock {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("GcCell is already borrowed incompatibly")
-    }
-}
-impl std::error::Error for WouldBlock {}
 
 /// A synchronous `parking_lot::RwLock` for graph edges. A guard is !Send.
 /// Keep critical sections short and release guards before suspending a task.
 /// A panic does not poison the lock.
 /// The collector only tries to read and never waits for a user's guard.
-#[derive(Default)]
 pub struct GcCell<T: ?Sized> {
     gate: RwLock<()>,
     watch: AtomicU64,
@@ -67,8 +55,8 @@ impl<T: ?Sized> GcCell<T> {
     }
 
     #[inline]
-    pub fn try_borrow(&self) -> Result<GcCellRef<'_, T>, WouldBlock> {
-        let guard = self.gate.try_read().ok_or(WouldBlock)?;
+    pub fn try_borrow(&self) -> Result<GcCellRef<'_, T>, BorrowError> {
+        let guard = self.gate.try_read().ok_or(BorrowError)?;
         Ok(self.read_guard(guard))
     }
 
@@ -86,8 +74,8 @@ impl<T: ?Sized> GcCell<T> {
     }
 
     #[inline]
-    pub fn try_borrow_mut(&self) -> Result<GcCellRefMut<'_, T>, WouldBlock> {
-        let guard = self.gate.try_write().ok_or(WouldBlock)?;
+    pub fn try_borrow_mut(&self) -> Result<GcCellRefMut<'_, T>, BorrowMutError> {
+        let guard = self.gate.try_write().ok_or(BorrowMutError)?;
         Ok(self.write_guard(guard))
     }
 
@@ -118,19 +106,6 @@ impl<T> GcCell<T> {
 impl<T> From<T> for GcCell<T> {
     fn from(value: T) -> Self {
         Self::new(value)
-    }
-}
-impl<T: Clone> Clone for GcCell<T> {
-    fn clone(&self) -> Self {
-        Self::new(self.borrow().clone())
-    }
-}
-impl<T: fmt::Debug> fmt::Debug for GcCell<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.try_borrow() {
-            Ok(val) => f.debug_tuple("GcCell").field(&*val).finish(),
-            Err(_) => f.write_str("GcCell(<writing>)"),
-        }
     }
 }
 

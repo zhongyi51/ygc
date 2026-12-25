@@ -2,8 +2,8 @@
 //! The task owns the table. Neither an anchor ID nor an owned pair may
 //! outlive it. This restriction would not work for arbitrary shared graphs.
 use super::work::{Lane, Shared, INITIAL, SEED};
-use ys::OnceLock;
-use ys::{Gc, Trace};
+use api::OnceLock;
+use api::{Gc, Trace};
 
 const PEER: u32 = u32::MAX;
 
@@ -224,13 +224,13 @@ fn identical_walks_and_final_fourth_edges() {
                 assert_eq!(graphs[0].borrow_value(), graphs[1].borrow_value());
                 assert_eq!(graphs[0].borrow_value(), graphs[2].borrow_value());
                 if i % 127 == 0 {
-                    ys::force_collect();
+                    api::force_collect();
                 }
             }
             let [a, b, c] = graphs.map(Graph::finish);
             assert_eq!((a, a), (b, c));
-            ys::force_collect();
-            assert_eq!(ys::stats().live, 0);
+            api::force_collect();
+            assert_eq!(api::stats().live, 0);
         }
     }
 }

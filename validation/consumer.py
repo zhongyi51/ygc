@@ -73,7 +73,6 @@ multi = ["gc/concurrent"]
 
 [dependencies]
 gc = { package = "ygc", path = "../.." }
-other = { package = "ygc-shared", path = "../../shared" }
 """)
     (tmp / "src").mkdir()
     main = tmp / "src/main.rs"
@@ -81,6 +80,13 @@ other = { package = "ygc-shared", path = "../../shared" }
     program, thread_local = [block.split("\n```", 1)[0] for block in blocks[1:3]]
     main.write_text(thread_local)
     require_ok(cargo("run", "--offline", cwd=tmp))
+    # The README also has to build with just one renamed dependency.
+    main.write_text("#![deny(warnings)]\n" + program)
+    for mode in ("", "multi"):
+        require_ok(cargo("run", "--offline", "--features", mode, cwd=tmp))
+
+    with (tmp / "Cargo.toml").open("a") as manifest:
+        manifest.write('other = { package = "ygc-shared", path = "../../shared" }\n')
     for mode in ("", "multi"):
         main.write_text(program + """
 #[derive(other::Trace)]
@@ -94,13 +100,13 @@ const _: () = assert!(gc::CONCURRENT == cfg!(feature = "multi"));
             ("#[derive(gc::Trace)] struct Managed(gc::Gc<u32>);"
              "impl Drop for Managed { fn drop(&mut self) {} }", {"E0119", "E0509"}),
             ("#[derive(gc::Trace)] struct Bad(std::sync::Mutex<gc::Gc<u8>>);", {"E0277"}),
-        ]
-        rejected.extend([
             ("#[derive(gc::Trace)] struct Alias(std::rc::Rc<gc::Gc<u8>>);", {"E0277"}),
             ("#[derive(gc::Trace)] struct Alias(std::cell::RefCell<Option<gc::Gc<u8>>>);", {"E0277"}),
-        ])
+        ]
         if mode:
             rejected.extend([
+                ("fn bad(c: gc::Config) { let _ = c.pace_bytes; }", {"E0609"}),
+                ("fn bad(s: gc::Stats) { let _ = s.paced; }", {"E0609"}),
                 ("fn bad() { gc::Gc::new(gc::Leaf(std::rc::Rc::new(1))); }", {"E0277"}),
                 ("fn bad() { gc::Gc::new(gc::Leaf(std::cell::Cell::new(1))); }", {"E0277"}),
             ])

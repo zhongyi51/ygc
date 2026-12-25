@@ -99,7 +99,7 @@ pub use ygc_shared::__private::Trace;
 #[cfg(feature = "concurrent")]
 pub use ygc_shared::{
     __private, configure, history, stats, BorrowError, BorrowMutError, Config, Gc, GcCell,
-    GcCellRef, GcCellRefMut, Leaf, OnceLock, Report, Schedule, Stats, WouldBlock,
+    GcCellRef, GcCellRefMut, Leaf, OnceLock, Report, Schedule, Stats,
 };
 /// Synchronously collect the current shared cohort. Concurrent writes can
 /// retain garbage until a later pass. Never call from a GC destructor.
@@ -122,30 +122,29 @@ pub use ygc_shared::{budgeted, collect_async, pace};
 pub use ygc_shared_derive::TraceConcurrent as Trace;
 
 #[cfg(not(feature = "concurrent"))]
-mod edges;
+#[path = "../shared/src/common.rs"]
+mod common;
 #[cfg(not(feature = "concurrent"))]
 mod gc;
+#[cfg(not(feature = "concurrent"))]
+mod handles;
 #[cfg(all(feature = "serde", not(feature = "concurrent")))]
+#[path = "../shared/src/serde.rs"]
 mod serde;
 #[cfg(not(feature = "concurrent"))]
 mod trace;
 
 #[cfg(not(feature = "concurrent"))]
-use gc::finalizer_safe;
-#[cfg(all(feature = "local-mark", not(feature = "concurrent")))]
-pub use gc::set_concurrent_marking;
+pub use common::{BorrowError, BorrowMutError, Leaf};
 #[cfg(not(feature = "concurrent"))]
-pub use gc::{collect_step, collect_step_for, collect_young, force_collect};
-#[cfg(all(feature = "unstable-config", not(feature = "concurrent")))]
 pub use gc::{
-    configure, set_incremental, set_nursery_policy, set_slice_target, GcConfig, NurseryPolicy,
+    collect_step, collect_step_for, collect_young, configure, force_collect, stats, GcConfig,
+    GcStats,
 };
-#[cfg(all(feature = "unstable-stats", not(feature = "concurrent")))]
-pub use gc::{metrics, stats, GcMetrics, GcStats};
 #[cfg(not(feature = "concurrent"))]
-use trace::Layout as HandleLayout;
+pub use handles::{Gc, GcCell, GcCellRef, GcCellRefMut};
 #[cfg(not(feature = "concurrent"))]
-pub use trace::{Leaf, Trace};
+pub use trace::Trace;
 #[cfg(all(feature = "derive", not(feature = "concurrent")))]
 pub use ygc_shared_derive::TraceLocal as Trace;
 
@@ -156,6 +155,3 @@ pub mod __private {
     pub use std::marker::Sized;
     pub use std::ops::Drop as RustDrop;
 }
-
-#[cfg(not(feature = "concurrent"))]
-include!("handles.rs");

@@ -1,11 +1,8 @@
 //! Allocation and handle invariants. Only the single Owner can destroy
 //! storage. A handle never destroys the pointee, including during unwinding.
-use crate::collector;
 use crate::pool::{Cache, Recycle};
 use crate::trace::{Trace, Visitor};
 use std::cell::UnsafeCell;
-use std::fmt;
-use std::hash::{Hash, Hasher};
 use std::mem::{self, ManuallyDrop};
 use std::ops::Deref;
 use std::ptr::{self, NonNull};
@@ -186,7 +183,7 @@ unsafe impl<T: Send + Sync> Sync for Gc<T> {}
 impl<T: Trace> Gc<T> {
     #[inline]
     pub fn new(value: T) -> Self {
-        collector::publish(value)
+        crate::runtime::publish(value)
     }
 
     #[inline]
@@ -289,57 +286,5 @@ impl<T> Drop for Gc<T> {
         // cycle. Do not touch it after this instruction.
         let before = unsafe { (*self.0.as_ptr()).head.refs.fetch_sub(1, SeqCst) };
         debug_assert_ne!(before, 0);
-    }
-}
-
-impl<T: Trace> From<T> for Gc<T> {
-    fn from(value: T) -> Self {
-        Self::new(value)
-    }
-}
-impl<T: Trace + Default> Default for Gc<T> {
-    fn default() -> Self {
-        Self::new(T::default())
-    }
-}
-impl<T> AsRef<T> for Gc<T> {
-    fn as_ref(&self) -> &T {
-        self
-    }
-}
-impl<T: fmt::Debug> fmt::Debug for Gc<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        (**self).fmt(f)
-    }
-}
-impl<T: fmt::Display> fmt::Display for Gc<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        (**self).fmt(f)
-    }
-}
-impl<T> fmt::Pointer for Gc<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Pointer::fmt(&Self::as_ptr(self), f)
-    }
-}
-impl<T: PartialEq> PartialEq for Gc<T> {
-    fn eq(&self, other: &Self) -> bool {
-        **self == **other
-    }
-}
-impl<T: Eq> Eq for Gc<T> {}
-impl<T: PartialOrd> PartialOrd for Gc<T> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        (**self).partial_cmp(other)
-    }
-}
-impl<T: Ord> Ord for Gc<T> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        (**self).cmp(other)
-    }
-}
-impl<T: Hash> Hash for Gc<T> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        (**self).hash(state)
     }
 }

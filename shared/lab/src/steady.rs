@@ -1,10 +1,10 @@
 //! Sustained load with one process and no explicit collection between windows.
 //! Same Lane workloads as the timing study, but no retained latency vectors.
 //! See tools/steady.py for independent checksum and allocation validation.
+use api as heap;
 use std::hint::black_box;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::Instant;
-use ys as heap;
 
 #[allow(dead_code)]
 mod work;

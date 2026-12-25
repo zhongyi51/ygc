@@ -101,6 +101,7 @@ extern crate self as ygc_shared;
 
 mod cell;
 mod collector;
+mod common;
 #[cfg(test)]
 mod hooks;
 mod mailbox;
@@ -112,18 +113,17 @@ mod runtime;
 mod serde;
 mod trace;
 
-pub use cell::{BorrowError, BorrowMutError, GcCell, GcCellRef, GcCellRefMut, WouldBlock};
-#[cfg(feature = "tokio")]
-pub use collector::{collect_async, pace};
-pub use collector::{
-    collect_young, configure, force_collect, stats, Config, Report, Schedule, Stats,
-};
+pub use cell::{GcCell, GcCellRef, GcCellRefMut};
+pub use collector::Report;
+pub use common::{BorrowError, BorrowMutError, Leaf};
 pub use once::OnceLock;
 pub use raw::Gc;
 #[cfg(feature = "tokio")]
-pub use runtime::budgeted;
-pub use runtime::history;
-pub use trace::{Leaf, Trace};
+pub use runtime::{budgeted, collect_async, pace};
+pub use runtime::{
+    collect_young, configure, force_collect, history, stats, Config, Schedule, Stats,
+};
+pub use trace::Trace;
 
 #[cfg(feature = "derive")]
 pub use ygc_shared_derive::Trace;

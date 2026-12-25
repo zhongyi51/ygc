@@ -2,7 +2,9 @@
 
 - Select a thread-local heap by default or a process-wide, thread-safe heap with `concurrent`. The `tokio` feature enables the latter and async collection helpers.
 - Use the same structural `Trace` derive for both heaps. Removed `Finalize`, the manual tracing macros and the finalizer phase from the main package. Put Rust destructors on opaque leaves.
-- Retained the 0.1 API under `local/` as package `ygc-local`. Its historical `concurrent` feature runs an auxiliary marker only. The equivalent experiment in 0.2 is `local-mark`.
+- Retired the [0.1 compatibility crate](https://github.com/zhongyi51/ygc/tree/0f20bf1603bd947b7c0cbecd7330c916a6d35a2f/local) and the experimental `local-mark` helper. The two supported heaps share the derive machinery, borrow errors, opaque leaf type and serde implementation.
+- Local configuration and counters are available without `unstable-config` or `unstable-stats`. Use `stats()` for all counters and `configure` for the incremental policy. Automatic nursery promotion is adaptive. Explicit object and time budgets remain available.
+- `Gc<T>` requires sized values. Shared access reports `BorrowError` and `BorrowMutError`. Tokio pacing fields and counters are present only with `tokio`. See the [migration table](README.md#配置和迁移).
 - Added a common API test suite, dual-backend consumer checks and a paired graph, interpreter and Tokio benchmark.
 
 # ygc 0.1.0 (unreleased)

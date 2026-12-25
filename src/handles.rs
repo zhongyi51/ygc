@@ -1,37 +1,24 @@
-use crate::gc::{GcBox, GcBoxHeader, Slot};
-use std::alloc::Layout;
+//! Owner-thread handles and dynamically checked borrows.
+use crate::gc::{self, GcBox, Slot};
+use crate::trace::{Layout, Trace};
+use crate::{BorrowError, BorrowMutError};
+
 use std::cell::{Cell, UnsafeCell};
 use std::cmp::Ordering;
 use std::fmt::{self, Debug, Display};
-use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::mem::{self, ManuallyDrop};
 use std::ops::{Deref, DerefMut};
 use std::ptr::{self, NonNull};
 use std::rc::Rc;
 
-#[cfg(all(ygc_legacy, feature = "nightly"))]
-use std::marker::Unsize;
-#[cfg(all(ygc_legacy, feature = "nightly"))]
-use std::ops::{CoerceUnsized, DispatchFromDyn};
+mod edges;
 
-////////
-// Gc //
-////////
-
-/// A garbage-collected pointer type over an immutable value.
-///
-/// See the [module level documentation](./) for more details.
-pub struct Gc<T: ?Sized + 'static> {
+/// A thread-local handle to a managed value. Use `&T` for temporary access.
+pub struct Gc<T: 'static> {
     ptr_root: Cell<NonNull<GcBox<T>>>,
     marker: PhantomData<Rc<T>>,
 }
-
-#[cfg(all(ygc_legacy, feature = "nightly"))]
-impl<T: ?Sized + Unsize<U>, U: ?Sized> CoerceUnsized<Gc<U>> for Gc<T> {}
-
-#[cfg(all(ygc_legacy, feature = "nightly"))]
-impl<T: ?Sized + Unsize<U>, U: ?Sized> DispatchFromDyn<Gc<U>> for Gc<T> {}
 
 impl<T: Trace> Gc<T> {
     /// Constructs a new `Gc<T>` with the given value.
@@ -51,9 +38,7 @@ impl<T: Trace> Gc<T> {
     pub fn new(value: T) -> Self {
         unsafe { Gc::from_gcbox(GcBox::new(value)) }
     }
-}
 
-impl<T: Trace + ?Sized> Gc<T> {
     /// Constructs a `Gc` that points to a new `GcBox`.
     ///
     /// # Safety
@@ -69,16 +54,20 @@ impl<T: Trace + ?Sized> Gc<T> {
         let owner = unsafe { Slot::of(ptr.as_ptr()) };
         // SAFETY: data just moved from the stack with rooted fields.
         gc::with_owner(Some(owner), || unsafe { ptr.as_ref().value().unroot() });
-        let gc = Gc {
-            ptr_root: Cell::new(ptr),
-            marker: PhantomData,
-        };
-        gc.set_root();
-        gc
+        Self::from_root(ptr)
     }
 }
 
-impl<T: ?Sized> Gc<T> {
+impl<T> Gc<T> {
+    // The caller already owns the root count. The input may be tagged.
+    #[inline]
+    fn from_root(ptr: NonNull<GcBox<T>>) -> Self {
+        Self {
+            ptr_root: Cell::new(ptr.map_addr(|addr| addr | 1)),
+            marker: PhantomData,
+        }
+    }
+
     /// Returns `true` if the two `Gc`s point to the same allocation.
     pub fn ptr_eq(this: &Gc<T>, other: &Gc<T>) -> bool {
         ptr::addr_eq(this.inner_ptr(), other.inner_ptr())
@@ -101,11 +90,8 @@ impl<T: ?Sized> Gc<T> {
         let ptr = this.inner_ptr();
         GcBox::value_ptr(ptr)
     }
-}
 
-// One low tag bit distinguishes external roots from traced heap edges.
-// map_addr preserves provenance and wide pointer metadata.
-impl<T: ?Sized> Gc<T> {
+    // One low tag bit distinguishes roots from heap edges.
     #[inline]
     fn rooted(&self) -> bool {
         self.ptr_root.get().addr().get() & 1 != 0
@@ -113,9 +99,8 @@ impl<T: ?Sized> Gc<T> {
 
     #[inline]
     fn set_root(&self) {
-        let ptr = self.ptr_root.get().as_ptr().map_addr(|a| a | 1);
-        // SAFETY: setting a bit cannot create a null pointer.
-        self.ptr_root.set(unsafe { NonNull::new_unchecked(ptr) });
+        self.ptr_root
+            .set(self.ptr_root.get().map_addr(|addr| addr | 1));
     }
 
     #[inline]
@@ -127,31 +112,17 @@ impl<T: ?Sized> Gc<T> {
 
     #[inline]
     fn slot(&self) -> Slot {
-        // SAFETY: protected by a root, a traceable path, or the all-live
-        // finalization phase. inner_ptr rejects dead edges in destructors.
+        // SAFETY: a root or a traced path keeps this allocation live.
         unsafe { Slot::of(self.inner_ptr()) }
     }
 
     #[inline]
     fn inner_ptr(&self) -> *mut GcBox<T> {
-        // If we are currently in the dropping phase of garbage collection,
-        // it would be undefined behavior to dereference an unrooted Gc.
-        // By opting into `Trace` you agree to not dereference this pointer
-        // within your drop method, meaning that it should be safe.
-        //
-        // This assert exists just in case.
-        assert!(finalizer_safe() || self.rooted());
-
+        // A dead payload may contain edges to already freed slots.
+        assert!(!gc::dropping() || self.rooted());
         self.ptr_root.get().as_ptr().map_addr(|a| a & !1)
     }
 
-    #[inline]
-    fn inner(&self) -> &GcBox<T> {
-        unsafe { &*self.inner_ptr() }
-    }
-}
-
-impl<T: ?Sized> Gc<T> {
     /// Consumes the `Gc`, returning the wrapped pointer.
     ///
     /// To avoid a memory leak, the pointer must be converted back into a `Gc`
@@ -207,47 +178,15 @@ impl<T: ?Sized> Gc<T> {
     /// Supply the unmodified result of `Gc::into_raw`, on the original
     /// thread, exactly once for each root transferred to a raw pointer.
     pub unsafe fn from_raw(ptr: *const T) -> Self {
-        // Find the offset of T in GcBox<T>. Note that Layout::extend
-        // relies on GcBox being repr(C).
-        let (_, offset) = Layout::new::<GcBoxHeader>()
-            .extend(Layout::for_value::<T>(unsafe { &*ptr }))
-            .unwrap();
-
-        // Reverse the offset to find the original GcBox.
-        let fake_ptr = ptr as *mut GcBox<T>;
-        // SAFETY: the original `into_raw` pointer retains provenance
-        // for the allocation prefix as well as the payload.
-        let rc_ptr = unsafe { fake_ptr.byte_sub(offset) };
-
-        let gc = Gc {
-            ptr_root: Cell::new(unsafe { NonNull::new_unchecked(rc_ptr) }),
-            marker: PhantomData,
-        };
-        gc.set_root();
-        gc
+        // SAFETY: the pointer came from into_raw and still owns one root.
+        Self::from_root(unsafe { GcBox::from_value_ptr(ptr) })
     }
 }
-
-#[cfg(ygc_legacy)]
-impl<T: ?Sized> Finalize for Gc<T> {}
 
 // SAFETY: the concrete type and its trace vtable were checked at allocation.
 // Following a handle needs only its slot. Requiring T: Trace again here would
 // make generic recursive data structures ill-formed.
-unsafe impl<T: ?Sized> HandleLayout for Gc<T> {
-    // A handle does not own the target's finalizer. The target is a
-    // different managed allocation with its own page metadata.
-    #[cfg(ygc_legacy)]
-    #[inline]
-    fn __ygc_skip_finalize(&self) -> bool {
-        true
-    }
-    #[cfg(ygc_legacy)]
-    #[inline]
-    fn __ygc_skip_element() -> bool {
-        true
-    }
-
+unsafe impl<T> Layout for Gc<T> {
     #[inline]
     unsafe fn trace(&self) {
         gc::mark(self.slot());
@@ -260,7 +199,7 @@ unsafe impl<T: ?Sized> HandleLayout for Gc<T> {
         // SAFETY: this is an untagged, protected edge. The enclosing
         // mutation already rejected unrooted writes during sweep, before
         // entering the traversal. No callback may run inside Trace::root.
-        debug_assert!(finalizer_safe());
+        debug_assert!(!gc::dropping());
         let slot = unsafe { Slot::of(self.ptr_root.get().as_ptr()) };
         slot.add_root(true);
         self.set_root();
@@ -275,37 +214,27 @@ unsafe impl<T: ?Sized> HandleLayout for Gc<T> {
 
         self.clear_root();
     }
-
-    #[cfg(ygc_legacy)]
-    #[inline]
-    fn finalize_glue(&self) {
-        Finalize::finalize(self);
-    }
 }
 
-impl<T: ?Sized> Clone for Gc<T> {
+impl<T> Clone for Gc<T> {
     #[inline]
     fn clone(&self) -> Self {
         self.slot().add_root(false);
-        let gc = Gc {
-            ptr_root: Cell::new(self.ptr_root.get()),
-            marker: PhantomData,
-        };
-        gc.set_root();
-        gc
+        Self::from_root(self.ptr_root.get())
     }
 }
 
-impl<T: ?Sized> Deref for Gc<T> {
+impl<T> Deref for Gc<T> {
     type Target = T;
 
     #[inline]
     fn deref(&self) -> &T {
-        self.inner().value()
+        // SAFETY: self is live and its borrow prevents the last root from moving.
+        unsafe { &*Self::as_ptr(self) }
     }
 }
 
-impl<T: ?Sized> Drop for Gc<T> {
+impl<T> Drop for Gc<T> {
     #[inline]
     fn drop(&mut self) {
         // If this pointer was a root, we should unroot it.
@@ -315,122 +244,21 @@ impl<T: ?Sized> Drop for Gc<T> {
     }
 }
 
-impl<T: Trace + Default> Default for Gc<T> {
-    #[inline]
-    fn default() -> Self {
-        Self::new(Default::default())
-    }
-}
-
-impl<T: ?Sized + PartialEq> PartialEq for Gc<T> {
-    #[inline(always)]
-    fn eq(&self, other: &Self) -> bool {
-        **self == **other
-    }
-}
-
-impl<T: ?Sized + Eq> Eq for Gc<T> {}
-
-impl<T: ?Sized + PartialOrd> PartialOrd for Gc<T> {
-    #[inline(always)]
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        (**self).partial_cmp(&**other)
-    }
-
-    #[inline(always)]
-    fn lt(&self, other: &Self) -> bool {
-        **self < **other
-    }
-
-    #[inline(always)]
-    fn le(&self, other: &Self) -> bool {
-        **self <= **other
-    }
-
-    #[inline(always)]
-    fn gt(&self, other: &Self) -> bool {
-        **self > **other
-    }
-
-    #[inline(always)]
-    fn ge(&self, other: &Self) -> bool {
-        **self >= **other
-    }
-}
-
-impl<T: ?Sized + Ord> Ord for Gc<T> {
-    #[inline]
-    fn cmp(&self, other: &Self) -> Ordering {
-        (**self).cmp(&**other)
-    }
-}
-
-impl<T: ?Sized + Hash> Hash for Gc<T> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        (**self).hash(state);
-    }
-}
-
-impl<T: ?Sized + Display> Display for Gc<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Display::fmt(&**self, f)
-    }
-}
-
-impl<T: ?Sized + Debug> Debug for Gc<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Debug::fmt(&**self, f)
-    }
-}
-
-impl<T: ?Sized> fmt::Pointer for Gc<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Pointer::fmt(&self.inner(), f)
-    }
-}
-
-impl<T: Trace> From<T> for Gc<T> {
-    fn from(t: T) -> Self {
-        Self::new(t)
-    }
-}
-
-impl<
-        #[cfg(not(all(ygc_legacy, feature = "nightly")))] T: Trace,
-        #[cfg(all(ygc_legacy, feature = "nightly"))] T: Trace + Unsize<dyn Trace> + ?Sized,
-    > From<Box<T>> for Gc<T>
-{
-    /// Moves a boxed value into a new garbage-collected
-    /// allocation. If the `nightly` crate feature is enabled, the
-    /// value may be an unsized trait object.
+impl<T: Trace> From<Box<T>> for Gc<T> {
+    /// Move the boxed value into a managed allocation.
     fn from(v: Box<T>) -> Gc<T> {
         unsafe { Gc::from_gcbox(GcBox::from_box(v)) }
     }
 }
 
-impl<T: ?Sized> std::borrow::Borrow<T> for Gc<T> {
+impl<T> std::borrow::Borrow<T> for Gc<T> {
     fn borrow(&self) -> &T {
         self
     }
 }
 
-impl<T: ?Sized> std::convert::AsRef<T> for Gc<T> {
-    fn as_ref(&self) -> &T {
-        self
-    }
-}
-
-////////////
-// GcCell //
-////////////
-
-/// The `BorrowFlag` used by GC is split into 2 parts. the upper 63 or 31 bits
-/// (depending on the architecture) are used to store the number of borrowed
-/// references to the type. The low bit is used to record the rootedness of the
-/// type.
-///
-/// This means that `GcCell` can have, at maximum, half as many outstanding
-/// borrows as `RefCell` before panicking. I don't think that will be a problem.
+// The low bit records rootedness. The remaining bits count readers,
+// except for the all-ones sentinel reserved for an exclusive writer.
 #[derive(Copy, Clone)]
 struct BorrowFlag(usize);
 
@@ -445,9 +273,6 @@ const ROOT: usize = 1;
 const WRITING: usize = !1;
 const UNUSED: usize = 0;
 
-/// The base borrowflag init is rooted, and has no outstanding borrows.
-const BORROWFLAG_INIT: BorrowFlag = BorrowFlag(1);
-
 impl BorrowFlag {
     fn borrowed(self) -> BorrowState {
         match self.0 & !ROOT {
@@ -459,6 +284,10 @@ impl BorrowFlag {
 
     fn rooted(self) -> bool {
         self.0 & ROOT != 0
+    }
+
+    fn can_write(self) -> bool {
+        self.borrowed() == BorrowState::Unused && (self.rooted() || !gc::dropping())
     }
 
     fn set_writing(self) -> Self {
@@ -473,11 +302,7 @@ impl BorrowFlag {
 
     fn add_reading(self) -> Self {
         assert!(self.borrowed() != BorrowState::Writing);
-        // Add 1 to the integer starting at the second binary digit. As our
-        // borrowstate is not writing, we know that overflow cannot happen, so
-        // this is equivalent to the following, more complicated, expression:
-        //
-        // BorrowFlag((self.0 & ROOT) | (((self.0 >> 1) + 1) << 1))
+        // The writer sentinel is reserved, so this cannot overflow.
         let next = BorrowFlag(self.0 + 0b10);
         assert!(
             next.borrowed() == BorrowState::Reading,
@@ -488,12 +313,6 @@ impl BorrowFlag {
 
     fn sub_reading(self) -> Self {
         assert!(self.borrowed() == BorrowState::Reading);
-        // Subtract 1 from the integer starting at the second binary digit. As
-        // our borrowstate is not writing or unused, we know that overflow or
-        // underflow cannot happen, so this is equivalent to the following, more
-        // complicated, expression:
-        //
-        // BorrowFlag((self.0 & ROOT) | (((self.0 >> 1) - 1) << 1))
         BorrowFlag(self.0 - 0b10)
     }
 
@@ -521,7 +340,7 @@ impl<T> GcCell<T> {
     pub const fn new(value: T) -> Self {
         GcCell {
             owner: Cell::new(None),
-            flags: Cell::new(BORROWFLAG_INIT),
+            flags: Cell::new(BorrowFlag(ROOT)),
             cell: UnsafeCell::new(value),
         }
     }
@@ -633,10 +452,6 @@ impl<T: ?Sized> GcCell<T> {
         }
         self.flags.set(self.flags.get().add_reading());
 
-        // This will fail if the borrow count overflows, which shouldn't happen,
-        // but let's be safe
-        assert!(self.flags.get().borrowed() == BorrowState::Reading);
-
         unsafe {
             Ok(GcCellRef {
                 flags: &self.flags,
@@ -669,19 +484,15 @@ impl<T: Trace + ?Sized> GcCell<T> {
     /// assert!(c.try_borrow_mut().is_ok());
     /// ```
     pub fn try_borrow_mut(&self) -> Result<GcCellRefMut<'_, T>, BorrowMutError> {
-        if self.flags.get().borrowed() != BorrowState::Unused
-            || (!self.flags.get().rooted() && !finalizer_safe())
-        {
+        let flags = self.flags.get();
+        if !flags.can_write() {
             return Err(BorrowMutError);
         }
-        #[cfg(feature = "local-mark")]
-        gc::changed(self.owner.get());
-        self.flags.set(self.flags.get().set_writing());
+        self.flags.set(flags.set_writing());
 
         unsafe {
-            // Force the val_ref's contents to be rooted for the duration of the
-            // mutable borrow
-            if !self.flags.get().rooted() {
+            // A mutable borrow roots the contents until the last projection drops.
+            if !flags.rooted() {
                 (*self.cell.get()).root();
             }
 
@@ -694,44 +505,14 @@ impl<T: Trace + ?Sized> GcCell<T> {
     }
 }
 
-/// An error returned by [`GcCell::try_borrow`](struct.GcCell.html#method.try_borrow).
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Default, Hash)]
-pub struct BorrowError;
-
-impl std::fmt::Display for BorrowError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        Display::fmt("GcCell<T> already mutably borrowed", f)
-    }
-}
-
-/// An error returned by [`GcCell::try_borrow_mut`](struct.GcCell.html#method.try_borrow_mut).
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Default, Hash)]
-pub struct BorrowMutError;
-
-impl std::fmt::Display for BorrowMutError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        Display::fmt("GcCell<T> already borrowed", f)
-    }
-}
-
-#[cfg(ygc_legacy)]
-impl<T: ?Sized> Finalize for GcCell<T> {}
-
-unsafe impl<T: Trace + ?Sized> HandleLayout for GcCell<T> {
-    #[cfg(ygc_legacy)]
-    #[inline]
-    fn __ygc_skip_finalize(&self) -> bool {
-        // Never inspect the contents of a cell with a forgotten writer.
-        // The answer for T must hold for *every* future value in the cell.
-        self.try_borrow().is_ok_and(|v| T::__ygc_skip_finalize(&*v))
-    }
-
+// SAFETY: a writer roots every field until its guard drops. Other
+// traversals visit the entire payload while no writer may access it.
+unsafe impl<T: Trace + ?Sized> Layout for GcCell<T> {
     #[inline]
     unsafe fn trace(&self) {
-        match self.flags.get().borrowed() {
-            BorrowState::Writing => (),
-            // SAFETY: a writing guard would have taken the other branch.
-            _ => unsafe { (*self.cell.get()).trace() },
+        if self.flags.get().borrowed() != BorrowState::Writing {
+            // SAFETY: no writer holds a mutable reference to these fields.
+            unsafe { (*self.cell.get()).trace() }
         }
     }
 
@@ -741,10 +522,9 @@ unsafe impl<T: Trace + ?Sized> HandleLayout for GcCell<T> {
         self.owner.set(None);
         self.flags.set(self.flags.get().set_rooted(true));
 
-        match self.flags.get().borrowed() {
-            BorrowState::Writing => (),
-            // SAFETY: a writing guard would have taken the other branch.
-            _ => unsafe { (*self.cell.get()).root() },
+        if self.flags.get().borrowed() != BorrowState::Writing {
+            // SAFETY: no writer holds a mutable reference to these fields.
+            unsafe { (*self.cell.get()).root() }
         }
     }
 
@@ -754,21 +534,9 @@ unsafe impl<T: Trace + ?Sized> HandleLayout for GcCell<T> {
         self.owner.set(gc::owner());
         self.flags.set(self.flags.get().set_rooted(false));
 
-        match self.flags.get().borrowed() {
-            BorrowState::Writing => (),
-            // SAFETY: a writing guard would have taken the other branch.
-            _ => unsafe { (*self.cell.get()).unroot() },
-        }
-    }
-
-    #[cfg(ygc_legacy)]
-    #[inline]
-    fn finalize_glue(&self) {
-        Finalize::finalize(self);
-        // A finalizer can follow a cycle back to this very cell.
-        // Retain an actual shared guard, so it cannot invalidate &T.
-        if let Ok(value) = self.try_borrow() {
-            value.finalize_glue();
+        if self.flags.get().borrowed() != BorrowState::Writing {
+            // SAFETY: no writer holds a mutable reference to these fields.
+            unsafe { (*self.cell.get()).unroot() }
         }
     }
 }
@@ -933,7 +701,6 @@ impl<'a, T: ?Sized> Deref for GcCellRef<'a, T> {
 
 impl<'a, T: ?Sized> Drop for GcCellRef<'a, T> {
     fn drop(&mut self) {
-        debug_assert!(self.flags.get().borrowed() == BorrowState::Reading);
         self.flags.set(self.flags.get().sub_reading());
     }
 }
@@ -1071,9 +838,6 @@ impl<'a, T: Trace + ?Sized, U: ?Sized> Drop for GcCellRefMut<'a, T, U> {
         // During the lifetime of the GcCellRefMut, the GcCell's contents are rooted.
         if !self.gc_cell.flags.get().rooted() {
             let parent = self.gc_cell.owner.get();
-            // A snapshot may have observed this cell as already writing.
-            #[cfg(feature = "local-mark")]
-            gc::changed(parent);
             gc::remember(parent);
             // SAFETY: the projected reference has expired and this guard
             // still holds the exclusive dynamic borrow of the entire cell.
@@ -1100,20 +864,6 @@ impl<'a, T: Trace + ?Sized, U: Display + ?Sized> Display for GcCellRefMut<'a, T,
 // SAFETY: moving out of the GC first clears owner via Trace::root.
 // A standalone cell contains no accessible thread-local back pointer.
 unsafe impl<T: ?Sized + Send> Send for GcCell<T> {}
-
-impl<T: Clone> Clone for GcCell<T> {
-    #[inline]
-    fn clone(&self) -> Self {
-        Self::new(self.borrow().clone())
-    }
-}
-
-impl<T: Default> Default for GcCell<T> {
-    #[inline]
-    fn default() -> Self {
-        Self::new(Default::default())
-    }
-}
 
 impl<T: ?Sized + PartialEq> PartialEq for GcCell<T> {
     #[inline(always)]
@@ -1155,20 +905,5 @@ impl<T: ?Sized + Ord> Ord for GcCell<T> {
     #[inline]
     fn cmp(&self, other: &GcCell<T>) -> Ordering {
         (*self.borrow()).cmp(&*other.borrow())
-    }
-}
-
-impl<T: ?Sized + Debug> Debug for GcCell<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.flags.get().borrowed() {
-            BorrowState::Unused | BorrowState::Reading => f
-                .debug_struct("GcCell")
-                .field("value", &self.borrow())
-                .finish(),
-            BorrowState::Writing => f
-                .debug_struct("GcCell")
-                .field("value", &"<borrowed>")
-                .finish(),
-        }
     }
 }

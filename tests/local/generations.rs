@@ -1,14 +1,15 @@
 use std::cell::Cell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use ygc::{collect_young, force_collect, Finalize, Gc, GcCell, GcCellRefMut, Trace};
+use ygc::{collect_young, force_collect, Gc, GcCell, GcCellRefMut, Trace};
 
 thread_local!(static DROPPED: Cell<usize> = const { Cell::new(0) });
 
 #[derive(Trace)]
+#[trace(leaf)]
 struct Item(usize);
 
-impl Finalize for Item {
-    fn finalize(&self) {
+impl Drop for Item {
+    fn drop(&mut self) {
         DROPPED.set(DROPPED.get() + 1);
     }
 }
@@ -149,14 +150,13 @@ fn one_word_handles_and_thin_roots_crossing_multiple_pages() {
     drop(values);
     force_collect();
     assert_eq!(DROPPED.get(), 290);
-    #[cfg(feature = "unstable-stats")]
-    assert_eq!(ygc::metrics().reserved_bytes, 0);
+    assert_eq!(ygc::stats().reserved_bytes, 0);
 }
 
 #[test]
 fn page_alignment_zst_and_oversize() {
     #[repr(align(4096))]
-    #[derive(Trace, Finalize)]
+    #[derive(Trace)]
     struct Aligned(u8);
 
     let a = Gc::new(Aligned(3));
@@ -175,7 +175,7 @@ fn page_alignment_zst_and_oversize() {
 
 #[test]
 fn deep_chain_uses_bounded_machine_stack() {
-    #[derive(Trace, Finalize)]
+    #[derive(Trace)]
     struct Link(Option<Gc<Link>>);
     let run = || {
         let length = if cfg!(miri) { 128 } else { 200_000 };
@@ -202,24 +202,22 @@ fn deep_chain_uses_bounded_machine_stack() {
         .unwrap();
 }
 
-#[cfg(feature = "unstable-stats")]
 #[test]
 fn minor_only_traces_dirty_sources_once() {
     let roots: Vec<_> = (0..80).map(|_| Gc::new(GcCell::new(Vec::new()))).collect();
     force_collect();
-    let before = ygc::metrics();
+    let before = ygc::stats();
     for i in 0..12 {
         roots[31].push(Gc::new(Item(i)));
     }
     collect_young();
-    let after = ygc::metrics();
+    let after = ygc::stats();
     assert_eq!(after.remembered_objects - before.remembered_objects, 1);
     assert_eq!(after.traced_objects - before.traced_objects, 13);
     collect_young();
-    assert_eq!(ygc::metrics().traced_objects, after.traced_objects);
+    assert_eq!(ygc::stats().traced_objects, after.traced_objects);
 }
 
-#[cfg(all(feature = "unstable-config", feature = "unstable-stats"))]
 #[test]
 fn automatic_minor_major_and_independent_threads() {
     std::thread::spawn(|| {
@@ -228,7 +226,7 @@ fn automatic_minor_major_and_independent_threads() {
         for i in 1..100 {
             drop(Gc::new(Item(i)));
         }
-        let m = ygc::metrics();
+        let m = ygc::stats();
         assert!(m.major_collections > 0 && m.minor_collections > 0);
         assert_eq!(survivor.0, 0);
         force_collect();
@@ -237,7 +235,7 @@ fn automatic_minor_major_and_independent_threads() {
     .join()
     .unwrap();
     assert_eq!(DROPPED.get(), 0);
-    assert_eq!(ygc::metrics().live_objects, 0);
+    assert_eq!(ygc::stats().live_objects, 0);
 }
 
 #[test]
@@ -259,7 +257,7 @@ fn cached_temporary_roots_are_exact_when_the_collector_observes_them() {
 
 #[test]
 fn cached_edge_cannot_keep_a_dead_cycle_alive() {
-    #[derive(Trace, Finalize)]
+    #[derive(Trace)]
     struct Ring(GcCell<Vec<Gc<Ring>>>, Item);
     let a = Gc::new(Ring(GcCell::new(Vec::new()), Item(1)));
     let b = Gc::new(Ring(GcCell::new(vec![a.clone()]), Item(2)));
@@ -294,8 +292,7 @@ fn dedicated_pages_can_be_removed_in_any_order() {
     assert_eq!(pool[1][111], 4);
     drop((keep, pool));
     force_collect();
-    #[cfg(feature = "unstable-stats")]
-    assert_eq!(ygc::metrics().reserved_bytes, 0);
+    assert_eq!(ygc::stats().reserved_bytes, 0);
 }
 
 #[test]
@@ -340,16 +337,17 @@ fn borrowed_edges_in_vectors_arrays_and_optional_cells() {
 #[test]
 fn thread_exit_collects_an_unreachable_cycle_during_a_snapshot() {
     use std::sync::atomic::{AtomicUsize, Ordering};
-    static FINALIZED: AtomicUsize = AtomicUsize::new(0);
+    static DEAD_IDS: AtomicUsize = AtomicUsize::new(0);
     #[derive(Trace)]
-    struct Local(GcCell<Option<Gc<Local>>>);
-    impl Finalize for Local {
-        fn finalize(&self) {
-            FINALIZED.fetch_add(1, Ordering::Relaxed);
+    struct Local(GcCell<Option<Gc<Local>>>, ygc::Leaf<Count>);
+    struct Count;
+    impl Drop for Count {
+        fn drop(&mut self) {
+            DEAD_IDS.fetch_add(1, Ordering::Relaxed);
         }
     }
     std::thread::spawn(|| {
-        let node = Gc::new(Local(GcCell::new(None)));
+        let node = Gc::new(Local(GcCell::new(None), ygc::Leaf(Count)));
         node.0.set_edge(Some(&node));
         let other = Gc::new(17u32);
         assert!(!ygc::collect_step(1));
@@ -357,28 +355,27 @@ fn thread_exit_collects_an_unreachable_cycle_during_a_snapshot() {
     })
     .join()
     .unwrap();
-    assert_eq!(FINALIZED.load(Ordering::Relaxed), 1);
+    assert_eq!(DEAD_IDS.load(Ordering::Relaxed), 1);
 }
 
 #[test]
-#[cfg(feature = "unstable-stats")]
 fn old_targets_do_not_dirty_single_edge_updates() {
     let sink = Gc::new(GcCell::new(Vec::new()));
     let left = Gc::new(Item(1));
     let right = Gc::new(Item(2));
     force_collect();
-    let before = ygc::metrics();
+    let before = ygc::stats();
     sink.push(left.clone());
     sink.push_ref(&right);
     sink.set_edge(0, &right);
     drop(sink.replace_at(1, left.clone()));
     collect_young();
-    assert_eq!(ygc::metrics().remembered_objects, before.remembered_objects);
+    assert_eq!(ygc::stats().remembered_objects, before.remembered_objects);
     sink.set_edge(0, &Gc::new(Item(3)));
     sink.push(Gc::new(Item(4)));
     collect_young();
     assert_eq!(
-        ygc::metrics().remembered_objects,
+        ygc::stats().remembered_objects,
         before.remembered_objects + 1
     );
     assert_eq!(sink.borrow()[0].0 + sink.borrow()[2].0, 7);

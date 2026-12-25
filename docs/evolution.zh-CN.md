@@ -1,5 +1,7 @@
 # ygc 的分批清扫、晋升策略和后台标记
 
+> 本页描述 0.1 的实验版本，包括已移除的辅助标记和手动晋升策略。可在[旧脚本](https://github.com/zhongyi51/ygc/tree/0f20bf1603bd947b7c0cbecd7330c916a6d35a2f/benchmarks)中查看实验实现，当前线程本地算法见[设计说明](design.md)。
+
 [离线对照图](evolution.html) · [设计与安全边界](design.md) · [复现实验](../benchmarks/README.md) · [原始测量](../benchmarks/results/evolution/) · [验证记录](validation.md)
 
 **一般程序建议使用默认构建。** 本轮保持 `Gc<T>`、`GcCell<T>` 和派生接口，外部句柄自动保活。大图的老代标记和死亡对象的 Rust 析构分片执行。后台标记是独立的实验特性，默认关闭。只有快照中的整数图可以交给另一线程。堆内对象的读写、用户代码和清扫由原线程完成。

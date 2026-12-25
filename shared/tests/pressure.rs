@@ -42,7 +42,7 @@ async fn pressure_wakes_fifo_without_delaying_full_requests() {
     configure(Config {
         schedule: Schedule::Background,
         batch_objects: 32,
-        nursery_bytes: 1 << 24,
+        nursery_bytes: 1 << 18,
         pace_bytes: 1024,
         pace_wake_limit: 4,
         ..Config::default()
@@ -137,4 +137,26 @@ async fn pressure_wakes_fifo_without_delaying_full_requests() {
     let s = stats();
     assert_eq!(s.allocated, s.reclaimed);
     assert_eq!((s.live, s.drop_panics, s.paced), (0, 0, 145));
+
+    // A progress waiter may be drained by a full pass which has already
+    // taken its snapshot. A later threshold crossing must still schedule
+    // new work, even if that waiter is cancelled and no more tasks run.
+    let (entered, resume) = pause_next();
+    let mut full = Box::pin(collect_async());
+    assert!(full.as_mut().poll(&mut cx).is_pending());
+    entered.recv_timeout(TIMEOUT).unwrap();
+    drop(Gc::new([0u8; 1024]));
+    let mut progress = Box::pin(pace());
+    assert!(progress.as_mut().poll(&mut cx).is_pending());
+    drop(progress);
+    let (next, finish) = pause_next();
+    for _ in 0..16 {
+        drop(Gc::new([0u8; 16384]));
+    }
+    resume.send(()).unwrap();
+    assert_eq!(full.await.reclaimed, 1);
+    next.recv_timeout(TIMEOUT).expect("automatic request lost");
+    finish.send(()).unwrap();
+    collect_async().await;
+    assert_eq!(stats().live, 0);
 }

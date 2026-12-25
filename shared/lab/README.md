@@ -1,6 +1,6 @@
 # 如何复现共享堆实验
 
-本目录是隔离的基准工作区。所有命令从 `shared/` 运行。保留整个源码目录，两个旧 Rust 基线和跨语言的参照程序在父目录下。程序只做本地计算，异步等待由 Tokio 计时器模拟。
+本目录是隔离的基准工作区。所有命令从 `shared/` 运行。基准使用仓库根目录的主包、上游 gc 依赖和 `benchmarks/` 中的跨语言程序。程序只做本地计算，异步等待由 Tokio 计时器模拟。
 
 ## 锁和调度
 
@@ -61,7 +61,7 @@ python3 tools/report.py results tmp/rebuilt/performance.html
 | `scale` | 1、2、3、4 个 Tokio 工作线程，另有一个 GC 线程 | 36 × 11 |
 | `pressure` | 512 KiB、2 MiB、4 MiB、8 MiB 的异步积压软阈值，加无背压及手动背压对照 | 28 × 11 |
 
-`gc` 是 crates.io 的 gc 0.5.1，`tls` 在原实验中是 [0.1 线程本地兼容包](../../local/README.md)。增加 `facade` 后，`local,facade` 和 `shared,facade` 通过统一的 [ygc 0.2](../../README.md) 入口运行相同负载，见[双后端对照](../../docs/features.zh-CN.md)。两者同一堆只能在一个线程使用。`local` 在 Tokio 当前线程运行时里使用 LocalSet，`shards` 每个线程各有一个 LocalSet 和一个堆。`multi` 使用多线程运行时，默认 3 个工作线程。所有实验组保持 CPU 集合中的工作线程、驱动线程和 GC 线程共享资源。
+`upstream` 编译 crates.io 的 gc 0.5.1，`local` 和 `shared` 分别通过 [ygc](../../README.md) 编译本地堆和开启 Tokio 的共享堆。单独切换 `concurrent` 的同步基准见[双后端对照](../../docs/features.zh-CN.md)。旧表中的 `tls` 来自 [0.1 兼容包](https://github.com/zhongyi51/ygc/tree/0f20bf1603bd947b7c0cbecd7330c916a6d35a2f/local)，旧的 `facade` 构建选项也仅在该提交中可用。线程本地堆只能在所属线程使用。`local` 在 Tokio 当前线程运行时里使用 LocalSet，`shards` 每个线程各有一个 LocalSet 和一个堆。`multi` 使用多线程运行时，默认 3 个工作线程。所有实验组保持 CPU 集合中的工作线程、驱动线程和 GC 线程共享资源。
 
 | 参数 | 新版调度 |
 | --- | --- |

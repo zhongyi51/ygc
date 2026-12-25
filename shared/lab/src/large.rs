@@ -1,10 +1,10 @@
 //! Same hot graph as the main benchmark, with a much larger pre-tenured
 //! live set. Keep setup, request time and final disposal separate.
+use api as heap;
 use std::hint::black_box;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::{watch, Barrier};
-use ys as heap;
 
 #[path = "large/indexed.rs"]
 mod indexed;
@@ -103,7 +103,8 @@ async fn main() {
         }));
     }
     ready.wait().await;
-    let setup = force_collect();
+    // Await the exact setup report even if an automatic pass races us.
+    let setup = heap::collect_async().await;
     assert_eq!(setup.retained, managed_anchors as usize);
     assert_eq!(setup.edges, managed_anchors as usize * 4);
     let pre = stats();

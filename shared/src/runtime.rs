@@ -1,7 +1,7 @@
 //! Publication and scheduling. Fast allocation publishes an initialized prefix.
 //! One serialized marker per cohort, no rendezvous of mutators and no scan
 //! of native stacks, thread locals, async frames or runtime queues.
-use crate::collector::{Generation, Heap, Report, Slicing};
+use crate::collector::{Collection, Generation, Heap, Report, Slicing};
 use crate::pool;
 mod publish;
 use crate::{mailbox, OnceLock};
@@ -13,6 +13,9 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::thread;
 use std::time::{Duration, Instant};
+
+#[cfg(feature = "tokio")]
+use tokio::sync::oneshot;
 
 const SHARDS: usize = 16;
 
@@ -47,10 +50,12 @@ pub struct Config {
     /// Minimum heap growth before scheduling an automatic full scan.
     pub min_old_growth: usize,
     /// Pending allocation bytes above which async pacing waits for a cycle.
+    #[cfg(feature = "tokio")]
     pub pace_bytes: usize,
     /// Number of paced tasks to notify together under sustained pressure.
     /// A small queue or low debt still releases everyone. Use usize::MAX
     /// to broadcast every completion. This never limits full requests.
+    #[cfg(feature = "tokio")]
     pub pace_wake_limit: usize,
     /// Number of recent reports to retain. Zero disables the ring.
     pub history: usize,
@@ -64,7 +69,9 @@ impl Default for Config {
             batch_objects: 8192,
             old_slice_objects: 8192,
             min_old_growth: 4 * 1024 * 1024,
+            #[cfg(feature = "tokio")]
             pace_bytes: 4 * 1024 * 1024,
+            #[cfg(feature = "tokio")]
             pace_wake_limit: 16,
             history: 0,
         }
@@ -98,6 +105,7 @@ pub struct Stats {
     pub pending_bytes: usize,
     pub pool_reserved_bytes: usize,
     pub pages_created: usize,
+    #[cfg(feature = "tokio")]
     pub paced: usize,
     pub max_drain_bytes: usize,
     pub total: Duration,
@@ -124,38 +132,23 @@ struct State {
 }
 
 #[derive(Default)]
-struct Batch {
-    pending: bool,
-    full: bool,
+struct Requests {
+    automatic: bool,
     #[cfg(feature = "tokio")]
-    waiters: Vec<tokio::sync::oneshot::Sender<Report>>,
+    full: Vec<oneshot::Sender<Report>>,
     #[cfg(feature = "tokio")]
-    progress: VecDeque<tokio::sync::oneshot::Sender<Report>>,
+    progress: VecDeque<oneshot::Sender<()>>,
+    #[cfg(feature = "tokio")]
+    paced: usize,
 }
 
-impl Batch {
-    fn has_progress(&self) -> bool {
+impl Requests {
+    fn ready(&self) -> bool {
         #[cfg(feature = "tokio")]
-        {
-            !self.progress.is_empty()
+        if !self.full.is_empty() || !self.progress.is_empty() {
+            return true;
         }
-        #[cfg(not(feature = "tokio"))]
-        {
-            false
-        }
-    }
-
-    // Full requests arriving after this point require another snapshot.
-    // Progress waiters only need a completion and stay in one FIFO.
-    fn start(&mut self) -> Self {
-        #[cfg(feature = "tokio")]
-        let progress = std::mem::take(&mut self.progress);
-        let current = std::mem::take(self);
-        #[cfg(feature = "tokio")]
-        {
-            self.progress = progress;
-        }
-        current
+        self.automatic
     }
 }
 
@@ -164,7 +157,7 @@ struct Runtime {
     shards: [Shard; SHARDS + 1],
     heap: Mutex<State>,
     metrics: Mutex<Metrics>,
-    batch: Mutex<Batch>,
+    requests: Mutex<Requests>,
     worker: Once,
     wake: Condvar,
     in_flight: AtomicUsize,
@@ -172,12 +165,10 @@ struct Runtime {
 
 static GLOBAL: OnceLock<Runtime> = OnceLock::new();
 
-static PACED: AtomicUsize = AtomicUsize::new(0);
 thread_local! {
-
-    #[cfg(feature="tokio")]
-    static ACTIVITY:Cell<u64>=const{Cell::new(0)};
-    static COLLECTING:Cell<bool> = const { Cell::new(false) };
+    #[cfg(feature = "tokio")]
+    static ACTIVITY: Cell<u64> = const { Cell::new(0) };
+    static COLLECTING: Cell<bool> = const { Cell::new(false) };
 }
 
 struct Scope;
@@ -203,7 +194,7 @@ impl Runtime {
             shards: std::array::from_fn(|_| Shard::default()),
             heap: Mutex::default(),
             metrics: Mutex::default(),
-            batch: Mutex::default(),
+            requests: Mutex::default(),
             worker: Once::new(),
             wake: Condvar::new(),
             in_flight: AtomicUsize::new(0),
@@ -237,44 +228,52 @@ impl Runtime {
     fn run(&'static self) {
         let mut old_active = false;
         loop {
-            let batch = {
-                let mut pending = self.batch.lock();
-                if !pending.pending && !pending.has_progress() {
-                    if old_active {
-                        drop(pending);
-                        old_active = self.advance_old(false);
-                    } else {
-                        // Test the same predicate under the mutex used by
-                        // publishers. A notify before wait cannot be lost.
-                        self.wake.wait(&mut pending);
-                    }
-                    continue;
+            let mut requests = self.requests.lock();
+            if !requests.ready() {
+                if old_active {
+                    drop(requests);
+                    old_active = self.advance_old(false);
+                } else {
+                    // Publishers set the predicate under this same lock.
+                    self.wake.wait(&mut requests);
                 }
-                pending.start()
-            };
-            let report = self.collect(batch.full.then_some(true));
+                continue;
+            }
+            requests.automatic = false;
+            // Full requests arriving after this cut need a new snapshot.
+            // Progress waiters only need a completion and stay in the FIFO.
             #[cfg(feature = "tokio")]
-            let progress = self.take_progress();
+            let full = std::mem::take(&mut requests.full);
+            drop(requests);
+
             #[cfg(feature = "tokio")]
-            for waiter in batch.waiters.into_iter().chain(progress) {
-                // A custom user waker may panic. Do not lose the GC worker.
-                if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let _ = waiter.send(report);
-                })) {
-                    crate::collector::discard_panic(payload);
+            let explicit = !full.is_empty();
+            #[cfg(not(feature = "tokio"))]
+            let explicit = false;
+            let report = self.collect(if explicit {
+                Collection::Full
+            } else {
+                Collection::Auto
+            });
+            #[cfg(feature = "tokio")]
+            {
+                let progress = self.take_progress();
+                for waiter in full {
+                    complete(waiter, report);
+                }
+                for waiter in progress {
+                    complete(waiter, ());
                 }
             }
-            #[cfg(not(feature = "tokio"))]
-            let _ = report;
             if self.config.schedule == Schedule::Sliced {
-                old_active = self.advance_old(!batch.full);
+                old_active = self.advance_old(!report.explicit);
             }
         }
     }
 
     #[cfg(feature = "tokio")]
-    fn take_progress(&self) -> VecDeque<tokio::sync::oneshot::Sender<Report>> {
-        let mut pending = self.batch.lock();
+    fn take_progress(&self) -> VecDeque<oneshot::Sender<()>> {
+        let mut pending = self.requests.lock();
         let queue = &mut pending.progress;
         let limit = self.config.pace_wake_limit;
         if queue.len() <= limit {
@@ -325,21 +324,24 @@ impl Runtime {
     fn automatic(&'static self) {
         match self.config.schedule {
             Schedule::Background | Schedule::Overlap | Schedule::Sliced => {
-                let mut batch = self.batch.lock();
-                if !batch.pending {
-                    batch.pending = true;
-                    drop(batch);
+                let mut requests = self.requests.lock();
+                // Progress waiters may be taken by a pass already in
+                // flight. Only another automatic request guarantees that
+                // a new snapshot will include this allocation.
+                if !requests.automatic {
+                    requests.automatic = true;
+                    drop(requests);
                     self.notify();
                 }
             }
             Schedule::Inline if !COLLECTING.get() => {
-                self.collect(None);
+                self.collect(Collection::Auto);
             }
             _ => (),
         }
     }
 
-    fn collect(&self, explicit: Option<bool>) -> Report {
+    fn collect(&self, request: Collection) -> Report {
         let _scope = Scope::enter();
         let mut state = self.heap.lock();
         let State {
@@ -348,7 +350,7 @@ impl Runtime {
             secondary,
             slicing,
         } = &mut *state;
-        if explicit == Some(true) {
+        if request == Collection::Full {
             if let Some(worker) = slicing.as_mut().filter(|w| w.active()) {
                 loop {
                     if let Some((generation, report)) =
@@ -362,7 +364,7 @@ impl Runtime {
             }
         }
         let start = Instant::now();
-        let bounded = explicit.is_none()
+        let bounded = request == Collection::Auto
             && matches!(
                 self.config.schedule,
                 Schedule::Background | Schedule::Overlap | Schedule::Sliced
@@ -391,22 +393,22 @@ impl Runtime {
         let bytes = staged.take(&mut heap.new, limit);
         let drained = heap.new.len();
         let mut report = Report {
-            explicit: explicit.is_some(),
+            explicit: request != Collection::Auto,
             new_bytes: bytes,
             new_objects: drained,
             drain: start.elapsed(),
             ..Report::default()
         };
         let kind = if overlap || (bounded && self.config.schedule == Schedule::Sliced) {
-            Some(false)
+            Collection::Young
         } else {
-            explicit
+            request
         };
         heap.collect(kind, self.config.min_old_growth, bytes, &mut report);
         if let Some(worker) = credit {
             worker.charge(report.retained);
         }
-        if explicit == Some(true) {
+        if request == Collection::Full {
             staged.trim();
             pool::trim();
         }
@@ -421,7 +423,7 @@ impl Runtime {
                     .iter()
                     .any(|s| s.pending() >= self.config.nursery_bytes))
         {
-            self.batch.lock().pending = true;
+            self.requests.lock().automatic = true;
         }
         self.record(report)
     }
@@ -530,9 +532,11 @@ pub fn configure(config: Config) -> Result<(), Config> {
         || config.old_slice_objects == 0
         || config.nursery_bytes == 0
         || config.min_old_growth == 0
-        || config.pace_bytes == 0
-        || config.pace_wake_limit == 0
     {
+        return Err(config);
+    }
+    #[cfg(feature = "tokio")]
+    if config.pace_bytes == 0 || config.pace_wake_limit == 0 {
         return Err(config);
     }
     GLOBAL.set(Runtime::new(config)).map_err(|_| config)
@@ -541,12 +545,12 @@ pub fn configure(config: Config) -> Result<(), Config> {
 /// Collect the entire current cohort synchronously. Concurrent writes may
 /// keep garbage alive for another pass. Never call from a GC destructor.
 pub fn force_collect() -> Report {
-    Runtime::global().collect(Some(true))
+    Runtime::global().collect(Collection::Full)
 }
 
 /// Only scan allocations published since the previous pass.
 pub fn collect_young() -> Report {
-    Runtime::global().collect(Some(false))
+    Runtime::global().collect(Collection::Young)
 }
 
 /// Snapshot of the last completed collection and an estimate of current debt.
@@ -554,7 +558,10 @@ pub fn stats() -> Stats {
     let runtime = Runtime::global();
     let mut s = runtime.metrics.lock().stats;
     s.pending_bytes = runtime.pending();
-    s.paced = PACED.load(Relaxed);
+    #[cfg(feature = "tokio")]
+    {
+        s.paced = runtime.requests.lock().paced;
+    }
     (s.pool_reserved_bytes, s.pages_created) = pool::usage();
     s
 }
@@ -570,34 +577,42 @@ pub fn history() -> Vec<Report> {
         .collect()
 }
 
+// Always notify outside the request and heap locks. A custom executor
+// waker can reenter ygc or panic without taking down the collector.
 #[cfg(feature = "tokio")]
-fn request(full: bool) -> tokio::sync::oneshot::Receiver<Report> {
-    assert!(
-        !COLLECTING.get(),
-        "cannot collect from an object's destructor"
-    );
-    let runtime = Runtime::global();
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    {
-        let mut batch = runtime.batch.lock();
-        if full {
-            batch.full = true;
-            batch.pending = true;
-            batch.waiters.push(tx);
-        } else {
-            PACED.fetch_add(1, Relaxed);
-            batch.progress.push_back(tx);
-        }
+fn complete<T>(waiter: oneshot::Sender<T>, value: T) {
+    if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = waiter.send(value);
+    })) {
+        crate::collector::discard_panic(payload);
     }
-    runtime.notify();
-    rx
+}
+
+#[cfg(feature = "tokio")]
+impl Runtime {
+    fn request<T>(
+        &'static self,
+        enqueue: impl FnOnce(&mut Requests, oneshot::Sender<T>),
+    ) -> oneshot::Receiver<T> {
+        assert!(
+            !COLLECTING.get(),
+            "cannot collect from an object's destructor"
+        );
+        let (tx, rx) = oneshot::channel();
+        enqueue(&mut self.requests.lock(), tx);
+        self.notify();
+        rx
+    }
 }
 
 /// Ask the dedicated worker for a full collection. Pending requests can
 /// share a pass. Cancelling the future never interrupts that pass.
 #[cfg(feature = "tokio")]
 pub async fn collect_async() -> Report {
-    request(true).await.expect("ygc worker stopped")
+    Runtime::global()
+        .request(|q, tx| q.full.push(tx))
+        .await
+        .expect("ygc worker stopped")
 }
 
 /// Cooperatively wait for the collector if the nursery backlog exceeds
@@ -606,16 +621,20 @@ pub async fn collect_async() -> Report {
 #[cfg(feature = "tokio")]
 pub async fn pace() -> bool {
     let runtime = Runtime::global();
-    if runtime.pending() >= runtime.config.pace_bytes {
-        loop {
-            request(false).await.expect("ygc worker stopped");
-            if runtime.pending() < runtime.config.pace_bytes.saturating_mul(2) {
-                break;
-            }
+    if runtime.pending() < runtime.config.pace_bytes {
+        return false;
+    }
+    loop {
+        runtime
+            .request(|q, tx| {
+                q.paced = q.paced.saturating_add(1);
+                q.progress.push_back(tx);
+            })
+            .await
+            .expect("ygc worker stopped");
+        if runtime.pending() < runtime.config.pace_bytes.saturating_mul(2) {
+            return true;
         }
-        true
-    } else {
-        false
     }
 }
 
@@ -626,35 +645,21 @@ pub async fn pace() -> bool {
 #[cfg(feature = "tokio")]
 pub async fn budgeted<F: std::future::Future>(future: F) -> F::Output {
     use std::future::{poll_fn, Future};
-    use std::pin::{pin, Pin};
-    use std::task::Poll;
+    use std::pin::pin;
+    use std::task::ready;
     let mut inner = pin!(future);
-    let mut active = false;
-    let mut waiter = None;
+    let mut waiter = pin!(None);
     poll_fn(move |cx| {
-        if active {
-            active = false;
-            let rt = Runtime::global();
-            if rt.pending() >= rt.config.pace_bytes {
-                waiter = Some(request(false));
-            }
-        }
-        while let Some(rx) = waiter.as_mut() {
-            match Pin::new(rx).poll(cx) {
-                Poll::Pending => return Poll::Pending,
-                Poll::Ready(result) => {
-                    result.expect("ygc worker stopped");
-                }
-            }
-            let rt = Runtime::global();
-            // With a large herd, a single completion may release more
-            // potential publishers than fit into one work slice.
-            waiter =
-                (rt.pending() >= rt.config.pace_bytes.saturating_mul(2)).then(|| request(false));
+        if let Some(wait) = waiter.as_mut().as_pin_mut() {
+            ready!(Future::poll(wait, cx));
+            waiter.set(None);
         }
         let before = ACTIVITY.get();
         let poll = inner.as_mut().poll(cx);
-        active = before != ACTIVITY.get();
+        if poll.is_pending() && before != ACTIVITY.get() {
+            // Construct lazily. Never charge a task until it is polled again.
+            waiter.set(Some(pace()));
+        }
         poll
     })
     .await

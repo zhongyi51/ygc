@@ -1,5 +1,7 @@
 # ygc 0.2 的两种堆
 
+> 本页表格是清理前的历史对照。现行基准测试上游 `gc` 和两种 `ygc` 堆。要重跑包含 0.1 兼容包的原始矩阵，请在[清理前的检出目录](https://github.com/zhongyi51/ygc/tree/0f20bf1603bd947b7c0cbecd7330c916a6d35a2f)中运行当时的脚本，参见[归档说明](../benchmarks/README.md)。
+
 在应用里开启 `concurrent` 会同时改变分配器、句柄、可变边和回收调度。只在同一线程使用的解释器、彼此隔离的图、Tokio 当前线程上的 `LocalSet` 可以保留默认模式。需要把 `Gc` 送进另一线程或可迁移任务时选择共享堆。[接入示例](../README.md) · [共享堆算法](../shared/docs/design.zh-CN.md) · [此前的跨语言测试](../shared/docs/performance.zh-CN.md)
 
 ## 只切换 concurrent
@@ -91,7 +93,7 @@
 
 `Trace` 由库对隐藏的布局接口统一实现。派生宏根据依赖包实际启用的特性导出，调用者无需复制 `cfg` 条件。普通字段由同一份模式匹配展开。跟踪边的类型禁止自定义 `Drop`，独立资源可用 `Leaf<T>` 或 `#[trace(leaf)]`。本地版直接支持已知不含跟踪边的 `Rc` 和 `RefCell` 组合。共享版对不透明数据也执行线程约束。
 
-0.1 兼容包单独构建。兼容构建会编译终结回调、复活检查及旧的手写跟踪接口。主包不编译这些回调，也无需为它们设置页标志、记录新增根或执行全堆候选遍历。普通 Rust 析构器仍由回收器执行。辅助标记特性 `local-mark` 只能在本地堆使用，且默认未开启辅助线程。
+原实验单独构建了 0.1 兼容包。兼容构建会编译终结回调、复活检查及旧的手写跟踪接口。主包不编译这些回调，也无需为它们设置页标志、记录新增根或执行全堆候选遍历。普通 Rust 析构器仍由回收器执行。原先可供本地堆选用的辅助标记特性已移除。
 
 ## 如何复现
 
@@ -110,7 +112,7 @@ python3 validation/compare.py verify --out target/study
 
 [单特性对照](../validation/direct.py) 使用[同一份同步驱动](../shared/lab/src/direct.rs)，从 Cargo 元数据检查 `ygc` 的特性。应用只切换 `api/concurrent`，`api` 是依赖别名。运行时未调用 `configure`。每个进程进行 3 轮八分之一规模的预热，每轮结束时全收。计时包含构图和最终强制排空，逐批时间只覆盖实际运算。每轮打乱 8 个配置的执行顺序。
 
-[完整实验驱动](../validation/compare.py) 复用 [Rust 负载](../shared/lab/src/work.rs)、[独立整数模型](../shared/tools/oracle.py) 与[样本校验](../shared/tools/measure.py)。`build` 生成四个 release 可执行文件，分别引用 gc 0.5.1、0.1 兼容包、主包默认堆与主包共享堆。为记录统计，本地实验程序开启 `unstable-stats` 和 `unstable-config`，共享实验程序开启异步辅助接口，保留最近 8,192 次报告。同步实验不启动 Tokio 运行时。每轮对 60 个配置打乱顺序，每次启动全新进程。
+[完整实验驱动](../validation/compare.py) 复用 [Rust 负载](../shared/lab/src/work.rs)、[独立整数模型](../shared/tools/oracle.py) 与[样本校验](../shared/tools/measure.py)。`build` 生成三个 release 可执行文件，分别引用 gc 0.5.1、主包默认堆与主包共享堆。共享实验程序开启异步辅助接口，保留最近 8,192 次报告。同步实验不启动 Tokio 运行时。当前每轮对 56 个配置打乱顺序，每次启动全新进程。归档表另外包含 0.1 兼容包的 4 项对照。
 
 - `sync` 和 `one` 都只有一个业务线程，前者允许后台回收使用额外 CPU，后者将整个进程固定到同一颗逻辑 CPU。`inline` 仍使用共享堆的原子和锁，但把自动回收放回调用线程。`bg` 是默认的后台调度。
 - `tokio` 同时测 16 个任务在当前线程和多线程运行时上的表现。`isolation` 对比 3 个独立线程本地堆和 3 个工作线程的共享堆，均用 24 个任务。只有可划分所有权、无需互相传递对象的程序才能使用分堆方案。
@@ -129,6 +131,6 @@ d9402fda9a44702626d86988024d63ebd121f932ecf6df86756d8d105717d619  raw.jsonl.gz
 
 `validation/check.sh` 分开验证本地和共享构建。只跑 `--all-features` 会错过默认堆。独立 Rust 2024 消费者在同一个依赖图中直接依赖两个包，检查宏别名、未开启增强能力时的依赖树和错误类型。未启用派生宏也可以使用内建类型。
 
-[随机图对照](../tests/graph.rs) 分别运行 512 组，独立计算强根闭包并检查析构次数。[本地测试](../tests/local.rs) 在持有可变 `RefCell` 借用时回收，同时检查本地资源和自定义哈希构造器。[共享测试](../tests/concurrent.rs) 验证创建者线程退出、跨线程改图和 Tokio 任务传递。另有[通用接口](../tests/portable.rs)、[共享堆并发交错](../shared/docs/validation.zh-CN.md)与[旧版验证](validation.md)。
+[随机图对照](../tests/graph.rs) 分别运行 512 组，独立计算强根闭包并检查析构次数。[本地测试](../tests/local.rs) 在持有可变 `RefCell` 借用时回收，同时检查本地资源和自定义哈希构造器。[共享测试](../tests/concurrent.rs) 验证创建者线程退出、跨线程改图和 Tokio 任务传递。另有[通用接口](../tests/portable.rs)、[共享堆并发交错](../shared/docs/validation.zh-CN.md)与[本地验证指南](validation.md)。
 
 这些验证覆盖特定输入与调度。并发交错无法穷举，增量预算也无法限制任意用户析构器的耗时。

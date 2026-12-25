@@ -1,22 +1,23 @@
 //! A reachability oracle independent of collector mark bits, ownership tags,
 //! allocation order and page state. IDs are never reused.
-#![cfg(all(feature = "unstable-config", feature = "unstable-stats"))]
 
 use std::cell::RefCell;
-use ygc::{collect_young, configure, force_collect, metrics, Finalize, Gc, GcCell, Trace};
+use ygc::{collect_young, configure, force_collect, stats, Gc, GcCell, Trace};
 
 thread_local! {
-    static FINALIZED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    static DEAD_IDS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
 }
 
 #[derive(Trace)]
 struct Node {
     id: usize,
+    _drop: ygc::Leaf<Observe>,
     edges: GcCell<Vec<Gc<Node>>>,
 }
-impl Finalize for Node {
-    fn finalize(&self) {
-        FINALIZED.with(|f| f.borrow_mut().push(self.id));
+struct Observe(usize);
+impl Drop for Observe {
+    fn drop(&mut self) {
+        DEAD_IDS.with(|f| f.borrow_mut().push(self.0));
     }
 }
 
@@ -50,6 +51,7 @@ impl World {
             self.graph.push(Some(edges.iter().map(|v| v.id).collect()));
             self.roots.push(Gc::new(Node {
                 id,
+                _drop: ygc::Leaf(Observe(id)),
                 edges: GcCell::new(edges),
             }));
             return;
@@ -146,11 +148,11 @@ impl World {
         } else {
             collect_young()
         }
-        let mut dead = FINALIZED.with(|f| f.take());
+        let mut dead = DEAD_IDS.with(|f| f.take());
         dead.sort_unstable();
         assert_eq!(dead, garbage, "seed={seed} step={step} full={full}");
         assert_eq!(
-            metrics().live_objects,
+            stats().live_objects,
             reachable.iter().filter(|&&v| v).count()
         );
         for root in &self.roots {
@@ -198,35 +200,41 @@ fn compare_each_collection_to_reachability() {
         }
         world.roots.clear();
         world.collect(true, seed, steps);
-        assert_eq!(metrics().reserved_bytes, 0);
+        assert_eq!(stats().reserved_bytes, 0);
     }
 }
 
-// Floating garbage is permitted during incremental marking. Every retained
-// object (including unreachable garbage) must still have valid outgoing
-// edges, because a future finalizer may read them.
+// Until the last deferred destructor runs the model cannot distinguish
+// a detached payload from a live one. Check all paths from roots on every
+// slice, and the entire retained graph once the drop queue is empty.
 impl World {
     fn check_after_slice(&mut self, seed: u64, step: usize) {
-        let dead = FINALIZED.with(|f| f.take());
+        let dead = DEAD_IDS.with(|f| f.take());
         for id in dead {
             assert!(
                 self.graph[id].take().is_some(),
                 "double drop, seed={seed} step={step}"
             );
         }
-        assert_eq!(metrics().live_objects, self.graph.iter().flatten().count());
-        for root in &self.roots {
-            assert!(
-                self.graph[root.id].is_some(),
-                "lost root seed={seed} step={step}"
+        let state = stats();
+        let retained = self.graph.iter().flatten().count();
+        assert_eq!(state.live_objects + state.pending_drops, retained);
+        let mut stack: Vec<_> = self.roots.iter().map(|r| r.id).collect();
+        if state.pending_drops == 0 {
+            stack.extend(
+                self.graph
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, n)| n.as_ref().map(|_| i)),
             );
         }
-        for edges in self.graph.iter().flatten() {
-            for &id in edges {
-                assert!(
-                    self.graph[id].is_some(),
-                    "dangling edge {id} seed={seed} step={step}"
-                );
+        let mut seen = vec![false; self.graph.len()];
+        while let Some(id) = stack.pop() {
+            if !std::mem::replace(&mut seen[id], true) {
+                let edges = self.graph[id]
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("lost vertex {id}, seed={seed} step={step}"));
+                stack.extend(edges);
             }
         }
     }
@@ -275,6 +283,7 @@ fn automatic_collections_interleaved_with_random_edits() {
             .push(Some(prev.iter().map(|node| node.id).collect()));
         world.roots.push(Gc::new(Node {
             id: i,
+            _drop: ygc::Leaf(Observe(i)),
             edges: GcCell::new(prev.into_iter().collect()),
         }));
     }
@@ -293,47 +302,10 @@ fn automatic_collections_interleaved_with_random_edits() {
             world.check_after_slice(seed, i);
         }
     }
-    assert!(metrics().incremental_collections > 0);
+    assert!(stats().incremental_collections > 0);
     world.check_after_slice(seed, 80000);
     drop(end);
     world.roots.clear();
     world.collect(true, seed, 80001);
-    assert_eq!(metrics().live_objects, 0);
-}
-
-// Reachability is checked on the owner after every partial snapshot,
-// interleaved nursery, cancellation and sweep. The oracle has no access
-// to the background integer graph or its cached page IDs.
-#[cfg(feature = "concurrent")]
-#[test]
-fn concurrent_cached_graph_keeps_every_survivor_closed() {
-    configure(|c| c.threshold = usize::MAX);
-    ygc::set_concurrent_marking(true);
-    let steps = if cfg!(miri) { 120 } else { 3200 };
-    for seed in 1..=seeds(12) {
-        let mut rng = Random(0x84335b5de1ca0375_u64.wrapping_mul(seed));
-        let mut world = World::default();
-        for i in 0..steps {
-            world.mutate(&mut rng);
-            if rng.pick(10) != 0 {
-                continue;
-            }
-            match rng.pick(16) {
-                0 => world.collect(true, seed, i),
-                1 => {
-                    ygc::set_concurrent_marking(false);
-                    ygc::set_concurrent_marking(true);
-                }
-                2..=4 => collect_young(),
-                _ => {
-                    ygc::collect_step(1 + rng.pick(8));
-                }
-            }
-            world.check_after_slice(seed, i);
-        }
-        world.roots.clear();
-        world.collect(true, seed, steps);
-        assert_eq!(metrics().reserved_bytes, 0);
-    }
-    ygc::set_concurrent_marking(false);
+    assert_eq!(stats().live_objects, 0);
 }

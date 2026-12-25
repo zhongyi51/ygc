@@ -1,7 +1,7 @@
 //! All lanes exchange live two-node cycles through the SAME 64 heap
 //! slots. Walks only use the immutable topology. The exchange order cannot
 //! influence the answer. Verify both reachability and a conservation sum.
-#[cfg(not(any(feature = "shared", feature = "facade")))]
+#[cfg(feature = "upstream")]
 use super::Finalize;
 use super::{Gc, GcCell, Trace};
 
@@ -22,7 +22,7 @@ pub(crate) trait Vertex: Sized + Trace + 'static {
 macro_rules! vertex {
     ($node:ident, $field:ty, $pack:expr, $read:expr) => {
         #[derive(Trace)]
-        #[cfg_attr(not(any(feature = "shared", feature = "facade")), derive(Finalize))]
+        #[cfg_attr(feature = "upstream", derive(Finalize))]
         pub(crate) struct $node {
             id: u32,
             edges: $field,
@@ -75,7 +75,7 @@ fn array_read<T>(slot: &GcCell<Option<Edges<T>>>, f: impl FnOnce(&[Gc<T>]) -> u3
 vertex!(Inline, GcCell<Option<Edges<Inline>>>, array_set, array_read);
 
 #[cfg(feature = "shared")]
-use ys::OnceLock;
+use api::OnceLock;
 #[cfg(feature = "shared")]
 fn frozen_set<T>(slot: &OnceLock<Edges<T>>, items: Edges<T>) {
     assert!(slot.set(items).is_ok());

@@ -1,10 +1,9 @@
 //! Enumerate small old graphs and transfer an edge to an already scanned
 //! page. A missed insertion barrier can lose a vertex even with a perfect
-//! generational remembered set. A missed invalidation can lose it next round.
-#![cfg(feature = "unstable-stats")]
+//! generational remembered set.
 
 use std::cell::Cell;
-use ygc::{collect_step, collect_young, force_collect, metrics, Finalize, Gc, GcCell, Trace};
+use ygc::{collect_step, collect_young, force_collect, stats, Gc, GcCell, Trace};
 
 thread_local! {
     static DEAD: Cell<u8> = const { Cell::new(0) };
@@ -13,6 +12,7 @@ thread_local! {
 #[derive(Trace)]
 struct Vertex {
     id: u8,
+    _drop: ygc::Leaf<Count>,
     next: GcCell<Option<Gc<Vertex>>>,
 }
 
@@ -20,15 +20,17 @@ impl Vertex {
     fn new(id: u8) -> Gc<Self> {
         Gc::new(Self {
             id,
+            _drop: ygc::Leaf(Count(id)),
             next: GcCell::default(),
         })
     }
 }
 
-impl Finalize for Vertex {
-    fn finalize(&self) {
-        let bit = 1 << self.id;
-        assert_eq!(DEAD.get() & bit, 0, "finalized twice");
+struct Count(u8);
+impl Drop for Count {
+    fn drop(&mut self) {
+        let bit = 1 << self.0;
+        assert_eq!(DEAD.get() & bit, 0, "dropped twice");
         DEAD.set(DEAD.get() | bit);
     }
 }
@@ -49,16 +51,7 @@ fn closure(mut live: u8, edges: [u8; 3]) -> u8 {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-enum Phase {
-    Local,
-    #[cfg(feature = "concurrent")]
-    Capture,
-    #[cfg(feature = "concurrent")]
-    Submit,
-}
-
-fn exercise(phase: Phase, graph: u8, mask: u8, source: usize, targeted: bool) {
+fn exercise(graph: u8, mask: u8, source: usize, targeted: bool) {
     DEAD.set(0);
     // Allocate in this order so the first page contains only the two sinks.
     let sink = Gc::new(GcCell::new(None::<Gc<Vertex>>));
@@ -77,19 +70,9 @@ fn exercise(phase: Phase, graph: u8, mask: u8, source: usize, targeted: bool) {
             *slot = None;
         }
     }
-    match phase {
-        #[cfg(feature = "concurrent")]
-        Phase::Submit => {
-            // Worker progress is deliberately unconstrained. Busy jobs can
-            // also cause a synchronous replay and finish this cycle early.
-            collect_step(usize::MAX);
-        }
-        _ => {
-            let before = metrics().traced_objects;
-            assert!(!collect_step(1));
-            assert_eq!(metrics().traced_objects - before, 2);
-        }
-    }
+    let before = stats().traced_objects;
+    assert!(!collect_step(1));
+    assert_eq!(stats().traced_objects - before, 2);
     let from = &roots[source].as_ref().unwrap().next;
     if targeted {
         sink.set_edge(from.borrow().as_ref());
@@ -111,7 +94,7 @@ fn exercise(phase: Phase, graph: u8, mask: u8, source: usize, targeted: bool) {
     for _ in 0..2 {
         assert!((0..256).any(|_| collect_step(1)));
         let alive = 15 & !DEAD.get();
-        let context = (phase, graph, mask, source, targeted);
+        let context = (graph, mask, source, targeted);
         assert_eq!(alive & required, required, "lost a root path {context:?}");
         assert_eq!(closure(alive, edges), alive, "dangling edge {context:?}");
         assert_eq!(borrowed.map(|v| v.id).unwrap_or(3), moved);
@@ -123,12 +106,11 @@ fn exercise(phase: Phase, graph: u8, mask: u8, source: usize, targeted: bool) {
     drop((sink, side));
     force_collect();
     assert_eq!(DEAD.get(), 15);
-    assert_eq!(metrics().reserved_bytes, 0);
+    assert_eq!(stats().reserved_bytes, 0);
 }
 
-fn enumerate(phase: Phase) {
-    #[cfg(feature = "concurrent")]
-    ygc::set_concurrent_marking(!matches!(phase, Phase::Local));
+#[test]
+fn old_edge_transfer_and_young_self_loop() {
     let mut count = 0;
     for graph in 0..64 {
         for mask in 1..8 {
@@ -140,28 +122,11 @@ fn enumerate(phase: Phase) {
                     continue;
                 }
                 for targeted in [false, true] {
-                    exercise(phase, graph, mask, source, targeted);
+                    exercise(graph, mask, source, targeted);
                     count += 1;
                 }
             }
         }
     }
     assert_eq!(count, if cfg!(miri) { 4 } else { 1536 });
-    #[cfg(feature = "concurrent")]
-    assert_eq!(
-        metrics().concurrent_jobs > 0,
-        !matches!(phase, Phase::Local)
-    );
-}
-
-#[test]
-fn old_edge_transfer_and_young_self_loop_on_independent_heaps() {
-    std::thread::scope(|s| {
-        s.spawn(|| enumerate(Phase::Local));
-        #[cfg(feature = "concurrent")]
-        {
-            s.spawn(|| enumerate(Phase::Capture));
-            s.spawn(|| enumerate(Phase::Submit));
-        }
-    });
 }

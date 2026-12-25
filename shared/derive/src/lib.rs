@@ -63,10 +63,8 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
     }
     let (impl_args, _, where_clause) = bounds.split_for_impl();
 
-    let mut by_value = Vec::new();
-    let mut types = Vec::new();
-    let mut fields_by_arm = Vec::new();
-    let mut arm = |path: Tokens, fields: &Fields| -> syn::Result<Tokens> {
+    let mut drop_fields = Tokens::new();
+    let mut arm = |path: Tokens, fields: &Fields| -> syn::Result<_> {
         let mut names = Vec::new();
         let mut locals = Vec::new();
         for (i, field) in fields.iter().enumerate() {
@@ -79,7 +77,8 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
                 }
             }
             if !local && !leaf {
-                types.push(field.ty.clone());
+                let ty = &field.ty;
+                drop_fields.extend(quote!(&& <#ty as #layout>::EDGE_DROP_ONLY));
             }
             locals.push(format_ident!("__ygc_field_{i}"));
             if let Some(id) = &field.ident {
@@ -91,9 +90,7 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
             Fields::Unnamed(_) => quote!(#path( #(#locals),* )),
             Fields::Named(_) => quote!(#path { #(#names: #locals),* }),
         };
-        by_value.push(quote!(#pattern => { #(let _ = #locals;)* }));
-        fields_by_arm.push((pattern.clone(), locals.clone()));
-        Ok(quote!(#pattern => { #(#layout::edges(#locals, __ygc_visitor);)* }))
+        Ok((pattern, locals))
     };
     let arms = match &input.data {
         Data::Struct(s) => vec![arm(quote!(Self), &s.fields)?],
@@ -120,17 +117,17 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
             ))
         }
     };
-    let (guard, body) = if leaf {
-        // An opaque value can have ordinary Drop. Any Gc it owns is then
-        // counted as an outside reference, never subtracted as an edge.
-        (quote!(), quote!())
-    } else {
+    // Opaque leaves may implement Drop. Any Gc they own stays a root.
+    let guard = (!leaf).then(|| {
         // Use the runtime's Drop re-export for the coherence check. Also
         // require rustc to type-check the same pattern by value. The latter
         // check needs no crate paths: a type with Drop cannot move out a
         // non-Copy field (E0509). Every owned edge has a non-Copy handle.
         // The method is never called and does not install a destructor.
-        let guard = quote! {
+        let by_value = arms
+            .iter()
+            .map(|(pattern, locals)| quote!(#pattern => { #(let _ = #locals;)* }));
+        quote! {
             const _: () = {
                 #[allow(dead_code)]
                 trait MustNotHaveCustomDrop {
@@ -144,27 +141,29 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
                     }
                 }
             };
-        };
-        let body = if arms.is_empty() {
-            quote!(match *self {})
-        } else {
-            quote!(match self { #(#arms),* })
-        };
-        (guard, body)
+        }
+    });
+    let visit = |method: &syn::Ident| {
+        if leaf {
+            return quote!();
+        }
+        if arms.is_empty() {
+            return quote!(match *self {});
+        }
+        let cases = arms.iter().map(|(pattern, locals)| {
+            let calls = if local {
+                quote!(#(unsafe { #layout::#method(#locals) };)*)
+            } else {
+                quote!(#(#layout::#method(#locals, __ygc_visitor);)*)
+            };
+            quote!(#pattern => { #calls })
+        });
+        quote!(match self { #(#cases),* })
     };
     if local {
         let methods = ["trace", "root", "unroot"].map(|op| {
             let method = format_ident!("{}", op);
-            let visit = if leaf {
-                quote!()
-            } else if fields_by_arm.is_empty() {
-                quote!(match *self {})
-            } else {
-                let cases = fields_by_arm.iter().map(|(pattern, locals)| {
-                    quote!(#pattern => { #(unsafe { #layout::#method(#locals) };)* })
-                });
-                quote!(match self { #(#cases),* })
-            };
+            let visit = visit(&method);
             quote! {
                 #[inline]
                 unsafe fn #method(&self) { #visit }
@@ -182,9 +181,10 @@ fn expand(input: DeriveInput, runtime: &str, local: bool) -> syn::Result<Tokens>
     // the conservative default, including leaves that own Rust resources.
     let drop_check = (!leaf).then(|| {
         quote! {
-            const EDGE_DROP_ONLY: bool = true #(&& <#types as #layout>::EDGE_DROP_ONLY)*;
+            const EDGE_DROP_ONLY: bool = true #drop_fields;
         }
     });
+    let body = visit(&format_ident!("edges"));
     Ok(quote! {
         #guard
         unsafe impl #impl_args #layout for #name #args #where_clause {

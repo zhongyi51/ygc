@@ -26,12 +26,7 @@ TARGET = ROOT / "target/feature-bench"
 sys.path.insert(0, str(ROOT / "shared/tools"))
 import measure  # noqa: E402
 
-BINS = {
-    "upstream": "upstream",
-    "compat": "local",
-    "local": "local,facade",
-    "shared": "shared,facade",
-}
+BINS = ("upstream", "local", "shared")
 CASES = ("vm", "vm-borrow", "graph", "graph-hot")
 OPS = ("borrowed", "deref", "clone_drop", "cell_read", "cell_write", "set_edge")
 SEED = 0xB0A0
@@ -41,15 +36,9 @@ VALUES = ("total_ms", "cpu_ms", "batch_p99_us", "round_p99_us", "max_rss_mib", "
 
 def build():
     TARGET.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["cc", "-O2", ROOT / "benchmarks/tools/rss.c", "-o", TARGET / "rss"], check=True)
-    for name, features in BINS.items():
-        subprocess.run(
-            ["cargo", "build", "--locked", "--release", "--no-default-features",
-             "--features", features, "--bin", "ygc-lab"],
-            cwd=LAB, env=dict(os.environ, CARGO_TARGET_DIR=str(LAB / "target")), check=True,
-        )
-        shutil.copyfile(LAB / "target/release/ygc-lab", TARGET / name)
-        (TARGET / name).chmod(0o755)
+    subprocess.run([ROOT / "shared/tools/build.sh", *BINS], check=True)
+    for name in (*BINS, "rss"):
+        shutil.copy2(LAB / "target/bin" / name, TARGET / name)
     for mode in ("local", "shared"):
         command = ["cargo", "build", "--locked", "--release", "--bench", "operations",
                    "--message-format=json-render-diagnostics"]
@@ -80,7 +69,7 @@ def operations(out, pinned, reps):
     table(out / "operations.csv", rows)
 
 
-def jobs(cpus, quick):
+def jobs(cpus, quick, *, archived=False):
     # Restrict the one-CPU control to the exact same synchronous input.
     for suite in ("sync", "one", "tokio", "isolation"):
         for j in measure.jobs("sync" if suite == "one" else suite):
@@ -105,14 +94,13 @@ def jobs(cpus, quick):
             j = replace(j, suite=suite)
             pinned = cpus.split(",")[0] if suite == "one" else cpus
             yield j, pinned, j.engine
-            if suite == "sync" and j.engine == "tls":
+            # Only the published 0.1/0.2 comparison contains this extra row.
+            if archived and suite == "sync" and j.engine == "tls":
                 yield j, pinned, "compat"
 
 
 def run(job, cpus, backend):
     argv = measure.cmd(job, cpus)
-    if backend == "compat":
-        argv[4] = TARGET / "compat"
     before = measure.throttled()
     proc = subprocess.run(
         argv, cwd=ROOT, env=measure.environment(job), text=True,
@@ -182,7 +170,7 @@ def summarize(out, *, check=False, tables_only=False):
         table(out / "processes.csv", rows, check=check)
 
     plan = {(j.suite, j.mode, j.case, backend): (j, cpus)
-            for j, cpus, backend in jobs(meta["cpus"], meta["quick"])}
+            for j, cpus, backend in jobs(meta["cpus"], meta["quick"], archived="compat" in meta["binaries"])}
     groups = {}
     for row in rows:
         key = tuple(row[k] for k in KEYS)

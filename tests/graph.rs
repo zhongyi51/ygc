@@ -34,9 +34,6 @@ fn live_from(roots: &[Gc<Vertex>], edges: &[[Option<usize>; 4]]) -> Vec<bool> {
 
 #[test]
 fn mutate_promote_and_compare_drop_counts() {
-    #[cfg(all(feature = "local-mark", not(feature = "concurrent")))]
-    ygc::set_concurrent_marking(true);
-
     let mut seed = 0x9e3779b9_u32;
     let mut next = |n| {
         seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);

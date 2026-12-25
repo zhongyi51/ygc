@@ -1,11 +1,11 @@
 //! Same mutations, pointer operations and checksums as Graph, with a
 //! fixed four-element adjacency list stored in the node itself.
-#[cfg(not(any(feature = "shared", feature = "facade")))]
+#[cfg(feature = "upstream")]
 use super::Finalize;
 use super::{Gc, GcCell, Trace};
 
 #[derive(Trace)]
-#[cfg_attr(not(any(feature = "shared", feature = "facade")), derive(Finalize))]
+#[cfg_attr(feature = "upstream", derive(Finalize))]
 struct Row {
     id: u32,
     edges: GcCell<Option<[Gc<Row>; 4]>>,

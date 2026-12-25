@@ -1,4 +1,15 @@
 #![cfg(not(feature = "concurrent"))]
+#[cfg(feature = "derive")]
+mod local {
+    mod barrier_model;
+    mod ergonomics;
+    mod generations;
+    mod incremental;
+    mod nursery;
+    mod oracle;
+    mod sweep;
+}
+
 use std::cell::Cell;
 use std::rc::Rc;
 use ygc::{collect_step, force_collect, Gc, GcCell, Leaf};
@@ -96,4 +107,58 @@ fn empty_containers_still_own_their_hasher() {
     drop(owner);
     force_collect();
     assert_eq!(Rc::strong_count(&witness), 1);
+}
+
+#[test]
+fn failed_configuration_keeps_the_previous_policy() {
+    use std::panic::catch_unwind;
+    use ygc::{collect_young, configure, stats};
+
+    configure(|cfg| {
+        cfg.threshold = 4096;
+        cfg.incremental = false;
+    });
+    assert!(catch_unwind(|| {
+        configure(|cfg| {
+            cfg.threshold = 1;
+            cfg.used_space_ratio = f64::NAN;
+        });
+    })
+    .is_err());
+    assert!(catch_unwind(|| configure(|cfg| {
+        cfg.incremental = true;
+        panic!("abort configuration")
+    }))
+    .is_err());
+    configure(|cfg| {
+        assert_eq!(cfg.threshold, 4096);
+        assert!(!cfg.incremental);
+    });
+    let before = stats().collections_performed;
+    let handle = Gc::new(123);
+    collect_young();
+    force_collect();
+    assert_eq!(*handle, 123);
+    assert_eq!(stats().collections_performed, before + 2);
+}
+
+#[test]
+fn over_aligned_zero_sized_box_moves_one_destructor() {
+    thread_local! { static DROPS: Cell<usize> = const { Cell::new(0) }; }
+    #[repr(align(256))]
+    struct Resource;
+    impl Drop for Resource {
+        fn drop(&mut self) {
+            DROPS.set(DROPS.get() + 1);
+        }
+    }
+    let value: Gc<Leaf<Resource>> = Gc::from(Box::new(Leaf(Resource)));
+    let ptr = Gc::into_raw(value);
+    assert!(ptr.is_aligned());
+    force_collect();
+    assert_eq!(DROPS.get(), 0);
+    // SAFETY: the outstanding raw root is consumed once, on this thread.
+    drop(unsafe { Gc::from_raw(ptr) });
+    force_collect();
+    assert_eq!(DROPS.get(), 1);
 }

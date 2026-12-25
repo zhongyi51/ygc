@@ -10,7 +10,7 @@ use barrier::Barrier as Gate;
 
 struct Partial {
     lanes: Vec<(u32, Output)>,
-    metrics: [u64; 6],
+    metrics: [u64; 4],
     cycles: u64,
     active: u64,
 }
@@ -53,7 +53,6 @@ fn run(p: &Params, index: usize, gates: &Gate, ready: Arc<Barrier>) -> Partial {
         heap::force_collect();
     }
     let initial = heap::stats();
-    let before = heap::metrics();
     gates.wait();
     gates.wait();
     let (lanes, active) = invoke(p);
@@ -62,14 +61,13 @@ fn run(p: &Params, index: usize, gates: &Gate, ready: Arc<Barrier>) -> Partial {
     heap::force_collect();
     gates.wait();
     gates.wait();
-    let after = heap::metrics();
     let now = heap::stats();
     assert_eq!(now.bytes_allocated, 0);
     Partial {
         lanes,
         active,
         cycles: (now.collections_performed - initial.collections_performed) as u64,
-        metrics: super::tls_delta(&before, &after).map(|v| v as u64),
+        metrics: super::tls_delta(&initial, &now),
     }
 }
 
@@ -105,7 +103,7 @@ pub(super) fn measure(p: &Params) {
             .collect::<Vec<_>>();
         (ns(split - start), ns(end - split), cpu, parts)
     });
-    let mut metrics = [0u64; 6];
+    let mut metrics = [0u64; 4];
     let mut cycles = 0;
     let mut all = Vec::new();
     let mut out = Output::default();

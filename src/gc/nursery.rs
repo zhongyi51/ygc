@@ -2,25 +2,10 @@
 //! trace their full requested scope. Only allocation-driven decisions
 //! can select a second survival test or conservative bulk promotion.
 
-use super::{Heap, DIRTY, EDITING, FULL_REQUIRED};
-
-/// How allocation-triggered collections handle surviving young objects.
-/// Explicit collections always trace their full requested scope.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum NurseryPolicy {
-    /// Trace each nursery and immediately promote its survivors.
-    Eager,
-    /// Give a small survivor set one more collection in the nursery.
-    #[cfg(feature = "unstable-config")]
-    TwoPass,
-    /// Adapt promotion to measured survival and cross-generation writes.
-    #[default]
-    Adaptive,
-}
+use super::{Collection, Heap, DIRTY, EDITING, FULL_REQUIRED};
 
 #[derive(Default)]
 pub(super) struct Policy {
-    pub(super) mode: NurseryPolicy,
     bulk_remaining: u8,
     cooldown: u8,
     // Bitmaps correspond to the retained prefix of Heap::nursery.
@@ -29,70 +14,95 @@ pub(super) struct Policy {
 }
 
 impl Policy {
-    pub(super) fn reset(&mut self) {
+    fn reset(&mut self) {
         self.bulk_remaining = 0;
         self.survivors.clear();
     }
 
     // If fewer than a quarter of the retained bytes died, stop paying
     // for the extra traversal. Probe again after a change of workload.
-    pub(super) fn feedback(&mut self, bytes: usize, reclaimed: usize) {
-        if self.mode == NurseryPolicy::Adaptive && reclaimed < bytes.div_ceil(4) {
+    fn feedback(&mut self, bytes: usize, reclaimed: usize) {
+        if reclaimed < bytes.div_ceil(4) {
             self.cooldown = 32;
         }
     }
 
-    pub(super) fn sample(
-        &mut self,
-        bytes: usize,
-        survivors: usize,
-        remembered: usize,
-        traced: usize,
-        already_aged: bool,
-    ) -> bool {
+    fn sample(&mut self, bytes: usize, survivors: usize, remembered: usize, traced: usize) -> bool {
         self.reset();
-        if already_aged || bytes == 0 || self.mode == NurseryPolicy::Eager {
+        if bytes == 0 {
             return false;
         }
-        if self.mode == NurseryPolicy::Adaptive && remembered != 0 && survivors >= bytes - bytes / 8
-        {
+        if remembered != 0 && survivors >= bytes - bytes / 8 {
             self.bulk_remaining = 3;
         }
-        if self.mode == NurseryPolicy::Adaptive && self.cooldown != 0 {
+        if self.cooldown != 0 {
             self.cooldown -= 1;
             return false;
         }
         // A tiny cohort can save at most a small fraction of a window,
         // yet would keep the entire remembered set for one extra pass.
-        if self.mode == NurseryPolicy::Adaptive && remembered > traced - remembered {
+        if remembered > traced - remembered {
             // More old sources than young visits: keeping the remembered
             // set can be more expensive than the entire survivor set.
             return false;
         }
-        let floor = if self.mode == NurseryPolicy::Adaptive {
-            bytes / 64
-        } else {
-            0
-        };
-        survivors > floor && survivors <= bytes / 4
+        survivors > bytes / 64 && survivors <= bytes / 4
     }
 }
 
 impl Heap {
-    // A conservative nursery may simply keep every slot. The nursery
-    // starts empty at the old snapshot. During marking, all post-snapshot
-    // objects are already protected from that snapshot and every new
-    // edge to a snapshot object has gone through the shade barrier.
-    // Promoting the *whole* nursery leaves no old-to-young edge.
+    // Survivor bitmaps are only feedback for the next automatic minor.
+    // Explicit collections always promote survivors. Never keep an aged
+    // cohort for a third scan.
+    pub(super) fn retain_young(
+        &mut self,
+        kind: Collection,
+        remembered: usize,
+        traced: usize,
+    ) -> bool {
+        if kind != Collection::AutoMinor {
+            self.policy.reset();
+            return false;
+        }
+
+        let aged = self.stats.survivor_bytes;
+        if aged != 0 {
+            let reclaimed = self
+                .policy
+                .survivors
+                .iter()
+                .zip(&self.nursery)
+                .map(|(&bits, &p)| (bits & !p.marks.get()).count_ones() as usize * p.stride)
+                .sum();
+            self.stats.aged_reclaimed_bytes =
+                self.stats.aged_reclaimed_bytes.saturating_add(reclaimed);
+            self.policy.feedback(aged, reclaimed);
+            self.policy.reset();
+            return false;
+        }
+
+        let freed: usize = self
+            .nursery
+            .iter()
+            .map(|p| (p.occupied.get() & !p.marks.get()).count_ones() as usize * p.stride)
+            .sum();
+        self.policy.sample(
+            self.nursery_bytes,
+            self.nursery_bytes - freed,
+            remembered,
+            traced,
+        )
+    }
+
+    // Bulk promotion leaves no old-to-young edge. Post-snapshot objects
+    // are protected during marking, and the insertion barrier shades new
+    // edges into the old snapshot.
     fn can_promote_all(&self) -> bool {
-        let eligible = self.policy.bulk_remaining > 0
-            && self.metrics.survivor_bytes == 0
+        self.policy.bulk_remaining > 0
+            && self.stats.survivor_bytes == 0
             && self.nursery_bytes <= self.config.threshold.saturating_mul(2)
             && DIRTY.get().is_some()
-            && !self.nursery.is_empty();
-        #[cfg(ygc_legacy)]
-        let eligible = eligible && self.nursery.iter().all(|p| !p.needs_finalize);
-        eligible
+            && !self.nursery.is_empty()
     }
 
     pub(super) fn auto_minor(&mut self) {
@@ -107,16 +117,16 @@ impl Heap {
                 p.young.set(0);
             }
             Self::forget_dirty();
-            self.metrics.bulk_promotions = self.metrics.bulk_promotions.saturating_add(1);
-            self.metrics.bulk_promoted_bytes = self
-                .metrics
+            self.stats.bulk_promotions = self.stats.bulk_promotions.saturating_add(1);
+            self.stats.bulk_promoted_bytes = self
+                .stats
                 .bulk_promoted_bytes
                 .saturating_add(self.nursery_bytes);
             self.nursery_bytes = 0;
             self.policy.bulk_remaining -= 1;
             #[cfg(feature = "profile")]
             {
-                self.metrics.sweep_time += start.elapsed();
+                self.stats.sweep_time += start.elapsed();
             }
         } else {
             self.collect_inner(super::Collection::AutoMinor);

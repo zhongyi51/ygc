@@ -1,7 +1,7 @@
 //! Small edits to an adjacency list need not expose a whole &mut Vec.
 //! Never give user code an unrooted handle, even transiently.
 
-use crate::{gc, BorrowFlag, BorrowState, Gc, GcCell, HandleLayout};
+use super::{gc, BorrowFlag, Gc, GcCell, Layout};
 use std::cell::Cell;
 
 struct Restore<'a>(&'a Cell<BorrowFlag>, BorrowFlag);
@@ -19,12 +19,9 @@ impl<T> GcCell<T> {
     fn edit<R>(&self, op: impl FnOnce(&mut T, bool) -> R) -> R {
         let flags = self.flags.get();
         assert!(
-            flags.borrowed() == BorrowState::Unused && (flags.rooted() || gc::finalizer_safe()),
+            flags.can_write(),
             "cannot edit a borrowed or dropping GcCell"
         );
-        // Even removal-only edits invalidate cached outgoing rows.
-        #[cfg(feature = "local-mark")]
-        gc::changed(self.owner.get());
         let _restore = Restore(&self.flags, flags);
         self.flags.set(flags.set_writing());
         gc::edit_edges(|| {
@@ -44,7 +41,7 @@ impl<T> GcCell<Vec<T>> {
     }
 }
 
-impl<T: ?Sized> GcCell<Vec<Gc<T>>> {
+impl<T> GcCell<Vec<Gc<T>>> {
     /// Append one edge in amortized O(1) time. Panics for an active borrow.
     #[inline]
     pub fn push(&self, value: Gc<T>) {
@@ -96,12 +93,12 @@ impl<T: ?Sized> GcCell<Vec<Gc<T>>> {
 // and owner. An internal edge is never a valid value to hand to a caller.
 // The exclusive edit must last until the edge is installed.
 #[inline]
-unsafe fn copy_edge<T: ?Sized, U>(cell: &GcCell<U>, rooted: bool, target: &Gc<T>) -> Gc<T> {
+unsafe fn copy_edge<T, U>(cell: &GcCell<U>, rooted: bool, target: &Gc<T>) -> Gc<T> {
     if rooted {
         return target.clone();
     }
     let ptr = target.inner_ptr();
-    // SAFETY: target is borrowed through a live path or in finalization.
+    // SAFETY: target is borrowed through a live path.
     gc::insert_edge(cell.owner.get(), unsafe { gc::Slot::of(ptr) });
     Gc {
         // SAFETY: inner_ptr only removes a tag on an aligned allocation.
@@ -110,7 +107,7 @@ unsafe fn copy_edge<T: ?Sized, U>(cell: &GcCell<U>, rooted: bool, target: &Gc<T>
     }
 }
 
-impl<T: ?Sized> GcCell<Vec<Gc<T>>> {
+impl<T> GcCell<Vec<Gc<T>>> {
     /// Overwrite a single edge using a shared borrow. The target remains
     /// owned by its caller. No other edges are visited. Unlike
     /// [`replace_at`](Self::replace_at), this discards the previous edge.
@@ -145,7 +142,7 @@ impl<T: ?Sized> GcCell<Vec<Gc<T>>> {
     }
 }
 
-impl<T: ?Sized, const N: usize> GcCell<[Option<Gc<T>>; N]> {
+impl<T, const N: usize> GcCell<[Option<Gc<T>>; N]> {
     /// Write or clear an inline edge in a fixed-degree graph. Takes
     /// constant time independent of the number of edges. Panics for an
     /// active borrow or an out-of-range index.
@@ -160,7 +157,7 @@ impl<T: ?Sized, const N: usize> GcCell<[Option<Gc<T>>; N]> {
     }
 }
 
-impl<T: ?Sized> GcCell<Option<Gc<T>>> {
+impl<T> GcCell<Option<Gc<T>>> {
     /// Write or clear a single optional edge without transferring ownership.
     /// Panics for an active borrow.
     #[inline]

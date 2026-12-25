@@ -4,40 +4,30 @@ mod service;
 mod shards;
 mod work;
 
-#[cfg(feature = "facade")]
+#[cfg(any(feature = "local", feature = "shared"))]
 use api as heap;
 #[cfg(feature = "upstream")]
 use gc as heap;
-#[cfg(all(feature = "local", not(feature = "facade")))]
-use ygc as heap;
-#[cfg(all(feature = "shared", not(feature = "facade")))]
-use ys as heap;
 
-// Preserve the study's six-column format even when the 0.2 API has no
-// finalizers, resurrection, or associated counters.
 #[cfg(feature = "local")]
-fn tls_delta(before: &heap::GcMetrics, after: &heap::GcMetrics) -> [usize; 6] {
-    #[cfg(feature = "facade")]
-    let (finalized, remarks) = (0, 0);
-    #[cfg(not(feature = "facade"))]
-    let (finalized, remarks) = (
-        after.finalized_objects - before.finalized_objects,
-        after.remarks - before.remarks,
-    );
+fn tls_delta(before: &heap::GcStats, after: &heap::GcStats) -> [u64; 4] {
     [
         after.minor_collections - before.minor_collections,
         after.major_collections - before.major_collections,
         after.traced_objects - before.traced_objects,
-        finalized,
-        remarks,
         after.reclaimed_objects - before.reclaimed_objects,
     ]
+    .map(|n| n as u64)
 }
 
+#[cfg(feature = "shared")]
+use heap::OnceLock;
 use std::hint::black_box;
 use std::sync::Arc;
+#[cfg(not(feature = "shared"))]
 #[path = "../../src/once.rs"]
 pub mod once;
+#[cfg(not(feature = "shared"))]
 use once::OnceLock;
 use std::time::{Duration, Instant};
 use tokio::runtime::{Builder, Runtime};
@@ -456,8 +446,6 @@ fn main() {
         }
     }
     let initial = heap::stats();
-    #[cfg(feature = "local")]
-    let pre = heap::metrics();
     #[cfg(feature = "sampler")]
     unsafe {
         // SAFETY: the lab links its two no-argument sampler functions
@@ -504,7 +492,7 @@ fn main() {
     }
     #[cfg(feature = "local")]
     {
-        line("TLS", &tls_delta(&pre, &heap::metrics()).map(|n| n as u64));
+        line("TLS", &tls_delta(&initial, &s));
     }
     #[cfg(feature = "shared")]
     {

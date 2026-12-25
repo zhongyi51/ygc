@@ -32,7 +32,7 @@ GC = (
     "mark_ns",
     "sweep_ns",
 )
-TLS = ("minors", "majors", "traced", "finalized", "remarks", "reclaimed")
+TLS = ("minors", "majors", "traced", "reclaimed")
 APPLICATION = ("checksum", "wall_ns", "drain_ns", "cpu_ns", "active_ns", "moves", "pace_calls")
 PROFILES = ("sync", "one", "tokio", "share", "scale", "pressure", "isolation", "service")
 M = 1 << 20

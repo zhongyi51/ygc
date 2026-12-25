@@ -20,7 +20,7 @@ const INDEX_BITS: u32 = 6;
 const TRANSIENT: u32 = 1 << 31;
 
 #[repr(C, align(8))]
-pub(crate) struct GcBoxHeader {
+pub(super) struct GcBoxHeader {
     // High bit = transient root index entry, low bits = exact root count.
     roots: Cell<u32>,
     // (distance to the page, in 8-byte units, minus one) and slot index.
@@ -56,10 +56,6 @@ pub(super) struct Page {
     pub next_dirty: Cell<Option<Block>>,
     pub next_free: Cell<Option<Block>>,
     pub needs_drop: bool,
-    #[cfg(ygc_legacy)]
-    pub needs_finalize: bool,
-    #[cfg(feature = "local-mark")]
-    pub cache: super::concurrent::PageCache,
 }
 
 impl Deref for Block {
@@ -74,16 +70,9 @@ impl Deref for Block {
 }
 
 impl Block {
-    /// SAFETY: erase must supply the exact metadata for each slot's type.
-    /// Every slot will be initialized with that type and padded layout.
-    pub unsafe fn new(
-        pool: usize,
-        index: usize,
-        slot: Layout,
-        needs_drop: bool,
-        #[cfg(ygc_legacy)] needs_finalize: bool,
-        erase: impl FnOnce(*mut u8) -> *mut GcBox<dyn Trace>,
-    ) -> Self {
+    /// SAFETY: the pool must contain only slots of this exact type.
+    pub unsafe fn new<T: Trace + 'static>(pool: usize, index: usize) -> Self {
+        let slot = Layout::new::<GcBox<T>>();
         let stride = slot.size();
         let count = if pool == super::DEDICATED {
             1
@@ -102,7 +91,7 @@ impl Block {
             handle_alloc_error(layout);
         };
         // SAFETY: no reference to the uninitialized slot is formed.
-        let first = erase(unsafe { base.add(start) });
+        let first = unsafe { base.add(start).cast::<GcBox<T>>() };
         let page = Page {
             layout,
             first,
@@ -121,11 +110,7 @@ impl Block {
             dirty: Cell::new(0),
             next_dirty: Cell::new(None),
             next_free: Cell::new(None),
-            needs_drop,
-            #[cfg(ygc_legacy)]
-            needs_finalize,
-            #[cfg(feature = "local-mark")]
-            cache: super::concurrent::PageCache::default(),
+            needs_drop: std::mem::needs_drop::<T>(),
         };
         // SAFETY: the prefix is aligned and exclusively owned.
         unsafe { raw.as_ptr().write(page) };
@@ -172,8 +157,6 @@ impl Block {
                 location,
             });
         }
-        #[cfg(feature = "local-mark")]
-        self.cache.invalidate();
         self.occupied.set(occupied | mask);
         self.roots.set(self.roots.get() | mask);
         self.young.set(self.young.get() | mask);
@@ -188,18 +171,6 @@ impl Block {
             Slot(NonNull::new_unchecked(
                 base.byte_add(index as usize * self.stride),
             ))
-        }
-    }
-
-    #[inline]
-    #[cfg(ygc_legacy)]
-    pub fn visit(self, mut bits: u64, mut f: impl FnMut(Slot)) {
-        debug_assert_eq!(bits & !self.occupied.get(), 0);
-        while bits != 0 {
-            // SAFETY: each bit originally denoted an occupied slot.
-            let slot = unsafe { self.at(bits.trailing_zeros()) };
-            bits &= bits - 1;
-            f(slot);
         }
     }
 
@@ -261,7 +232,7 @@ impl Slot {
     /// SAFETY: p has allocation-wide provenance and points to an occupied,
     /// untagged slot. Its lifetime is protected by the collector.
     #[inline]
-    pub(crate) unsafe fn of<T: ?Sized>(p: *mut GcBox<T>) -> Self {
+    pub(crate) unsafe fn of<T>(p: *mut GcBox<T>) -> Self {
         unsafe { Self(NonNull::new_unchecked(p.cast())) }
     }
 
@@ -305,8 +276,6 @@ impl Slot {
         if temporary {
             page.transient.set(page.transient.get() | bit);
         }
-        #[cfg(ygc_legacy)]
-        super::ROOT_ADDED.set(true);
         if super::incremental::active() {
             super::incremental::shade(self);
         }
@@ -351,14 +320,5 @@ impl Slot {
         // keeps the provenance of the original page allocation.
         let p = page.first.with_addr(self.0.addr().get());
         unsafe { (*p).data.trace() }
-    }
-
-    #[inline]
-    #[cfg(ygc_legacy)]
-    pub(super) fn finalize(self) {
-        let page = self.block();
-        let p = page.first.with_addr(self.0.addr().get());
-        // SAFETY: finalizers precede all drops, so the entire graph is valid.
-        unsafe { (*p).data.finalize_glue() }
     }
 }

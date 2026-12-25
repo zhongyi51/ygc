@@ -2,7 +2,7 @@
 
 Rust 的非移动垃圾收集器，适合循环图、闭包和逃逸的解释器环境。临时访问直接借用 `&T`，持久边用 `Gc<T>`，修改边用 `GcCell<T>`。句柄自动保活对象。基于 [rust-gc 0.5.1](https://github.com/Manishearth/rust-gc/tree/292287d0adc537832713dad68d2eb71ef4d2bdd2)，保留上游历史和 [MPL-2.0](LICENSE) 许可。开发版 0.2 需要 Rust 1.89+，尚未发布到 crates.io。
 
-[共享堆与 Tokio 新实验](docs/ownership.zh-CN.md) · [两种模式实测](docs/features.zh-CN.md) · [解释器](examples/interpreter.rs) · [Tokio 通道](examples/tokio_graph.rs) · [共享堆算法](shared/docs/design.zh-CN.md) · [跨运行时与尾延迟实验](shared/docs/performance.zh-CN.md) · [0.1 兼容包](local/README.md)
+[共享堆与 Tokio 新实验](docs/ownership.zh-CN.md) · [两种模式实测](docs/features.zh-CN.md) · [解释器](examples/interpreter.rs) · [Tokio 通道](examples/tokio_graph.rs) · [共享堆算法](shared/docs/design.zh-CN.md) · [跨运行时与尾延迟实验](shared/docs/performance.zh-CN.md) · [线程本地算法](docs/design.md) · [验证与复测](docs/validation.md)
 
 ## 切换方式
 
@@ -107,12 +107,25 @@ fn main() {
 - 析构发生的时间没有保证，共享堆可能在回收线程上析构。不要在析构器中重新进入收集器。对必须及时关闭的资源，显式关闭或交给普通 Rust 所有权。
 - `force_collect()`、`collect_young()` 在两个后端都同步返回 `()`。共享堆有并行写入时可能需要后续轮次才能回收全部垃圾。`stats().last` 和 `history()` 提供共享堆报告。
 
-## 可选功能和迁移
+## 配置和迁移
 
-- 默认开启 `derive`。关闭默认特性后仍可用内建类型，默认线程本地运行时只依赖标准库。共享堆和可选的 `local-mark` 工作线程用 `parking_lot` 同步。两种模式都支持 `serde`，按值编解码，不保存身份和环。
-- 本地堆有 `collect_step`、`collect_step_for`，可选 `unstable-config`、`unstable-stats`、`profile`。这些调优开关只作用于本地堆。实验特性 `local-mark` 搭配 `set_concurrent_marking(true)` 只把整数邻接表发给辅助标记线程，句柄仍属于原线程。
-- 共享堆可在首次使用前调用 `configure` 选择 `Schedule`，默认 `Background`。低延迟异步场景可对照 `Sliced` 和任务限流。具体策略与边界见[共享堆说明](shared/README.md)。简单使用 `tokio::spawn` 传递句柄只需要 `concurrent`。
-- 从 0.1 迁移时删除 `Finalize` 派生，单独检查带回调和手写 `Trace` 的类型。依赖旧语义时请使用 `gc = { package = "ygc-local", path = "../ygc/local", features = ["derive"] }`。该兼容包仍使用旧名称 `concurrent` 表示辅助标记，与 0.2 的特性不同。两个包的句柄和裸指针不能混用。
+`derive` 默认开启。关闭默认特性后仍可用内建类型，默认线程本地运行时只依赖标准库。两种模式都支持 `serde`，按值编解码，不保存身份和环。`profile` 只为本地堆增加计时字段和时钟采样。
+
+本地堆可用 `configure(|cfg| cfg.threshold = 256 * 1024)` 调整当前线程的策略。共享堆在首次使用前调用 `configure(Config { .. })` 选择整个进程的策略，默认 `Background`。简单地通过 `tokio::spawn` 传递句柄只需 `concurrent`。低延迟异步场景可以对照 `Sliced` 和任务限流，详见[共享堆说明](shared/README.md)。
+
+开发版已精简以下入口。常用的 `Gc::new`、`GcCell`、`#[derive(Trace)]` 和自动保活方式不变。
+
+| 旧用法 | 现在的用法 |
+| --- | --- |
+| `unstable-config`、`unstable-stats` | 从 Cargo 特性中删去。本地堆默认提供 `configure` 和 `stats` |
+| `metrics()`、`GcMetrics` | 读取 `stats()` 返回的 `GcStats`，计时字段需要 `profile` |
+| `set_incremental(false)` | `configure(|c| c.incremental = false)` |
+| `NurseryPolicy`、`set_nursery_policy`、`set_slice_target` | 自动调度使用自适应晋升和固定对象预算。应用可用 `collect_step(n)` 或 `collect_step_for(duration)` 主动推进 |
+| `local-mark`、`set_concurrent_marking` | 线程本地堆在所属线程执行回收。要共享对象或后台回收时，按上表评估 `concurrent` 的线程约束 |
+| `Gc<T: ?Sized>`、`WouldBlock` | `Gc<T>` 使用定长的 `T`。`try_borrow` 和 `try_borrow_mut` 的错误类型分别为 `BorrowError` 和 `BorrowMutError` |
+| `Config::pace_bytes`、`Config::pace_wake_limit`、`Stats::paced` | 和 `pace` 一起由 `tokio` 特性提供 |
+
+0.1 用户需去掉 `Finalize` 派生，逐一检查回调、手写跟踪和析构。仍需旧语义的项目可从[清理前的提交](https://github.com/zhongyi51/ygc/tree/0f20bf1603bd947b7c0cbecd7330c916a6d35a2f/local)单独检出 `ygc-local`。该包的 `concurrent` 表示线程本地辅助标记。不同堆的句柄和裸指针不能互转。
 
 ## 本地验证
 
@@ -126,4 +139,4 @@ cargo run --locked --example tokio_graph --features tokio
 cargo run --locked --example tokio_slots --features tokio
 ```
 
-`validation/check.sh` 覆盖两个后端、别名、独立共享包与兼容包。`python3 validation/upstream.py` 对兼容包运行 gc 0.5.1 的原始测试文件。`validation/miri.sh` 需要带 Miri 和 rust-src 的 nightly。详细对照与复现命令见[实测记录](docs/features.zh-CN.md)。
+`validation/check.sh` 分开验证两套堆、宏别名和独立共享包。`validation/miri.sh` 需要带 Miri 和 rust-src 的 nightly。详见[验证与复测](docs/validation.md)。

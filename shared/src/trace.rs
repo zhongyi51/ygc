@@ -1,17 +1,11 @@
 //! The collector subtracts *owned* edges only. It must never subtract a
 //! borrowed alias or call arbitrary application code while taking a snapshot.
 use crate::collector::Pass;
-use crate::Gc;
-use std::ops::{Deref, DerefMut};
-
-mod private {
-    pub trait Sealed {}
-    impl<T: super::Layout + ?Sized> Sealed for T {}
-}
+use crate::{Gc, Leaf};
 
 /// A structurally traceable, thread-safe value. Use the `Trace` derive.
 /// Unmanaged resources can be wrapped in [`Leaf`] or use `#[trace(leaf)]`.
-pub trait Trace: private::Sealed + Layout + Send + Sync + 'static {}
+pub trait Trace: Layout {}
 impl<T: Layout + ?Sized> Trace for T {}
 
 /// Internal ABI of the matching derive macro. Not an extension point.
@@ -39,23 +33,6 @@ pub unsafe trait Layout: Send + Sync + 'static {
 pub struct Visitor<'a> {
     pub(crate) pass: &'a mut Pass,
     pub(crate) ticket: u64,
-}
-
-/// An opaque resource. Its Rust destructor runs normally on the collecting
-/// thread. Gc handles hidden in here stay external roots and can leak cycles.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
-#[repr(transparent)]
-pub struct Leaf<T>(pub T);
-impl<T> Deref for Leaf<T> {
-    type Target = T;
-    fn deref(&self) -> &T {
-        &self.0
-    }
-}
-impl<T> DerefMut for Leaf<T> {
-    fn deref_mut(&mut self) -> &mut T {
-        &mut self.0
-    }
 }
 
 // SAFETY: all handles in a leaf remain outside references.

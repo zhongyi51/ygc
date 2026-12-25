@@ -97,6 +97,6 @@ fn main() {
 fn borrowed_closures_survive_a_collection_in_each_call() {
     assert_eq!(program(true), 1);
     ygc::force_collect();
-    #[cfg(all(feature = "unstable-stats", not(feature = "concurrent")))]
-    assert_eq!(ygc::metrics().live_objects, 0);
+    #[cfg(not(feature = "concurrent"))]
+    assert_eq!(ygc::stats().live_objects, 0);
 }

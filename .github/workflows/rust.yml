@@ -13,7 +13,6 @@ jobs:
       - run: validation/check.sh
         env:
           RUSTUP_TOOLCHAIN: 1.89.0
-      - run: python3 validation/upstream.py
       - name: Check published benchmark tables
         run: |
           python3 validation/direct.py --verify-tables --out docs/feature-results
@@ -29,25 +28,15 @@ jobs:
           rustfmt +1.89.0 --edition 2021 --check validation/ownership/*.rs shared/lab/examples/cooperation.rs
           cargo +1.89.0 run --locked --manifest-path shared/lab/Cargo.toml --example cooperation > "$RUNNER_TEMP/cooperation.csv"
           diff -u docs/ownership-results/cooperation.csv "$RUNNER_TEMP/cooperation.csv"
-      - name: Rust benchmark smoke test
-        working-directory: benchmarks
-        run: |
-          python3 tools/test_evolution.py
-          node tools/check-evolution.js
-          python3 tools/build.py --rust-only
-          python3 tools/run.py --suite auto --engines old new --cases vm graph --quick --reps 1 --out tmp/auto.jsonl.gz
-          python3 tools/analyze.py --suites auto --subset --folder tmp
-          python3 tools/evolution.py build --current-only --worker
-          python3 tools/evolution.py run --quick --engines after compiled concurrent --cases vm ast graph-hot --reps 1 --probes 1 --out tmp/check-evolution
-  nightly:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install nightly --profile minimal
-      - run: cargo +nightly test --locked --manifest-path local/Cargo.toml --workspace --all-features
-      - run: python3 validation/upstream.py --nightly
+          node benchmarks/tools/check-report.js
+          node benchmarks/tools/check-evolution.js
+      - name: Exercise the interpreter, graph and Tokio workloads
         env:
-          RUSTUP_TOOLCHAIN: nightly
+          RUSTUP_TOOLCHAIN: 1.89.0
+        run: |
+          python3 validation/compare.py build
+          python3 validation/compare.py run --quick --reps 1 --out "$RUNNER_TEMP/current"
+          python3 validation/compare.py verify --out "$RUNNER_TEMP/current"
   miri:
     runs-on: ubuntu-latest
     steps:

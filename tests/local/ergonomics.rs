@@ -1,7 +1,7 @@
 use std::cell::Cell;
-use ygc::{collect_young, force_collect, Finalize, Gc, GcCell, Trace};
+use ygc::{collect_young, force_collect, Gc, GcCell, Trace};
 
-#[derive(Trace, Finalize)]
+#[derive(Trace)]
 struct Record {
     touches: Cell<u32>,
     next: GcCell<Option<Gc<Record>>>,
@@ -61,26 +61,4 @@ fn static_leaf_is_not_managed() {
     let borrowed: &str = &s;
     force_collect();
     assert!(std::ptr::eq(borrowed, TEXT));
-}
-
-#[cfg(feature = "nightly")]
-#[test]
-fn erased_handle_retains_concrete_trace_without_a_trait_bound() {
-    trait Size {
-        fn size(&self) -> usize;
-    }
-    #[derive(Trace, Finalize)]
-    struct Concrete(Gc<String>);
-    impl Size for Concrete {
-        fn size(&self) -> usize {
-            self.0.len()
-        }
-    }
-    let x: Gc<dyn Size> = Gc::new(Concrete(Gc::new(String::from("test"))));
-    let raw = Gc::into_raw(x);
-    force_collect();
-    let erased = unsafe { Gc::from_raw(raw) };
-    let y = Gc::new(erased);
-    force_collect();
-    assert_eq!(y.size(), 4);
 }

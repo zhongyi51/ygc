@@ -1,15 +1,16 @@
 use std::cell::Cell;
 use std::panic::catch_unwind;
-use ygc::{collect_step, collect_young, force_collect, Finalize, Gc, GcCell, Trace};
+use ygc::{collect_step, collect_young, force_collect, Gc, GcCell, Trace};
 
 thread_local! {
     static DONE: Cell<usize> = const { Cell::new(0) };
 }
 
 #[derive(Trace)]
+#[trace(leaf)]
 struct Watch(u32);
-impl Finalize for Watch {
-    fn finalize(&self) {
+impl Drop for Watch {
+    fn drop(&mut self) {
         DONE.set(DONE.get() + 1);
     }
 }
@@ -92,33 +93,6 @@ fn snapshot_preserves_references_across_open_writes() {
     assert_eq!(owner.borrow()[1].0, 34);
 }
 
-thread_local!(static FAIL: Cell<bool> = const { Cell::new(false) });
-struct BrokenTrace;
-impl Finalize for BrokenTrace {}
-unsafe impl Trace for BrokenTrace {
-    unsafe fn root(&self) {}
-    unsafe fn unroot(&self) {}
-    unsafe fn trace(&self) {
-        if FAIL.replace(false) {
-            panic!("interrupted mark")
-        }
-    }
-    fn finalize_glue(&self) {}
-}
-
-#[test]
-fn aborted_incremental_trace_falls_back_to_full() {
-    let err = Gc::new(BrokenTrace);
-    let alive = Gc::new(Watch(9));
-    force_collect();
-    FAIL.set(true);
-    assert!(catch_unwind(|| collect_step(1)).is_err());
-    drop(err);
-    assert!(collect_step(1));
-    assert_eq!(alive.0, 9);
-}
-
-#[cfg(all(feature = "unstable-config", feature = "unstable-stats"))]
 #[test]
 #[cfg_attr(miri, ignore = "large automatic scheduling stress")]
 fn automatic_incremental_cycles_make_progress() {
@@ -127,8 +101,8 @@ fn automatic_incremental_cycles_make_progress() {
     for _ in 0..60000 {
         drop(Gc::new(Watch(1)))
     }
-    assert!(ygc::metrics().incremental_collections > 0);
-    assert!(ygc::metrics().mark_slices > ygc::metrics().incremental_collections);
+    assert!(ygc::stats().incremental_collections > 0);
+    assert!(ygc::stats().mark_slices > ygc::stats().incremental_collections);
     assert_eq!(roots[19999].0, 19999);
     force_collect();
     assert_eq!(DONE.get(), 60000);
@@ -169,16 +143,9 @@ fn tiny_time_slices_progress_through_mark_and_drop() {
     }
     assert_eq!(DONE.get(), 130);
     assert_eq!(live[28].0, 28);
-    #[cfg(feature = "unstable-stats")]
-    assert_eq!(ygc::metrics().pending_drops, 0);
+    assert_eq!(ygc::stats().pending_drops, 0);
     assert!(catch_unwind(|| ygc::collect_step_for(Duration::ZERO)).is_err());
-    #[cfg(feature = "unstable-config")]
-    {
-        assert!(catch_unwind(|| ygc::set_slice_target(Some(Duration::ZERO))).is_err());
-        ygc::set_slice_target(Some(Duration::from_micros(50)));
-        assert!(!collect_step(1));
-        ygc::set_slice_target(None);
-    }
+    assert!(catch_unwind(|| collect_step(0)).is_err());
     force_collect();
     assert_eq!(DONE.get(), 130);
 }

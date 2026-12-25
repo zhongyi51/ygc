@@ -1,4 +1,4 @@
-//! Reclamation after the last chance for resurrection.
+//! Reclamation of unreachable slots after marking.
 //!
 //! A pending page stays in Heap::pages so its allocation, index and all
 //! surviving slots remain valid. Its occupied bitmap describes ONLY the
@@ -8,9 +8,8 @@
 //! Only the owning thread runs destructors. A new full traversal always
 //! drains the queue first.
 
-use super::{Block, Budget, GcMetrics, GcStats, Heap, Reset, DEDICATED, DROPPING};
+use super::{Block, Budget, GcStats, Heap, Reset, DEDICATED, DROPPING};
 use std::any::Any;
-use std::collections::VecDeque;
 use std::mem;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 #[cfg(feature = "profile")]
@@ -18,33 +17,23 @@ use std::time::Instant;
 
 type Failure = Option<Box<dyn Any + Send>>;
 
-#[derive(Default)]
-pub(super) struct Pending(VecDeque<(Block, u64)>);
-
-impl Pending {
-    #[inline]
-    pub(super) fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-fn account(p: Block, dead: u64, stats: &mut GcStats, metrics: &mut GcMetrics) -> usize {
+fn account(p: Block, dead: u64, stats: &mut GcStats) -> usize {
     let count = dead.count_ones() as usize;
     stats.bytes_allocated -= count * p.stride;
-    metrics.live_objects -= count;
-    metrics.reclaimed_objects = metrics.reclaimed_objects.saturating_add(count);
+    stats.live_objects -= count;
+    stats.reclaimed_objects = stats.reclaimed_objects.saturating_add(count);
     count
 }
 
 // The caller owns all listed payloads and will not visit any again. Do
 // not let even a panicking destructor strand a partly dropped page.
 fn destroy(p: Block, mut dead: u64, failure: &mut Failure) {
-    debug_assert!(!super::finalizer_safe());
+    debug_assert!(super::dropping());
     while dead != 0 {
         let i = dead.trailing_zeros();
         dead &= dead - 1;
         let result = catch_unwind(AssertUnwindSafe(|| {
-            // SAFETY: finalization and any remark completed before detaching
+            // SAFETY: marking completed before detaching
             // these initialized slots. No live edge reaches a detached slot.
             unsafe { p.drop_data(i) }
         }));
@@ -66,7 +55,7 @@ impl Heap {
     pub(super) fn sweep_major(&mut self, defer: bool) -> Failure {
         debug_assert!(self.pending.is_empty());
         if defer {
-            self.pending.0.reserve(self.pages.len());
+            self.pending.reserve(self.pages.len());
         }
         self.nursery.clear();
         for pool in &mut self.pools {
@@ -86,12 +75,12 @@ impl Heap {
             p.young.set(0);
             p.occupied.set(live);
             if dead != 0 {
-                let count = account(p, dead, &mut self.stats, &mut self.metrics);
+                let count = account(p, dead, &mut self.stats);
                 if p.needs_drop {
                     if defer {
-                        self.pending.0.push_back((p, dead));
-                        self.metrics.pending_drops += count;
-                        self.metrics.pending_drop_bytes += count * p.stride;
+                        self.pending.push_back((p, dead));
+                        self.stats.pending_drops += count;
+                        self.stats.pending_drop_bytes += count * p.stride;
                     } else {
                         destroy(p, dead, &mut failure);
                     }
@@ -101,9 +90,7 @@ impl Heap {
             let queued = defer && dead != 0 && p.needs_drop;
             if !queued {
                 if live == 0 {
-                    self.metrics.reserved_bytes -= p.reserved();
-                    #[cfg(feature = "local-mark")]
-                    self.marker.retire(p);
+                    self.stats.reserved_bytes -= p.reserved();
                     // SAFETY: no root, pool, queue or nursery references this page.
                     unsafe { p.free() };
                     return false;
@@ -133,12 +120,12 @@ impl Heap {
                 self.policy.survivors.push(survivors);
                 self.nursery[retained] = p;
                 retained += 1;
-                self.metrics.survivor_bytes += survivors.count_ones() as usize * p.stride;
+                self.stats.survivor_bytes += survivors.count_ones() as usize * p.stride;
             }
             if dead == 0 {
                 continue;
             }
-            account(p, dead, &mut self.stats, &mut self.metrics);
+            account(p, dead, &mut self.stats);
             if p.needs_drop {
                 destroy(p, dead, &mut failure);
             }
@@ -155,7 +142,7 @@ impl Heap {
         }
         self.nursery.truncate(retained);
         if retained != 0 {
-            self.metrics.survivor_cohorts = self.metrics.survivor_cohorts.saturating_add(1);
+            self.stats.survivor_cohorts = self.stats.survivor_cohorts.saturating_add(1);
         }
         failure
     }
@@ -169,9 +156,7 @@ impl Heap {
         if let Some(moved) = self.pages.get(index) {
             moved.index.set(index);
         }
-        self.metrics.reserved_bytes -= p.reserved();
-        #[cfg(feature = "local-mark")]
-        self.marker.retire(p);
+        self.stats.reserved_bytes -= p.reserved();
         // SAFETY: no initialized payload, work, dirty or usable pool link.
         unsafe { p.free() };
     }
@@ -186,14 +171,14 @@ impl Heap {
         let mut failure = None;
         let mut dropped = 0;
         while failure.is_some() || budget.remaining(dropped) {
-            let Some((p, dead)) = self.pending.0.pop_front() else {
+            let Some((p, dead)) = self.pending.pop_front() else {
                 break;
             };
             let count = dead.count_ones() as usize;
             dropped += count;
             destroy(p, dead, &mut failure);
-            self.metrics.pending_drops -= count;
-            self.metrics.pending_drop_bytes -= count * p.stride;
+            self.stats.pending_drops -= count;
+            self.stats.pending_drop_bytes -= count * p.stride;
             if p.occupied.get() == 0 {
                 self.retire(p);
             } else if p.pool != DEDICATED {
@@ -201,7 +186,7 @@ impl Heap {
                 self.pools[p.pool].push(p);
             }
         }
-        self.metrics.sweep_slices = self.metrics.sweep_slices.saturating_add(1);
+        self.stats.sweep_slices = self.stats.sweep_slices.saturating_add(1);
         let done = self.pending.is_empty();
         if done {
             self.complete_major(true);
@@ -211,9 +196,8 @@ impl Heap {
         #[cfg(feature = "profile")]
         {
             let elapsed = start.elapsed();
-            self.metrics.sweep_time += elapsed;
-            self.metrics.max_sweep_slice = self.metrics.max_sweep_slice.max(elapsed);
-            self.record_pause(elapsed);
+            self.stats.sweep_time += elapsed;
+            self.stats.max_sweep_slice = self.stats.max_sweep_slice.max(elapsed);
         }
         if let Some(payload) = failure {
             resume_unwind(payload);

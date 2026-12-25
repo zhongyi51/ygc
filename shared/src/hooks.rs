@@ -246,7 +246,11 @@ mod interleavings {
     // models. Both workers retire slots on the same physical page. Neither
     // can reclaim the two cross-cohort endpoints until they rejoin.
     fn simultaneous_domains() {
-        use crate::{collector::Heap, pool::Cache, Report};
+        use crate::{
+            collector::{Collection, Heap},
+            pool::Cache,
+            Report,
+        };
         let mut cache = Cache::default();
         let mut allocate = |value| {
             Gc::allocate(
@@ -271,7 +275,7 @@ mod interleavings {
         young.new.extend([ra, rx]);
         old.new.extend([rb, ry]);
         let mut pass = Report::default();
-        old.collect(Some(false), 1, 2 * size, &mut pass);
+        old.collect(Collection::Young, 1, 2 * size, &mut pass);
         assert_eq!(pass.retained, 2);
         let cohort = old.detach();
         drop((a, b, x, y));
@@ -284,7 +288,7 @@ mod interleavings {
             });
             ready.wait();
             let mut minor = Report::default();
-            young.collect(Some(false), 1, 2 * size, &mut minor);
+            young.collect(Collection::Young, 1, 2 * size, &mut minor);
             let (survivors, major) = job.join().unwrap();
             assert_eq!((minor.reclaimed, major.reclaimed), (1, 1));
             assert_eq!((minor.edges, major.edges), (1, 1));
@@ -292,7 +296,7 @@ mod interleavings {
         });
         young.merge(survivors);
         let mut merged = Report::default();
-        young.collect(Some(true), 1, 0, &mut merged);
+        young.collect(Collection::Full, 1, 0, &mut merged);
         assert_eq!((merged.reclaimed, merged.edges), (2, 2));
         assert_eq!(young.bytes, 0);
     }
@@ -302,7 +306,7 @@ mod interleavings {
     // two payloads form an unrelated dead cycle spanning destructor slices.
     fn interleaved_slices() {
         use crate::{
-            collector::{Heap, Slicing},
+            collector::{Collection, Heap, Slicing},
             pool::Cache,
             Report,
         };
@@ -327,7 +331,7 @@ mod interleavings {
         let mut heap = Heap::default();
         heap.new.extend([ra, rb, rx, ry]);
         let mut report = Report::default();
-        heap.collect(Some(false), 1, size * 4, &mut report);
+        heap.collect(Collection::Young, 1, size * 4, &mut report);
         assert_eq!(report.retained, 4);
         drop((x, y));
         let mut slices = Slicing::default();
@@ -342,7 +346,7 @@ mod interleavings {
         drop(n);
         heap.new.push(rn);
         let mut minor = Report::default();
-        heap.collect(Some(false), 1, size, &mut minor);
+        heap.collect(Collection::Young, 1, size, &mut minor);
         assert_eq!(minor.reclaimed, 1);
         let (survivors, major) = (0..64).find_map(|_| slices.advance(1)).unwrap();
         assert!(!slices.active());
