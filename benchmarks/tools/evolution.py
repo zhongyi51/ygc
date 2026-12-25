@@ -193,6 +193,12 @@ def copy_inputs(source, dest):
     legacy = (source / "local/Cargo.toml").is_file()
     for item in (["src", "local"] if legacy else ["src", "ygc_derive", "benches"]):
         shutil.copytree(source / item, dest / item, ignore=shutil.ignore_patterns("target"))
+    # local-mark and the shared worker use the same single-slot channel.
+    # Older snapshots have no shared crate. Keep their inputs unchanged.
+    mailbox = Path("shared/src/mailbox.rs")
+    if legacy and (source / mailbox).is_file():
+        (dest / mailbox).parent.mkdir(parents=True)
+        shutil.copyfile(source / mailbox, dest / mailbox)
     if not legacy:
         for item in ["Cargo.toml", "Cargo.lock"]:
             shutil.copyfile(source / item, dest / item)
