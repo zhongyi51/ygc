@@ -10,7 +10,10 @@ jobs:
         with:
           fetch-depth: 0 # Recreate benchmark inputs from the pinned commits.
       - run: rustup toolchain install 1.89.0 --profile minimal --component clippy,rustfmt
-      - run: validation/check.sh
+      - name: Check both heaps and repeat concurrent tests in fresh processes
+        run: |
+          validation/check.sh
+          python3 shared/tools/stress.py --rounds 3
         env:
           RUSTUP_TOOLCHAIN: 1.89.0
       - name: Check published benchmark tables

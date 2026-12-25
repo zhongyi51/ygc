@@ -5,6 +5,7 @@ import argparse
 import collections
 import json
 import random
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -29,6 +30,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--rounds", type=int, default=30)
     args = p.parse_args()
+    if args.rounds < 1:
+        p.error("--rounds must be positive")
     result = subprocess.check_output(
         [
             "cargo",
@@ -56,7 +59,7 @@ def main():
         for test in cases:
             start = time.monotonic()
             output = subprocess.run([tests[test]], cwd=ROOT, text=True, capture_output=True, timeout=45)
-            if output.returncode or "1 passed" not in output.stdout:
+            if output.returncode or not re.search(r"^test result: ok\. [1-9]\d* passed;", output.stdout, re.M):
                 raise RuntimeError((i, test, output.returncode, output.stdout, output.stderr))
             elapsed[test].append(time.monotonic() - start)
         if not (i + 1) % 5:
